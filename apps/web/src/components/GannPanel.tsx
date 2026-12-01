@@ -27,7 +27,7 @@ import {
   type FanDirection, type GannScale, type ProjectionSettings, type SpiralDirection,
 } from '@astro/gann';
 import {
-  GannFanFigure, SquareOfNineFigure, RadialLayoutFigure, type GannFanPoint,
+  GannFanFigure, SquareOfNineFigure, RadialLayoutFigure, wheelGeometry, WHEEL_SMALL_FONT, type GannFanPoint,
 } from '@astro/ui';
 import { useSeriesStore, extremeBars } from '../state/series.js';
 import {
@@ -427,6 +427,8 @@ export function GannPanel(): JSX.Element {
   }));
   const decimals = Number.isInteger(increment) && Number.isInteger(originValue) ? 0 : 2;
 
+  const wheelIsSmall = layout === 'circle' && circle !== null && wheelGeometry(circle, decimals, 520).fontSize < WHEEL_SMALL_FONT;
+
   return (
     <div className="flex flex-col gap-5">
       {/*
@@ -558,6 +560,8 @@ export function GannPanel(): JSX.Element {
             {t('gann.export')}
           </button>
         </p>
+
+        {wheelIsSmall ? <p role="status" className="as-fineprint mt-3">{t('gann.layout.smallNumbers')}</p> : null}
 
         <p className="as-fineprint mt-3">
           {layout === 'square'

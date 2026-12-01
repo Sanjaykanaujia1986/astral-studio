@@ -210,6 +210,10 @@ values a full turn apart differ by a growing amount (√v increases by 2); on
 the wheel they differ by a constant N. Software that offers both and explains
 neither leaves the reader to assume they agree.
 
+The radius of a turn carries no meaning on the wheel, only the degree does, so
+the drawing leaves the centre open and grows until no two numbers touch
+(`packages/ui/src/gann/wheel.ts`, 0.54).
+
 ### The polygon spiral
 
 A spiral on a lattice with **S sides**, S ≥ 3. Ring *r* holds `S × r` cells,

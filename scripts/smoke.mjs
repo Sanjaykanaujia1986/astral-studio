@@ -187,6 +187,7 @@ if (bundle) {
     ['D5, D6, D8 and D11 by Jagannatha Hora rules (0.51)', 'varga.jagannathaNote'],
     ['planets at their degrees on the Square of Nine (0.52)', 'gann.square.twoMarks'],
     ['planets at their degrees on the wheel and polygon (0.53)', 'gann.layout.agreeCircle'],
+    ['wheel numbers that do not overlap (0.54)', 'gann.layout.smallNumbers'],
     // AGPL §13: the source offer must reach the served bundle, not just the repo.
     ['licence notice', 'Affero'],
   ]) {

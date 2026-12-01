@@ -227,6 +227,37 @@ describe('marks on the Square of Nine', () => {
     expect(svg).toContain('270°');
   });
 
+  it('never lets two numbers on a wheel touch, at any divisions, turns or digits (0.54)', async () => {
+    const { buildCircle } = await import('@astro/gann');
+    const { wheelGeometry } = await import('../src/gann/wheel.js');
+    for (const divisions of [2, 3, 4, 8, 12, 24, 36, 52, 90]) {
+      for (const turns of [1, 2, 5, 12, 20]) {
+        if (divisions * turns > 720) continue;
+        for (const [originValue, decimals] of [[1, 0], [25607, 0], [25607.2, 2]] as const) {
+          const chart = buildCircle({ divisions, turns, originValue });
+          const g = wheelGeometry(chart, decimals, 520);
+          expect(g.size).toBeLessThanOrEqual(960.001);
+          const boxes = chart.cells.map((c) => {
+            const a = (c.angle * Math.PI) / 180; const r = g.radii[c.turn]!;
+            return { x: r * Math.sin(a), y: -r * Math.cos(a), w: c.value.toFixed(decimals).length * 0.6 * g.fontSize };
+          });
+          let touching = 0;
+          boxes.forEach((p, i) => {
+            for (let j = i + 1; j < boxes.length; j += 1) {
+              const q = boxes[j]!;
+              if (Math.abs(p.x - q.x) < (p.w + q.w) / 2 && Math.abs(p.y - q.y) < g.fontSize) touching += 1;
+            }
+            // Inside the degree ring.
+            if (Math.abs(p.x) + p.w / 2 > (g.size / 2) * 0.985) touching += 1;
+          });
+          expect(touching, `${divisions} × ${turns}, ${originValue}`).toBe(0);
+        }
+      }
+    }
+    // The case a reader asked about keeps a readable size.
+    expect(wheelGeometry(buildCircle({ divisions: 24, turns: 5, originValue: 25607 }), 0, 520).fontSize).toBe(11);
+  });
+
   it('marks degrees on the ring outside a wheel or polygon, 0° at the top, clockwise (0.53)', async () => {
     const { placeRingMarks } = await import('../src/gann/rim.js');
     const at = (angle: number) => placeRingMarks([{ angle, label: 'X' }], { cx: 50, cy: 50, radius: 40, fontSize: 10 })[0]!.tick;

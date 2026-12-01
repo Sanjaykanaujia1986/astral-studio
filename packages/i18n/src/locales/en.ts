@@ -853,6 +853,7 @@ export const en = {
   'gann.layout.polygonAria': '{sides}-sided spiral, {rings} rings',
   'gann.layout.outsideOne': '{n} value falls outside this chart',
   'gann.layout.outsideMany': '{n} values fall outside this chart',
+  'gann.layout.smallNumbers': 'The numbers are small so that they do not overlap. For larger ones use fewer rings or divisions, or download the SVG and zoom in.',
   'gann.layout.notTheSquare': 'This is not the Square of Nine with different edges. The wheel’s angle is linear in the value; the square’s is linear in its square root. Values a full turn apart stay a constant distance apart here and a growing one there, so a reading taken on one does not transfer to the other.',
   'gann.grid.show': 'Overlay a price–time grid (Square of 144)',
   'gann.grid.pricePerCell': 'Price per cell',

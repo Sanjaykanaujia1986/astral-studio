@@ -2,6 +2,9 @@
 
 Newest first.
 
+## 0.54.0 — 2026-12-01
+- FIX: **The numbers on the wheel no longer overlap.** With a five-digit centre the inner turns printed over one another. The wheel now leaves its centre open and is drawn large enough that no two numbers touch, at any divisions, rings or number of digits. Where that would be too large for the page the numbers shrink instead, and a line says so.
+
 ## 0.53.0 — 2026-12-01
 - NEW: **Planets at their true degrees on the wheel and the polygon spiral.** As on the Square of Nine since 0.52, each planet has a red dot at its own degree on a ring outside the chart (0° at the top, clockwise, as both charts are built), and a line below says what each mark is and when the two agree. The coloured price cells are unchanged.
 - FIX: The wheel's and polygon's names and their "fall outside this chart" line were in English in Hindi and Gujarati.

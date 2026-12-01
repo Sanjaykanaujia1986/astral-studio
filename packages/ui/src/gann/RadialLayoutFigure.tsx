@@ -20,6 +20,7 @@ import {
   type PolygonChart,
 } from '@astro/gann';
 import { useTranslator } from '@astro/i18n';
+import { wheelGeometry } from './wheel.js';
 import { placeRingMarks, ringMargins, type RimMark, type RingMark } from './rim.js';
 import { resolveTheme, type ChartTheme } from '../chart-wheel/theme.js';
 
@@ -51,8 +52,8 @@ function isPolygon(chart: CircleChart | PolygonChart): chart is PolygonChart {
   return 'sides' in chart.settings;
 }
 
-/** Unit coordinates, y up, centre at the origin. */
-function place(chart: CircleChart | PolygonChart): readonly Placed[] {
+/** Unit coordinates, y up, centre at the origin. `radii` are the wheel's turns, as a share of the outermost scale. */
+function place(chart: CircleChart | PolygonChart, radii: readonly number[]): readonly Placed[] {
   if (isPolygon(chart)) {
     const maxRing = Math.max(1, chart.settings.rings);
     return chart.cells.map((cell) => {
@@ -67,12 +68,9 @@ function place(chart: CircleChart | PolygonChart): readonly Placed[] {
     });
   }
 
-  const turns = Math.max(1, chart.settings.turns);
   return chart.cells.map((cell) => {
     const radians = (cell.angle * Math.PI) / 180;
-    // The innermost turn sits at a third of the radius, so the centre stays
-    // readable instead of collapsing every early value onto one point.
-    const radius = (cell.turn + 1) / (turns + 0.5);
+    const radius = radii[cell.turn] ?? 0;
     return {
       value: cell.value,
       x: radius * Math.sin(radians),
@@ -85,7 +83,7 @@ function place(chart: CircleChart | PolygonChart): readonly Placed[] {
 
 export function RadialLayoutFigure({
   chart,
-  size = 420,
+  size: wanted = 420,
   theme,
   marks = [],
   degrees = [],
@@ -94,10 +92,14 @@ export function RadialLayoutFigure({
 }: RadialLayoutFigureProps): JSX.Element {
   const { t: tr } = useTranslator();
   const colours = resolveTheme(theme);
-  const placed = place(chart);
+  // The wheel grows past the size asked for when its numbers would otherwise touch (0.54).
+  const wheel = isPolygon(chart) ? null : wheelGeometry(chart, decimals, wanted);
+  const size = wheel?.size ?? wanted;
   const half = size / 2;
   // Leave room for the outermost labels, which sit ON the outer radius.
   const scale = half * 0.86;
+  const radii = wheel ? wheel.radii.map((r) => r / scale) : [];
+  const placed = place(chart, radii);
 
   const ringFont = 11;
   const ringRadius = half * 0.985;
@@ -139,7 +141,7 @@ export function RadialLayoutFigure({
   const label = isPolygon(chart)
     ? tr('gann.layout.polygonAria', { sides: chart.settings.sides, rings })
     : tr('gann.layout.circleAria', { divisions: chart.settings.divisions, turns: rings });
-  const fontSize = Math.max(7, Math.min(size * 0.026, 12));
+  const fontSize = wheel?.fontSize ?? Math.max(7, Math.min(size * 0.026, 12));
 
   return (
     <svg
@@ -160,7 +162,7 @@ export function RadialLayoutFigure({
       {Array.from({ length: rings }, (_, i) => {
         const radius = isPolygon(chart)
           ? ((i + 1) / Math.max(1, rings)) * scale
-          : ((i + 1) / (rings + 0.5)) * scale;
+          : (radii[i] ?? 0) * scale;
         return (
           <circle
             key={i}
@@ -255,7 +257,7 @@ export function RadialLayoutFigure({
           x={ring.length ? 4 : half}
           y={height - 4}
           textAnchor={ring.length ? 'start' : 'middle'}
-          fontSize={fontSize}
+          fontSize={ringFont}
           fill={colours.muted}
         >
           {tr(offChart === 1 ? 'gann.layout.outsideOne' : 'gann.layout.outsideMany', { n: offChart })}
