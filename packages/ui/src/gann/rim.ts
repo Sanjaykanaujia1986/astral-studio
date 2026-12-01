@@ -1,0 +1,108 @@
+/**
+ * Where the degree marks go round the edge of a Square of Nine.
+ *
+ * A mark's tick is exact: it sits where the ray at that degree leaves the
+ * square. Only its label may move, because planets in conjunction would
+ * otherwise print on top of one another; a leader joins each label to its
+ * tick, so a moved label never moves the degree. Pure arithmetic, so that can
+ * be asserted without a browser.
+ */
+import { directionOfAngle, type SpiralDirection } from '@astro/gann';
+
+export interface RimMark {
+  readonly angle: number;
+  readonly label: string;
+}
+
+export interface PlacedRimMark extends RimMark {
+  /** On the square's edge, in SVG units. */
+  readonly tick: { readonly x: number; readonly y: number };
+  /** The label's anchor point and alignment. */
+  readonly text: { readonly x: number; readonly y: number; readonly anchor: 'start' | 'middle' | 'end' };
+  readonly side: 'top' | 'right' | 'bottom' | 'left';
+}
+
+export interface RimOptions {
+  /** The square's top-left corner and side, in SVG units. */
+  readonly left: number;
+  readonly top: number;
+  readonly size: number;
+  readonly direction: SpiralDirection;
+  readonly fontSize: number;
+}
+
+/** Wide enough for Devanagari and Gujarati too; a generous estimate only spaces labels further apart. */
+export const rimTextWidth = (label: string, fontSize: number): number => [...label].length * fontSize * 0.62;
+
+/**
+ * Spread sorted positions at least `gap` apart inside [from, to], moving each
+ * as little as a forward and a backward pass allow.
+ */
+function spread(wanted: readonly number[], gaps: readonly number[], from: number, to: number): number[] {
+  const at = [...wanted];
+  for (let i = 0; i < at.length; i += 1) {
+    const min = i === 0 ? from : at[i - 1]! + gaps[i - 1]!;
+    at[i] = Math.max(at[i]!, min);
+  }
+  for (let i = at.length - 1; i >= 0; i -= 1) {
+    const max = i === at.length - 1 ? to : at[i + 1]! - gaps[i]!;
+    at[i] = Math.min(at[i]!, max);
+  }
+  return at;
+}
+
+export function placeRimMarks(marks: readonly RimMark[], o: RimOptions): readonly PlacedRimMark[] {
+  const half = o.size / 2;
+  const cx = o.left + half;
+  const cy = o.top + half;
+  const lineHeight = o.fontSize + 3;
+  const reach = o.fontSize * 0.9;
+
+  const ticks = marks.map((mark) => {
+    const { x, y } = directionOfAngle(mark.angle, o.direction);
+    const scale = half / Math.max(Math.abs(x), Math.abs(y));
+    const side: PlacedRimMark['side'] = Math.abs(x) >= Math.abs(y) ? (x > 0 ? 'right' : 'left') : (y > 0 ? 'top' : 'bottom');
+    return { mark, side, x: cx + x * scale, y: cy - y * scale };
+  });
+
+  const out: PlacedRimMark[] = [];
+  for (const side of ['left', 'right'] as const) {
+    const list = ticks.filter((t) => t.side === side).sort((a, b) => a.y - b.y);
+    // The corners belong to the 0°, 90°, 180° and 270° labels.
+    const ys = spread(list.map((t) => t.y), list.map(() => lineHeight), o.top + lineHeight, o.top + o.size - lineHeight);
+    list.forEach((t, i) => out.push({
+      ...t.mark, side, tick: { x: t.x, y: t.y },
+      text: { x: side === 'left' ? o.left - reach * 1.4 : o.left + o.size + reach * 1.4, y: ys[i]! + o.fontSize * 0.35, anchor: side === 'left' ? 'end' : 'start' },
+    }));
+  }
+  for (const side of ['top', 'bottom'] as const) {
+    // Rows outward from the edge: a label takes the nearest row it fits in.
+    const rows: number[] = [];
+    for (const t of ticks.filter((q) => q.side === side).sort((a, b) => a.x - b.x)) {
+      const width = rimTextWidth(t.mark.label, o.fontSize);
+      let row = rows.findIndex((end) => end + o.fontSize * 0.6 <= t.x - width / 2);
+      if (row < 0) row = rows.length;
+      rows[row] = t.x + width / 2;
+      const offset = reach * 1.2 + row * lineHeight;
+      out.push({
+        ...t.mark, side, tick: { x: t.x, y: t.y },
+        text: { x: t.x, y: side === 'top' ? o.top - offset : o.top + o.size + offset + o.fontSize * 0.75, anchor: 'middle' },
+      });
+    }
+  }
+  return out;
+}
+
+/** The margins the placed labels need, so nothing is cut off at any language or conjunction. */
+export function rimMargins(marks: readonly RimMark[], size: number, direction: SpiralDirection, fontSize: number): { readonly x: number; readonly y: number } {
+  const placed = placeRimMarks(marks, { left: 0, top: 0, size, direction, fontSize });
+  let x = fontSize * 3.2;
+  let y = fontSize * 2;
+  for (const p of placed) {
+    const width = rimTextWidth(p.label, fontSize);
+    const from = p.text.anchor === 'end' ? p.text.x - width : p.text.anchor === 'middle' ? p.text.x - width / 2 : p.text.x;
+    x = Math.max(x, -from, from + width - size);
+    y = Math.max(y, fontSize - p.text.y, p.text.y + fontSize * 0.4 - size);
+  }
+  return { x: Math.ceil(x + 4), y: Math.ceil(y + 4) };
+}

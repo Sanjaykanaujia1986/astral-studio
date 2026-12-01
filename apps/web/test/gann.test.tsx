@@ -298,6 +298,17 @@ describe('the planetary projection', () => {
   });
 });
 
+describe('the planets on the square (0.52)', () => {
+  it('marks each planet at its own degree on the edge and says how that differs from its price cell', async () => {
+    useMoment.setState({ moment: JANUARY });
+    renderPanel();
+    const svg = await screen.findByRole('img', { name: /Square of Nine/ });
+    expect(await within(svg as HTMLElement).findByText('Sun 294°')).toBeInTheDocument();
+    expect(within(svg as HTMLElement).getByText(/^Rahu \d+°$/)).toBeInTheDocument();
+    expect(screen.getByText(/Each planet is drawn twice/).textContent).toMatch(/upper right and degrees run clockwise/);
+  });
+});
+
 describe('the calculation date (0.50)', () => {
   it('anchors the fan on the calculation date when it is a bar, and on the low otherwise, saying so', () => {
     loadSeries();

@@ -185,6 +185,7 @@ if (bundle) {
     ['All sixteen vargas in the Vedic chart picker (0.49)', 'varga.sig.D16'],
     ['one calculation moment for Gann Lab and Financial astrology (0.50)', 'fa.moment.heading'],
     ['D5, D6, D8 and D11 by Jagannatha Hora rules (0.51)', 'varga.jagannathaNote'],
+    ['planets at their degrees on the Square of Nine (0.52)', 'gann.square.twoMarks'],
     // AGPL §13: the source offer must reach the served bundle, not just the repo.
     ['licence notice', 'Affero'],
   ]) {

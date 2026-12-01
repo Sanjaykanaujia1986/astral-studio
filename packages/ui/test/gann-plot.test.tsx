@@ -176,6 +176,57 @@ describe('marks on the Square of Nine', () => {
     expect(svg).toContain('2 values fall outside this square');
   });
 
+  it('marks each degree on the edge, exactly, in the spiral’s own direction (0.52)', async () => {
+    const { placeRimMarks } = await import('../src/gann/rim.js');
+    const at = (angle: number, direction: 'clockwise' | 'anticlockwise') =>
+      placeRimMarks([{ angle, label: 'X' }], { left: 0, top: 0, size: 100, direction, fontSize: 10 })[0]!.tick;
+    const expectAt = (t: { x: number; y: number }, x: number, y: number) => { expect(t.x).toBeCloseTo(x, 9); expect(t.y).toBeCloseTo(y, 9); };
+    expectAt(at(0, 'clockwise'), 100, 0);       // upper right
+    expectAt(at(45, 'clockwise'), 100, 50);     // east
+    expectAt(at(90, 'clockwise'), 100, 100);    // lower right
+    expectAt(at(135, 'clockwise'), 50, 100);    // south
+    expectAt(at(225, 'clockwise'), 0, 50);      // west
+    expectAt(at(0, 'anticlockwise'), 100, 100);
+    expectAt(at(90, 'anticlockwise'), 100, 0);
+  });
+
+  it('keeps labels apart and inside the figure when planets crowd together (0.52)', async () => {
+    const { placeRimMarks, rimMargins, rimTextWidth } = await import('../src/gann/rim.js');
+    for (const base of [0, 40, 85, 130, 178, 220, 268, 310]) {
+      const marks = Array.from({ length: 14 }, (_, i) => ({ angle: (base + i * 0.8) % 360, label: `Mercury ${i} 123°` }));
+      const size = 520; const fontSize = 11;
+      const margin = rimMargins(marks, size, 'clockwise', fontSize);
+      const placed = placeRimMarks(marks, { left: margin.x, top: margin.y, size, direction: 'clockwise', fontSize });
+      const boxes = placed.map((p) => {
+        const w = rimTextWidth(p.label, fontSize);
+        const x = p.text.anchor === 'end' ? p.text.x - w : p.text.anchor === 'middle' ? p.text.x - w / 2 : p.text.x;
+        return { x, r: x + w, y: p.text.y - fontSize, b: p.text.y };
+      });
+      boxes.forEach((a, i) => {
+        expect(a.x).toBeGreaterThanOrEqual(0);
+        expect(a.r).toBeLessThanOrEqual(size + 2 * margin.x);
+        expect(a.y).toBeGreaterThanOrEqual(-0.001);
+        expect(a.b).toBeLessThanOrEqual(size + 2 * margin.y);
+        boxes.slice(i + 1).forEach((c) => {
+          const overlap = Math.min(a.r, c.r) - Math.max(a.x, c.x) > 0.01 && Math.min(a.b, c.b) - Math.max(a.y, c.y) > 0.01;
+          expect(overlap, `around ${base}°`).toBe(false);
+        });
+      });
+    }
+  });
+
+  it('draws the edge marks apart from the price cells, and none when not asked', async () => {
+    const { renderToStaticMarkup } = await import('react-dom/server');
+    const { buildSquare } = await import('@astro/gann');
+    const { SquareOfNineFigure } = await import('../src/gann/SquareOfNineFigure.js');
+    const square = buildSquare({ rings: 2 });
+    expect(renderToStaticMarkup(<SquareOfNineFigure square={square} />)).not.toContain('data-part="degrees"');
+    const svg = renderToStaticMarkup(<SquareOfNineFigure square={square} degrees={[{ angle: 24, label: 'Sun 24°' }]} />);
+    expect(svg).toContain('data-part="degrees"');
+    expect(svg).toContain('Sun 24°');
+    expect(svg).toContain('270°');
+  });
+
   it('caps the labels in one cell and counts the rest', async () => {
     const { renderToStaticMarkup } = await import('react-dom/server');
     const { buildSquare } = await import('@astro/gann');

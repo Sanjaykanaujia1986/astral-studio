@@ -33,7 +33,7 @@ export {
 
 export {
   ROOT_PER_TURN, DEGREES_PER_ROOT, CROSS_ANGLES, NegativeRootError,
-  spiralAngle, totalRotation, valueAtAngle, cellAngle,
+  spiralAngle, totalRotation, valueAtAngle, cellAngle, directionOfAngle,
 } from './angle.js';
 
 export {

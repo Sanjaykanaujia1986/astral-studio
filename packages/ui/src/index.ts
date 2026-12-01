@@ -60,6 +60,7 @@ export {
   type PlotBox, type PlotDomain, type PlotScale,
 } from './gann/plot.js';
 export { SquareOfNineFigure, type SquareOfNineFigureProps } from './gann/SquareOfNineFigure.js';
+export { type RimMark } from './gann/rim.js';
 export {
   RadialLayoutFigure, type RadialLayoutFigureProps, type RadialMark,
 } from './gann/RadialLayoutFigure.js';

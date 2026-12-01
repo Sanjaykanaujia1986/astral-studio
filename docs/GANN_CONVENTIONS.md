@@ -94,8 +94,8 @@ v(θ, n) = (√v₀ + (θ/180° + 2n))²
 
 **Where this disagrees with the grid.** θ(v) is a smooth function; the grid is a
 square. They agree exactly nowhere except in the limit: the geometric angle of
-the cell holding *v* converges to θ(v) as *v* grows, but on the inner rings they
-differ by tens of degrees — value 3 sits at grid angle 315° and spiral angle
+the cell holding *v* converges to θ(v) as *v* grows **on a square with centre 1
+and step 1**, but on the inner rings they differ by tens of degrees — value 3 sits at grid angle 315° and spiral angle
 131.8°. The module exposes both, names them differently (`spiralAngle` versus
 the cell's `x, y`), and the test suite asserts both the divergence on ring 1 and
 the convergence by ring 50. Software that reads an angle off the printed grid
@@ -103,6 +103,19 @@ and then feeds it to the √ formula is mixing two systems.
 
 Which one is "right" depends on which published method is being followed, and
 this module does not adjudicate. It refuses to pick silently.
+
+**Any other centre or step.** There is then no convergence at all. With centre
+25607 and step 1, one full turn of θ(v) is about 644 price units, while the
+first ring of the drawn square holds 8. A planet at 24° is projected to 25649.82,
+whose cell lies at about 281° on the square.
+
+So the square draws each planet twice (0.52): its projected price colours a
+cell, and its degree is a dot on the edge. On the edge 0° is the odd-square
+diagonal (upper right) counted clockwise, or lower right counted anticlockwise
+for an anticlockwise spiral: the frame of `cellAngle`, inverted by
+`directionOfAngle`. The dot is exact; a crowded label may move, joined to its dot
+by a line. Placing 0° Aries on that diagonal is this module's frame, not a claim
+about the sky.
 
 ---
 

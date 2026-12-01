@@ -417,6 +417,14 @@ export function GannPanel(): JSX.Element {
     value: p.price,
     label: bodyName(p.body),
   }));
+  /*
+   * The same bodies at their own degrees, on the square's edge. The label drops
+   * the node's "(mean node)"; the projection table and the caption name it.
+   */
+  const degreeMarks = skyPoints.map((p) => ({
+    angle: p.longitude,
+    label: `${bodyName(p.body).replace(/ \(.*\)$/, '')} ${n(Math.floor(p.longitude))}°`,
+  }));
   const decimals = Number.isInteger(increment) && Number.isInteger(originValue) ? 0 : 2;
 
   return (
@@ -507,7 +515,7 @@ export function GannPanel(): JSX.Element {
           </div>
         ) : null}
 
-        <div ref={layoutRef}>
+        <div ref={layoutRef} className="overflow-x-auto">
         {layout === 'square' && square ? (
           <SquareOfNineFigure
             square={square}
@@ -516,6 +524,7 @@ export function GannPanel(): JSX.Element {
               ...marks,
               ...squareNotes.map((note) => ({ value: note.value, label: note.text })),
             ]}
+            degrees={degreeMarks}
             {...(closeOnSquare && refClose !== undefined ? { focusValue: refClose } : {})}
             decimals={decimals}
             className="mx-auto"
@@ -567,6 +576,11 @@ export function GannPanel(): JSX.Element {
         <p className="as-fineprint mt-2">
           {layout === 'square' ? t('gann.square.gridVsAngle') : t('gann.layout.notTheSquare')}
         </p>
+        {layout === 'square' && degreeMarks.length ? (
+          <p className="as-body mt-2">
+            {t('gann.square.twoMarks')} {t(direction === 'clockwise' ? 'gann.square.zeroClockwise' : 'gann.square.zeroAnticlockwise')}
+          </p>
+        ) : null}
 
         <dl className="mt-3 grid grid-cols-1 gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
           {refClose === undefined ? null : (

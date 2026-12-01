@@ -13,7 +13,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   buildSquare, cellForValue, cellAt, ringOf, DEFAULT_SQUARE,
-  spiralAngle, totalRotation, valueAtAngle, cellAngle, CROSS_ANGLES, NegativeRootError,
+  spiralAngle, totalRotation, valueAtAngle, cellAngle, directionOfAngle, CROSS_ANGLES, NegativeRootError,
   buildFan, priceAt, barAtPrice, measure, unitSlope, STANDARD_FAN, InvalidScaleError,
   projectLongitude, projectAll, nearestTurn,
   buildCircle, circleAngle, circleTurn, sameDegree, InvalidLayoutError,
@@ -209,6 +209,32 @@ describe('the spiral angle is not the grid angle', () => {
 
   it('gives the centre no direction rather than calling it north-east', () => {
     expect(cellAngle(0, 0)).toBeUndefined();
+  });
+
+  it('turns an angle back into the direction it was read from, mirrored for an anticlockwise square (0.52)', () => {
+    for (let angle = 0; angle < 360; angle += 7.3) {
+      const { x, y } = directionOfAngle(angle);
+      expect(cellAngle(x, y)).toBeCloseTo(angle, 9);
+      const m = directionOfAngle(angle, 'anticlockwise');
+      expect(m.x).toBeCloseTo(x, 12);
+      expect(m.y).toBeCloseTo(-y, 12);
+    }
+  });
+
+  it('puts a price cell at its planet’s degree only on a square centred on 1 (0.52)', () => {
+    const gap = (a: number, b: number) => Math.abs(((a - b + 540) % 360) - 180);
+    const worst = (originValue: number, rings: number, turns: number) => {
+      const sq = buildSquare({ originValue, rings });
+      let most = 0;
+      for (let lon = 3; lon < 360; lon += 17) {
+        const cell = cellForValue(sq, Math.round(valueAtAngle(lon, turns, originValue)))!;
+        most = Math.max(most, gap(cellAngle(cell.x, cell.y)!, lon));
+      }
+      return most;
+    };
+    expect(worst(1, 60, 40)).toBeLessThan(6);
+    // Centre 25607, turn 0: the case a reader asked about. The cells are nowhere near the degrees.
+    expect(worst(25607, 13, 0)).toBeGreaterThan(90);
   });
 
   it('measures the eight cross arms clockwise from the odd-square diagonal', () => {

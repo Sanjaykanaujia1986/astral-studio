@@ -2,6 +2,10 @@
 
 Newest first.
 
+## 0.52.0 — 2026-12-01
+- FIX: **Gann Lab shows each planet at its true degree on the Square of Nine.** The coloured cells mark projected prices, and on a square centred on a price their position has nothing to do with the planet's degree: with centre 25607, a planet at 24° was drawn at about 281°. Each planet now also has a red dot on the edge at its own degree (0° at the upper right, clockwise; mirrored for an anticlockwise spiral), and a line under the square says what each mark is. The coloured price cells are unchanged. On a phone the figure scrolls sideways inside its card.
+- DOCS: Gann conventions claimed the grid and the spiral angle converge on the outer rings; that holds only for a square with centre 1 and step 1, and now says so.
+
 ## 0.51.0 — 2026-12-01
 - NEW: **D5, D6, D8 and D11 on the Vedic page.** The Divisional chart picker adds the Pañcāṁśa, Ṣaṣṭhāṁśa, Aṣṭāṁśa and Rudrāṁśa, counted by Jagannatha Hora's default rules (docs/VEDIC_CONVENTIONS.md §5). A line under the picker says they are outside Parāśara's sixteen and that other sources can differ. The printed booklet, the ṣoḍaśavarga tables and the strengths are unchanged.
 

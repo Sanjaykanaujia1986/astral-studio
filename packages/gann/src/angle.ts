@@ -9,6 +9,7 @@
  *
  * docs/GANN_CONVENTIONS.md §2.
  */
+import type { SpiralDirection } from './square.js';
 import { norm360, type Degrees } from '@astro/engine';
 
 /** One revolution adds this much to the square root. */
@@ -73,6 +74,16 @@ export function cellAngle(x: number, y: number): Degrees | undefined {
   // up-right diagonal, which sits at +45° in that frame.
   const anticlockwiseFromEast = (Math.atan2(y, x) * 180) / Math.PI;
   return norm360(45 - anticlockwiseFromEast);
+}
+
+/**
+ * The unit direction of an angle on the drawn square: the inverse of
+ * `cellAngle`. 0° is the odd-square diagonal, up and to the right, counted
+ * clockwise; an anticlockwise square is the mirror image in y, as its spiral is.
+ */
+export function directionOfAngle(angle: Degrees, direction: SpiralDirection = 'clockwise'): { readonly x: number; readonly y: number } {
+  const fromEast = ((45 - angle) * Math.PI) / 180;
+  return { x: Math.cos(fromEast), y: (direction === 'clockwise' ? 1 : -1) * Math.sin(fromEast) };
 }
 
 /** The eight directions of the two crosses, clockwise from the odd-square arm. */
