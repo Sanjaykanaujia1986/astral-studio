@@ -16,7 +16,7 @@ import {
   nakshatraOf, absolutePada, NAKSHATRAS, NAKSHATRA_ARCMINUTES, PADA_ARCMINUTES,
   VIMSHOTTARI_LORDS,
 } from '../src/nakshatra.js';
-import { vargaSignIndex, buildVargaChart, VARGAS } from '../src/varga.js';
+import { vargaSignIndex, buildVargaChart, JAGANNATHA_VARGAS, VARGAS } from '../src/varga.js';
 import { vargaOf } from '../src/shadbala.js';
 import { SHODASHA } from '../src/tables.js';
 import {
@@ -201,15 +201,40 @@ describe('vargas', () => {
 
   it('agrees with the booklet’s and ṣaḍbala’s vargaOf everywhere (0.49)', () => {
     // Steps chosen to stay off the part boundaries, where the two float forms could differ by rounding.
-    for (const varga of VARGAS) {
+    const parashari = VARGAS.filter((v) => !JAGANNATHA_VARGAS.includes(v));
+    for (const varga of parashari) {
       const n = Number(varga.slice(1));
       for (let k = 0; k < 2000; k += 1) {
         const lon = (k * 0.1803 + 0.0071) % 360;
         expect(vargaSignIndex(lon, varga), `${varga} at ${lon}`).toBe(vargaOf(n, lon));
       }
     }
-    expect(VARGAS).toHaveLength(16);
-    expect([...SHODASHA].map((n) => `D${n}`)).toEqual([...VARGAS]);
+    expect(parashari).toHaveLength(16);
+    expect([...SHODASHA].map((n) => `D${n}`)).toEqual(parashari);
+  });
+
+  it('places D5, D6, D8 and D11 by Jagannatha Hora’s defaults (0.51)', () => {
+    expect(JAGANNATHA_VARGAS).toEqual(['D5', 'D6', 'D8', 'D11']);
+    const parts = (sign: number, n: number, v: 'D5' | 'D6' | 'D8' | 'D11') => Array.from({ length: n }, (_, i) => vargaSignIndex(sign * 30 + (i + 0.5) * (30 / n), v));
+    for (let sign = 0; sign < 12; sign += 1) {
+      // D5: the signs of Mars, Saturn, Jupiter, Mercury, Venus (odd), and Venus to Mars (even).
+      expect(parts(sign, 5, 'D5')).toEqual(sign % 2 === 0 ? [0, 10, 8, 2, 6] : [1, 5, 11, 9, 7]);
+      expect(parts(sign, 6, 'D6')).toEqual(sign % 2 === 0 ? [0, 1, 2, 3, 4, 5] : [6, 7, 8, 9, 10, 11]);
+      expect(parts(sign, 8, 'D8')[0]).toBe([0, 8, 4][sign % 3]);
+      expect(new Set(parts(sign, 8, 'D8')).size).toBe(8);
+    }
+    // D11 starts: Aries and Libra from themselves, Taurus from Pisces, Gemini from Aquarius …
+    expect(Array.from({ length: 12 }, (_, s) => parts(s, 11, 'D11')[0])).toEqual([0, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1]);
+    // … which is the 132 parts run through the zodiac in order from Aries.
+    for (let k = 0; k < 2000; k += 1) {
+      const lon = (k * 0.1803 + 0.0071) % 360;
+      expect(vargaSignIndex(lon, 'D11')).toBe(Math.floor((lon * 11) / 30) % 12);
+    }
+    // Worked examples published for Jagannatha Hora's D5 and D11: Sagittarius 16.87° and 21.92°, Scorpio 16°.
+    expect(vargaSignIndex(240 + 16.8657, 'D5')).toBe(8);
+    expect(vargaSignIndex(210 + 16, 'D5')).toBe(11);
+    expect(vargaSignIndex(240 + 16.8657, 'D11')).toBe(10);
+    expect(vargaSignIndex(240 + 21.9172, 'D11')).toBe(0);
   });
 
   it('builds a varga chart whose lagna is itself divided', () => {

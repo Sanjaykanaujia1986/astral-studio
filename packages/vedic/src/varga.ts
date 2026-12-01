@@ -10,16 +10,23 @@
  * All sixteen of Parāśara's ṣoḍaśavarga are here (0.49). The same rules drive
  * the booklet and ṣaḍbala through `vargaOf`; a test sweeps the zodiac and
  * asserts the two agree, so the picker and the booklet cannot drift apart.
+ *
+ * D5, D6, D8 and D11 (0.51) are outside those sixteen and their rules differ
+ * between sources. They follow Jagannatha Hora's defaults, and the page says so.
+ * The booklet and ṣaḍbala do not use them.
  * Conventions: docs/VEDIC_CONVENTIONS.md §5.
  */
 import { norm360, SIGNS, type Degrees, type SignName } from '@astro/engine';
 import { absolutePada } from './nakshatra.js';
 
 export const VARGAS = [
-  'D1', 'D2', 'D3', 'D4', 'D7', 'D9', 'D10', 'D12',
+  'D1', 'D2', 'D3', 'D4', 'D5', 'D6', 'D7', 'D8', 'D9', 'D10', 'D11', 'D12',
   'D16', 'D20', 'D24', 'D27', 'D30', 'D40', 'D45', 'D60',
 ] as const;
 export type Varga = (typeof VARGAS)[number];
+
+/** Outside Parāśara's sixteen; counted by Jagannatha Hora's defaults (0.51). */
+export const JAGANNATHA_VARGAS: readonly Varga[] = ['D5', 'D6', 'D8', 'D11'];
 
 export interface VargaDefinition {
   readonly id: Varga;
@@ -36,9 +43,13 @@ export const VARGA_DEFINITIONS: Readonly<Record<Varga, VargaDefinition>> = {
   D2: { id: 'D2', name: 'Horā', divisions: 2, significationKey: 'varga.sig.D2' },
   D3: { id: 'D3', name: 'Drekkāṇa', divisions: 3, significationKey: 'varga.sig.D3' },
   D4: { id: 'D4', name: 'Caturthāṁśa', divisions: 4, significationKey: 'varga.sig.D4' },
+  D5: { id: 'D5', name: 'Pañcāṁśa', divisions: 5, significationKey: 'varga.sig.D5' },
+  D6: { id: 'D6', name: 'Ṣaṣṭhāṁśa', divisions: 6, significationKey: 'varga.sig.D6' },
   D7: { id: 'D7', name: 'Saptāṁśa', divisions: 7, significationKey: 'varga.sig.D7' },
+  D8: { id: 'D8', name: 'Aṣṭāṁśa', divisions: 8, significationKey: 'varga.sig.D8' },
   D9: { id: 'D9', name: 'Navāṁśa', divisions: 9, significationKey: 'varga.sig.D9' },
   D10: { id: 'D10', name: 'Daśāṁśa', divisions: 10, significationKey: 'varga.sig.D10' },
+  D11: { id: 'D11', name: 'Rudrāṁśa', divisions: 11, significationKey: 'varga.sig.D11' },
   D12: { id: 'D12', name: 'Dvādaśāṁśa', divisions: 12, significationKey: 'varga.sig.D12' },
   D16: { id: 'D16', name: 'Ṣoḍaśāṁśa', divisions: 16, significationKey: 'varga.sig.D16' },
   D20: { id: 'D20', name: 'Viṁśāṁśa', divisions: 20, significationKey: 'varga.sig.D20' },
@@ -114,10 +125,32 @@ export function vargaSignIndex(siderealLongitude: Degrees, varga: Varga): number
       return (sign + divisionIndex(longitude, 4) * 3) % 12;
     }
 
+    case 'D5': {
+      /*
+       * Pañcāṁśa: five equal parts. Odd signs — Aries, Aquarius, Sagittarius,
+       * Gemini, Libra; even signs — Taurus, Virgo, Pisces, Capricorn, Scorpio.
+       * The signs of the triṁśāṁśa, by equal arcs; Cancer and Leo never occur.
+       */
+      const part = divisionIndex(longitude, 5);
+      return (isOddSign(sign) ? [0, 10, 8, 2, 6] : [1, 5, 11, 9, 7])[part]!;
+    }
+
+    case 'D6': {
+      // Ṣaṣṭhāṁśa: odd signs count from Aries, even signs from Libra.
+      const start = isOddSign(sign) ? ARIES : LIBRA;
+      return (start + divisionIndex(longitude, 6)) % 12;
+    }
+
     case 'D7': {
       // Saptāṁśa: odd signs count from the sign; even signs from the 7th from it.
       const start = isOddSign(sign) ? sign : (sign + 6) % 12;
       return (start + divisionIndex(longitude, 7)) % 12;
+    }
+
+    case 'D8': {
+      // Aṣṭāṁśa: movable signs count from Aries, fixed from Sagittarius, dual from Leo.
+      const start = [ARIES, SAGITTARIUS, LEO_I][modality(sign)]!;
+      return (start + divisionIndex(longitude, 8)) % 12;
     }
 
     case 'D9':
@@ -136,6 +169,15 @@ export function vargaSignIndex(siderealLongitude: Degrees, varga: Varga): number
       const part = divisionIndex(longitude, 10);
       const start = isOddSign(sign) ? sign : (sign + 8) % 12;
       return (start + part) % 12;
+    }
+
+    case 'D11': {
+      /*
+       * Rudrāṁśa: count forward from the sign that lies as far back from Aries
+       * as this one lies forward — Taurus from Pisces, Gemini from Aquarius.
+       * (Not the anti-zodiacal ekādaśāṁśa some sources use.)
+       */
+      return ((12 - sign) % 12 + divisionIndex(longitude, 11)) % 12;
     }
 
     case 'D12': {

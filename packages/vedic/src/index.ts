@@ -19,7 +19,7 @@ export {
 } from './nakshatra.js';
 
 export {
-  VARGAS, VARGA_DEFINITIONS, vargaSign, vargaSignIndex, buildVargaChart,
+  VARGAS, JAGANNATHA_VARGAS, VARGA_DEFINITIONS, vargaSign, vargaSignIndex, buildVargaChart,
   type Varga, type VargaChart, type VargaDefinition, type VargaPlacement,
 } from './varga.js';
 

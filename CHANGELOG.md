@@ -2,6 +2,9 @@
 
 Newest first.
 
+## 0.51.0 — 2026-12-01
+- NEW: **D5, D6, D8 and D11 on the Vedic page.** The Divisional chart picker adds the Pañcāṁśa, Ṣaṣṭhāṁśa, Aṣṭāṁśa and Rudrāṁśa, counted by Jagannatha Hora's default rules (docs/VEDIC_CONVENTIONS.md §5). A line under the picker says they are outside Parāśara's sixteen and that other sources can differ. The printed booklet, the ṣoḍaśavarga tables and the strengths are unchanged.
+
 ## 0.50.0 — 2026-12-01
 One date, time, place and Rāhu for Gann Lab and Financial astrology.
 - NEW: **Calculation moment.** A card at the top of both pages sets the date, time, location and mean or true Rāhu (with the zodiac and house system), and shows the positions they give. The two pages share it, it survives a reload, and "Use now" sets the present moment. Until it is changed it is today, 10:00, Mumbai.

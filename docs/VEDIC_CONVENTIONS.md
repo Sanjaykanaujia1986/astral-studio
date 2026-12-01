@@ -88,8 +88,25 @@ is wrong for most others. The ones implemented, with their rules:
 Since 0.49 the chart page offers all sixteen of Parāśara's ṣoḍaśavarga, with
 the Parāśarī rules above (the booklet and ṣaḍbala already used them through
 `vargaOf`; a test asserts `vargaSignIndex` and `vargaOf` agree across the
-zodiac). Not offered: D-5, D-6, D-8, D-11 and other non-Parāśarī divisions,
-whose rules differ between sources; and Jaiminī alternatives of the sixteen
+zodiac).
+
+Since 0.51 the chart page also offers four divisions outside those sixteen.
+Their rules differ between sources; these are Jagannatha Hora's defaults (P.V.R.
+Narasimha Rao's textbook), and the page says so beside the chart:
+
+| Varga | Division | Rule |
+|---|---|---|
+| **D-5** Pañcāṁśa | 6° | Odd signs: Aries, Aquarius, Sagittarius, Gemini, Libra. Even signs: Taurus, Virgo, Pisces, Capricorn, Scorpio. |
+| **D-6** Ṣaṣṭhāṁśa | 5° | Odd signs from Aries, even signs from Libra. |
+| **D-8** Aṣṭāṁśa | 3°45' | Movable from Aries, fixed from Sagittarius, dual from Leo. |
+| **D-11** Rudrāṁśa | 2°43'38" | Forward from the sign as far back from Aries as the sign is forward of it (Taurus from Pisces). The same as running the 132 parts in order from Aries. Not the anti-zodiacal ekādaśāṁśa. |
+
+They were checked against the published rule, against worked examples published
+for a calculator of that name, and against the defaults of the open-source
+PyJHora; the desktop program itself was not run. The booklet, ṣoḍaśavarga tables
+and strengths stay on the sixteen.
+
+Not offered: other divisions outside these; and Jaiminī alternatives of the sixteen
 (for example a cyclic D-2 or the parivṛtti D-3). They are absent rather than
 approximated.
 
@@ -665,7 +682,7 @@ Code: `packages/vedic/src/ratna.ts`, `kpAspectPoints` in `kp.ts`.
 
 Stated so nobody mistakes absence for an oversight:
 
-- Vargas beyond the sixteen of the ṣoḍaśavarga
+- Vargas beyond the sixteen of the ṣoḍaśavarga and D-5, D-6, D-8, D-11
 - Muhūrta and praśna
 - Cara and Kālacakra daśā
 

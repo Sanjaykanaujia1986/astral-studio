@@ -12,7 +12,7 @@ import type { EphemerisProvider, NatalChart } from '@astro/engine';
 import { Link } from 'react-router-dom';
 import { useTranslator } from '@astro/i18n';
 import { VedicChartFigure, SignPosition, BodyGlyph, type VedicLayoutStyle } from '@astro/ui';
-import { vedicChart, VARGAS, type Varga } from '@astro/vedic';
+import { vedicChart, JAGANNATHA_VARGAS, VARGAS, type Varga } from '@astro/vedic';
 import { getProvider } from '../lib/engine.js';
 import { DashaSection } from './vedic/DashaSection.js';
 import { SadeSatiSection } from './vedic/SadeSatiSection.js';
@@ -124,6 +124,10 @@ export function VedicPanel({ chart }: VedicPanelProps): JSX.Element {
             {result.usesMeanNodes ? t('vedic.nodes.mean') : t('vedic.nodes.true')}
           </p>
         </div>
+
+        {JAGANNATHA_VARGAS.includes(varga) ? (
+          <p role="status" className="as-fineprint mb-3">{t('varga.jagannathaNote', { varga })}</p>
+        ) : null}
 
         {/*
           The figure follows the page, like the wheel does. Without this it
