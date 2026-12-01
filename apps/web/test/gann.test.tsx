@@ -293,11 +293,13 @@ describe('the planetary projection', () => {
     useMoment.setState({ moment: JANUARY });
     renderPanel();
     await user.selectOptions(await screen.findByLabelText('Mapping'), 'square');
-    const step = screen.getByLabelText('Added to the root per turn');
+    const centre = screen.getByLabelText('Centre value');
+    await user.clear(centre); await user.type(centre, '25607');
+    const step = screen.getByLabelText('Root step per turn');
     const turn = screen.getByLabelText('Turn');
     expect(step).toHaveValue(2);
     expect(turn.compareDocumentPosition(step) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(screen.getByText(/Turn is 0, so it adds nothing yet/)).toBeInTheDocument();
+    expect(screen.getByText(/Turn is 0, so this changes nothing yet/)).toBeInTheDocument();
     await user.clear(turn); await user.type(turn, '1');
     expect(screen.getByText(/2 is one full turn/)).toBeInTheDocument();
     const before = (await projected(/^Moon/)).textContent;
@@ -308,7 +310,17 @@ describe('the planetary projection', () => {
     expect(sums.every((s) => s.endsWith(' + 3×1)²'))).toBe(true);
     expect((await projected(/^Moon/)).textContent).not.toBe(before);
     expect(screen.getByText(/no longer at the planets/)).toBeInTheDocument();
-    await user.clear(step); await user.type(step, '-900');
+    // The sign is its own box (0.56), and a minus typed with the number sets it too.
+    const sign = screen.getByLabelText('+ or −');
+    expect(sign).toHaveValue('plus');
+    await user.selectOptions(sign, 'minus');
+    expect([...table.querySelectorAll('tbody tr')].filter((r) => (r.textContent ?? '').endsWith(' − 3×1)²'))).toHaveLength(sums.length);
+    await user.selectOptions(sign, 'plus');
+    expect([...table.querySelectorAll('tbody tr')].filter((r) => (r.textContent ?? '').endsWith(' + 3×1)²'))).toHaveLength(sums.length);
+    await user.clear(step); await user.type(step, '-1.5');
+    expect(sign).toHaveValue('minus');
+    expect((await projected(/^Moon/)).textContent).toMatch(/ − 1\.5×1\)²$/);
+    await user.clear(step); await user.type(step, '900');
     expect(screen.getByText(/must not take the root below 0/)).toBeInTheDocument();
   });
 

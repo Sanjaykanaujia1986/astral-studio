@@ -2,6 +2,9 @@
 
 Newest first.
 
+## 0.56.0 — 2026-12-01
+- NEW: **The + in the Square of Nine planetary projection can be changed to −.** A "+ or −" box sits beside the step per turn and applies to every planet. A minus typed in the step box sets it too. The step box is now called "Root step per turn".
+
 ## 0.55.0 — 2026-12-01
 - NEW: **The "2" in the Square of Nine planetary projection can be changed.** A new box after Turn, "Added to the root per turn", starts at 2 and applies to every planet: the table, the marks on the square and the lines on the price chart. It takes decimals and negative numbers. A line under it says when Turn is 0, so it adds nothing, and when the prices no longer sit at the planets' own degrees.
 

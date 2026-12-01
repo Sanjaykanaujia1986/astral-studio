@@ -172,7 +172,10 @@ export function GannPanel(): JSX.Element {
   const [unitsPerDegree, setUnitsPerDegree] = useState(1);
   const [turns, setTurns] = useState(0);
   /** What each turn adds to the root: 2, one full turn of the square, unless the reader changes it (0.55). */
-  const [rootPerTurn, setRootPerTurn] = useState<number>(ROOT_PER_TURN);
+  const [rootStep, setRootStep] = useState<number>(ROOT_PER_TURN);
+  /** Whether the turns add to the root or are taken from it (0.56). */
+  const [rootSign, setRootSign] = useState<'plus' | 'minus'>('plus');
+  const rootPerTurn = rootSign === 'minus' ? -rootStep : rootStep;
   /*
    * The linear mapping has three inputs and all three are the reader's, as
    * the conventions document says. An earlier draft exposed only the factor
@@ -927,12 +930,27 @@ export function GannPanel(): JSX.Element {
                     label={t('gann.projection.turns')} value={turns}
                     onChange={(v) => setTurns(Math.max(0, Math.round(v)))} min={0}
                   />
-                  <NumberField
-                    label={t('gann.projection.rootPerTurn')} value={rootPerTurn}
-                    onChange={setRootPerTurn} step={0.25}
-                    hint={turns === 0 ? t('gann.projection.rootPerTurnZero')
-                      : offDegree ? t('gann.projection.rootPerTurnOff') : t('gann.projection.rootPerTurnHint')}
-                  />
+                  <div className="grid grid-cols-[5rem_1fr] gap-x-3">
+                    <label className={LABEL}>
+                      <span className="block font-medium">{t('gann.projection.sign')}</span>
+                      <select
+                        className={`mt-1 ${FIELD}`}
+                        style={fieldStyle}
+                        value={rootSign}
+                        onChange={(e) => setRootSign(e.target.value as 'plus' | 'minus')}
+                      >
+                        <option value="plus">+</option>
+                        <option value="minus">−</option>
+                      </select>
+                    </label>
+                    <NumberField
+                      label={t('gann.projection.rootPerTurn')} value={rootStep} min={0}
+                      // A minus typed in the box turns the sign: the box itself holds the size.
+                      onChange={(v) => { if (v < 0) setRootSign('minus'); setRootStep(Math.abs(v)); }} step={0.25}
+                      hint={turns === 0 ? t('gann.projection.rootPerTurnZero')
+                        : offDegree ? t('gann.projection.rootPerTurnOff') : t('gann.projection.rootPerTurnHint')}
+                    />
+                  </div>
                 </>
               )}
 

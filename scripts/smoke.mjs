@@ -189,6 +189,7 @@ if (bundle) {
     ['planets at their degrees on the wheel and polygon (0.53)', 'gann.layout.agreeCircle'],
     ['wheel numbers that do not overlap (0.54)', 'gann.layout.smallNumbers'],
     ['an editable step per turn in the projection (0.55)', 'gann.projection.rootPerTurn'],
+    ['plus or minus in the projection (0.56)', 'gann.projection.sign'],
     // AGPL §13: the source offer must reach the served bundle, not just the repo.
     ['licence notice', 'Affero'],
   ]) {
