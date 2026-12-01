@@ -9,7 +9,7 @@
  * docs/GANN_CONVENTIONS.md §5.
  */
 import { norm360, type Degrees } from '@astro/engine';
-import { valueAtAngle } from './angle.js';
+import { DEGREES_PER_ROOT, ROOT_PER_TURN, valueAtAngle } from './angle.js';
 
 export type ProjectionMethod = 'linear' | 'square';
 
@@ -33,6 +33,8 @@ export interface SquareProjectionSettings {
   readonly originValue: number;
   /** Which revolution of the square to read. Required; see the conventions. */
   readonly turns: number;
+  /** Added to the root per turn. 2, one full turn of the square, unless the reader sets another. */
+  readonly rootPerTurn?: number;
 }
 
 export type ProjectionSettings = LinearProjectionSettings | SquareProjectionSettings;
@@ -85,7 +87,8 @@ export function projectLongitude(
     };
   }
 
-  const price = valueAtAngle(lon, settings.turns, settings.originValue);
+  const rootPerTurn = settings.rootPerTurn ?? ROOT_PER_TURN;
+  const price = valueAtAngle(lon, settings.turns, settings.originValue, rootPerTurn);
   return {
     body,
     longitude: lon,
@@ -94,7 +97,7 @@ export function projectLongitude(
     zodiac,
     derivation:
       `(√${readable(settings.originValue)} + ${lon.toFixed(4)}°/180°`
-      + ` + 2×${settings.turns})²`,
+      + ` ${rootPerTurn < 0 ? '−' : '+'} ${readable(Math.abs(rootPerTurn))}×${settings.turns})²`,
   };
 }
 
@@ -125,11 +128,14 @@ export function nearestTurn(
   referencePrice: number,
   originValue: number,
   maxTurns = 60,
+  rootPerTurn = ROOT_PER_TURN,
 ): number {
   let best = 0;
   let smallest = Infinity;
   for (let turns = 0; turns <= maxTurns; turns += 1) {
-    const distance = Math.abs(valueAtAngle(longitude, turns, originValue) - referencePrice);
+    // A negative step ends where the root would pass below the centre.
+    if (Math.sqrt(originValue) + norm360(longitude) / DEGREES_PER_ROOT + rootPerTurn * turns < 0) break;
+    const distance = Math.abs(valueAtAngle(longitude, turns, originValue, rootPerTurn) - referencePrice);
     if (distance < smallest) { smallest = distance; best = turns; }
   }
   return best;

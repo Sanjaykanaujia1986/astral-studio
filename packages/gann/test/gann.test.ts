@@ -423,6 +423,26 @@ describe('planetary projections', () => {
     expect(p.price).toBeCloseTo(9, 9);
   });
 
+  it('adds the step the reader sets for each turn, and 2 unless told otherwise (0.55)', () => {
+    const at = (rootPerTurn: number | undefined, turns = 1) => projectLongitude('sun', 90, {
+      method: 'square', originValue: 100, turns, ...(rootPerTurn === undefined ? {} : { rootPerTurn }),
+    }, tropical);
+    // 10 + 90/180 + step × turn.
+    expect(at(undefined).price).toBeCloseTo(12.5 ** 2, 9);
+    expect(at(undefined).derivation).toBe('(√100 + 90.0000°/180° + 2×1)²');
+    expect(at(3).price).toBeCloseTo(13.5 ** 2, 9);
+    expect(at(0.25, 2).price).toBeCloseTo(11 ** 2, 9);
+    expect(at(0.25, 2).derivation).toContain('+ 0.25×2');
+    expect(at(-2).price).toBeCloseTo(8.5 ** 2, 9);
+    expect(at(-2).derivation).toContain('− 2×1');
+    // On turn 0 there is nothing to multiply.
+    expect(at(7, 0).price).toBe(at(undefined, 0).price);
+    expect(() => at(-20)).toThrow(RangeError);
+    // The jump uses the same step, and stops before the root goes below the centre.
+    expect(nearestTurn(90, 13.5 ** 2, 100, 60, 3)).toBe(1);
+    expect(nearestTurn(90, 8.5 ** 2, 100, 60, -2)).toBe(1);
+  });
+
   it('carries the zodiac, because tropical and sidereal differ by ~24°', () => {
     const sidereal = { kind: 'sidereal', ayanamsha: 'lahiri' } as const;
     const settings = {

@@ -21,7 +21,7 @@ import { Link } from 'react-router-dom';
 import { useTranslator } from '@astro/i18n';
 import { findIngresses } from '@astro/engine';
 import {
-  buildSquare, buildFan, priceAt, measure, spiralAngle, valueAtAngle,
+  buildSquare, buildFan, priceAt, measure, spiralAngle, valueAtAngle, ROOT_PER_TURN,
   projectAll, nearestTurn, buildCircle, buildPolygon, buildGrid,
   timeCounts, seasonalCounts, COMMON_COUNTS,
   type FanDirection, type GannScale, type ProjectionSettings, type SpiralDirection,
@@ -171,6 +171,8 @@ export function GannPanel(): JSX.Element {
   const [method, setMethod] = useState<'linear' | 'square'>('linear');
   const [unitsPerDegree, setUnitsPerDegree] = useState(1);
   const [turns, setTurns] = useState(0);
+  /** What each turn adds to the root: 2, one full turn of the square, unless the reader changes it (0.55). */
+  const [rootPerTurn, setRootPerTurn] = useState<number>(ROOT_PER_TURN);
   /*
    * The linear mapping has three inputs and all three are the reader's, as
    * the conventions document says. An earlier draft exposed only the factor
@@ -296,7 +298,7 @@ export function GannPanel(): JSX.Element {
     ?? (refClose === undefined ? 0 : Number(refClose.toFixed(4)));
   const projectionSettings: ProjectionSettings = method === 'linear'
     ? { method: 'linear', basePrice: resolvedBasePrice, baseLongitude, unitsPerDegree }
-    : { method: 'square', originValue, turns };
+    : { method: 'square', originValue, turns, rootPerTurn };
 
   /** Every body at the moment, with the place's ascendant and midheaven. */
   const skyPoints = useMemo(() => (chart ? [
@@ -316,8 +318,11 @@ export function GannPanel(): JSX.Element {
       projectionSettings,
       zodiac,
     ));
-  }, [chart, skyPoints, method, unitsPerDegree, turns, originValue, resolvedBasePrice, baseLongitude]);
+  }, [chart, skyPoints, method, unitsPerDegree, turns, rootPerTurn, originValue, resolvedBasePrice, baseLongitude]);
   const projections = projectionResult ?? [];
+  // A whole number of turns leaves each price at its planet's own degree; anything else moves it round the square.
+  const revolutions = (rootPerTurn * turns) / ROOT_PER_TURN;
+  const offDegree = Math.abs(revolutions - Math.round(revolutions)) > 1e-9;
 
   /** What the reader sees in place of a construction the inputs cannot make. */
   const squareProblem = increment === 0
@@ -917,10 +922,18 @@ export function GannPanel(): JSX.Element {
                   />
                 </>
               ) : (
-                <NumberField
-                  label={t('gann.projection.turns')} value={turns}
-                  onChange={(v) => setTurns(Math.max(0, Math.round(v)))} min={0}
-                />
+                <>
+                  <NumberField
+                    label={t('gann.projection.turns')} value={turns}
+                    onChange={(v) => setTurns(Math.max(0, Math.round(v)))} min={0}
+                  />
+                  <NumberField
+                    label={t('gann.projection.rootPerTurn')} value={rootPerTurn}
+                    onChange={setRootPerTurn} step={0.25}
+                    hint={turns === 0 ? t('gann.projection.rootPerTurnZero')
+                      : offDegree ? t('gann.projection.rootPerTurnOff') : t('gann.projection.rootPerTurnHint')}
+                  />
+                </>
               )}
 
               {method === 'square' && refClose !== undefined ? (
@@ -932,6 +945,8 @@ export function GannPanel(): JSX.Element {
                       chart.bodies[0]?.position.longitude ?? 0,
                       refClose,
                       Math.max(originValue, 0),
+                      60,
+                      rootPerTurn,
                     ))}
                   >
                     {t('gann.projection.nearestTurn', { date: refDate })}

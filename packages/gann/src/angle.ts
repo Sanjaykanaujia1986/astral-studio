@@ -51,10 +51,13 @@ export function totalRotation(value: number, originValue = 1): Degrees {
  * `turns` is required rather than inferred: every turn gives a different value
  * for the same angle, and picking the one nearest the current price after the
  * fact is curve-fitting, not a method.
+ *
+ * `rootPerTurn` is what each turn adds to the root. The square's own is 2; any
+ * other is the reader's, and the value then need not sit at `angle` any more.
  */
-export function valueAtAngle(angle: Degrees, turns: number, originValue = 1): number {
+export function valueAtAngle(angle: Degrees, turns: number, originValue = 1, rootPerTurn = ROOT_PER_TURN): number {
   if (originValue < 0) throw new NegativeRootError(originValue, originValue);
-  const root = Math.sqrt(originValue) + (norm360(angle) / DEGREES_PER_ROOT) + ROOT_PER_TURN * turns;
+  const root = Math.sqrt(originValue) + (norm360(angle) / DEGREES_PER_ROOT) + rootPerTurn * turns;
   if (root < 0) {
     throw new RangeError('that angle and turn count fall below the centre of the square');
   }

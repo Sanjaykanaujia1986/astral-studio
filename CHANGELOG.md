@@ -2,6 +2,9 @@
 
 Newest first.
 
+## 0.55.0 — 2026-12-01
+- NEW: **The "2" in the Square of Nine planetary projection can be changed.** A new box after Turn, "Added to the root per turn", starts at 2 and applies to every planet: the table, the marks on the square and the lines on the price chart. It takes decimals and negative numbers. A line under it says when Turn is 0, so it adds nothing, and when the prices no longer sit at the planets' own degrees.
+
 ## 0.54.0 — 2026-12-01
 - FIX: **The numbers on the wheel no longer overlap.** With a five-digit centre the inner turns printed over one another. The wheel now leaves its centre open and is drawn large enough that no two numbers touch, at any divisions, rings or number of digits. Where that would be too large for the page the numbers shrink instead, and a line says so.
 

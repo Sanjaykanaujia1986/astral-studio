@@ -174,7 +174,9 @@ value at that angle on a chosen turn is read off: `price = v(longitude, n)`.
 This is the construction usually meant by "planets on the Square of Nine". The
 turn number *n* must be given, because every turn yields a different price for
 the same longitude and choosing the one nearest the current price after the
-fact is curve-fitting.
+fact is curve-fitting. What a turn adds to the root is 2 by construction; since
+0.55 the reader may set another number (or a negative one), which applies to
+every body. The page says when the result no longer sits at the body's degree.
 
 Longitudes come from `@astro/engine`, so they carry the same verified ephemeris,
 the same zodiac setting and the same fingerprint as every other number in the

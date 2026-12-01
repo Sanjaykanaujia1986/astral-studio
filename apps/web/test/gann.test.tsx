@@ -288,6 +288,30 @@ describe('the planetary projection', () => {
     expect((await projected(/^Rahu/)).textContent).toBe(rahu);
   });
 
+  it('applies the number added per turn to every planet, after Turn (0.55)', async () => {
+    const user = userEvent.setup();
+    useMoment.setState({ moment: JANUARY });
+    renderPanel();
+    await user.selectOptions(await screen.findByLabelText('Mapping'), 'square');
+    const step = screen.getByLabelText('Added to the root per turn');
+    const turn = screen.getByLabelText('Turn');
+    expect(step).toHaveValue(2);
+    expect(turn.compareDocumentPosition(step) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByText(/Turn is 0, so it adds nothing yet/)).toBeInTheDocument();
+    await user.clear(turn); await user.type(turn, '1');
+    expect(screen.getByText(/2 is one full turn/)).toBeInTheDocument();
+    const before = (await projected(/^Moon/)).textContent;
+    await user.clear(step); await user.type(step, '3');
+    const table = screen.getByRole('heading', { name: 'Planetary projection' }).closest('section')!;
+    const sums = [...table.querySelectorAll('tbody tr')].map((r) => r.textContent ?? '');
+    expect(sums.length).toBeGreaterThan(11);
+    expect(sums.every((s) => s.endsWith(' + 3×1)²'))).toBe(true);
+    expect((await projected(/^Moon/)).textContent).not.toBe(before);
+    expect(screen.getByText(/no longer at the planets/)).toBeInTheDocument();
+    await user.clear(step); await user.type(step, '-900');
+    expect(screen.getByText(/must not take the root below 0/)).toBeInTheDocument();
+  });
+
   it('warns that picking the turn nearest the price is fitting after the fact', async () => {
     const user = userEvent.setup();
     useMoment.setState({ moment: JANUARY });
