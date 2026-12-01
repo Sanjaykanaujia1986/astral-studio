@@ -6,6 +6,10 @@
  * Sharing a renderer with the square would mean one component deciding which
  * geometry it was drawing, which is how the two constructions get conflated.
  *
+ * As on the square (0.53): `marks` colour the cell of a value, `degrees` sit on a
+ * ring outside at their own angle, 0° at the top and clockwise as both charts
+ * are built. Neither stands in for the other.
+ *
  * Colours resolved in JavaScript, as everywhere else here, so the SVG stands
  * up in a print renderer with no cascade.
  */
@@ -15,6 +19,8 @@ import {
   type CircleChart,
   type PolygonChart,
 } from '@astro/gann';
+import { useTranslator } from '@astro/i18n';
+import { placeRingMarks, ringMargins, type RimMark, type RingMark } from './rim.js';
 import { resolveTheme, type ChartTheme } from '../chart-wheel/theme.js';
 
 export interface RadialMark {
@@ -27,6 +33,8 @@ export interface RadialLayoutFigureProps {
   readonly size?: number;
   readonly theme?: Partial<ChartTheme>;
   readonly marks?: readonly RadialMark[];
+  /** Angles to mark on a ring outside, e.g. each planet's longitude. None: no ring is drawn. */
+  readonly degrees?: readonly RimMark[];
   readonly className?: string;
   readonly decimals?: number;
 }
@@ -80,17 +88,31 @@ export function RadialLayoutFigure({
   size = 420,
   theme,
   marks = [],
+  degrees = [],
   className,
   decimals = 0,
 }: RadialLayoutFigureProps): JSX.Element {
+  const { t: tr } = useTranslator();
   const colours = resolveTheme(theme);
   const placed = place(chart);
   const half = size / 2;
   // Leave room for the outermost labels, which sit ON the outer radius.
   const scale = half * 0.86;
 
-  const px = (x: number) => half + x * scale;
-  const py = (y: number) => half - y * scale;
+  const ringFont = 11;
+  const ringRadius = half * 0.985;
+  const ringMarks: readonly RingMark[] = degrees.length
+    ? [...[0, 90, 180, 270].map((angle) => ({ angle, label: `${angle}°`, quarter: true })), ...degrees]
+    : [];
+  const margin = ringMarks.length ? ringMargins(ringMarks, size, ringRadius, ringFont) : { x: 0, y: 0 };
+  const width = size + 2 * margin.x;
+  const height = size + 2 * margin.y;
+  const cx = margin.x + half;
+  const cy = margin.y + half;
+  const ring = ringMarks.length ? placeRingMarks(ringMarks, { cx, cy, radius: ringRadius, fontSize: ringFont }) : [];
+
+  const px = (x: number) => cx + x * scale;
+  const py = (y: number) => cy - y * scale;
 
   const markByValue = new Map<number, string>();
   let offChart = 0;
@@ -115,23 +137,24 @@ export function RadialLayoutFigure({
 
   const rings = isPolygon(chart) ? chart.settings.rings : chart.settings.turns;
   const label = isPolygon(chart)
-    ? `${chart.settings.sides}-sided spiral, ${rings} rings`
-    : `Wheel of ${chart.settings.divisions}, ${rings} turns`;
+    ? tr('gann.layout.polygonAria', { sides: chart.settings.sides, rings })
+    : tr('gann.layout.circleAria', { divisions: chart.settings.divisions, turns: rings });
   const fontSize = Math.max(7, Math.min(size * 0.026, 12));
 
   return (
     <svg
       className={className}
-      viewBox={`0 0 ${size} ${size}`}
+      viewBox={`0 0 ${width} ${height}`}
       width="100%"
       height="100%"
       role="img"
       aria-label={label}
-      style={{ maxWidth: `${size}px`, height: 'auto', display: 'block' }}
+      // With a ring the figure is wider than a phone: its labels keep a readable size and the box scrolls.
+      style={{ maxWidth: `${width}px`, ...(ring.length ? { minWidth: `${Math.round(width * 0.85)}px` } : {}), height: 'auto', display: 'block' }}
       xmlns="http://www.w3.org/2000/svg"
     >
       <title>{label}</title>
-      <rect x={0} y={0} width={size} height={size} fill={colours.surface} />
+      <rect x={0} y={0} width={width} height={height} fill={colours.surface} />
 
       {/* Guide rings, so a reader can see which turn a value is on. */}
       {Array.from({ length: rings }, (_, i) => {
@@ -141,8 +164,8 @@ export function RadialLayoutFigure({
         return (
           <circle
             key={i}
-            cx={half}
-            cy={half}
+            cx={cx}
+            cy={cy}
             r={radius}
             fill="none"
             stroke={colours.faint}
@@ -157,8 +180,8 @@ export function RadialLayoutFigure({
         .map((cell) => (
           <line
             key={`spoke-${cell.value}`}
-            x1={half}
-            y1={half}
+            x1={cx}
+            y1={cy}
             x2={px(cell.x)}
             y2={py(cell.y)}
             stroke={colours.faint}
@@ -205,15 +228,37 @@ export function RadialLayoutFigure({
         );
       })}
 
+      {ring.length ? (
+        <g data-part="degrees">
+          <circle cx={cx} cy={cy} r={ringRadius} fill="none" stroke={colours.muted} strokeWidth={1} />
+          {ring.map((m) => (
+            <g key={m.label}>
+              <line
+                x1={m.tick.x}
+                y1={m.tick.y}
+                x2={m.text.x + (m.text.anchor === 'start' ? -2 : 2)}
+                y2={m.text.y - ringFont * 0.35}
+                stroke={colours.muted}
+                strokeWidth={0.7}
+              />
+              {m.quarter ? null : (
+                <circle cx={m.tick.x} cy={m.tick.y} r={3.5} fill={colours.aspects.hard} stroke={colours.surface} strokeWidth={1} />
+              )}
+              <text x={m.text.x} y={m.text.y} textAnchor={m.text.anchor} fontSize={ringFont} fill={m.quarter ? colours.muted : colours.ink}>{m.label}</text>
+            </g>
+          ))}
+        </g>
+      ) : null}
+
       {offChart > 0 ? (
         <text
-          x={half}
-          y={size - 4}
-          textAnchor="middle"
+          x={ring.length ? 4 : half}
+          y={height - 4}
+          textAnchor={ring.length ? 'start' : 'middle'}
           fontSize={fontSize}
           fill={colours.muted}
         >
-          {`${offChart} value${offChart === 1 ? '' : 's'} fall outside this chart`}
+          {tr(offChart === 1 ? 'gann.layout.outsideOne' : 'gann.layout.outsideMany', { n: offChart })}
         </text>
       ) : null}
     </svg>

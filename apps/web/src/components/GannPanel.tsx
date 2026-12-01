@@ -418,7 +418,7 @@ export function GannPanel(): JSX.Element {
     label: bodyName(p.body),
   }));
   /*
-   * The same bodies at their own degrees, on the square's edge. The label drops
+   * The same bodies at their own degrees, on the square's edge or the ring outside the wheel and polygon. The label drops
    * the node's "(mean node)"; the projection table and the caption name it.
    */
   const degreeMarks = skyPoints.map((p) => ({
@@ -537,6 +537,7 @@ export function GannPanel(): JSX.Element {
               ...marks,
               ...squareNotes.map((note) => ({ value: note.value, label: note.text })),
             ]}
+            degrees={degreeMarks}
             decimals={decimals}
             className="mx-auto"
           />
@@ -576,9 +577,11 @@ export function GannPanel(): JSX.Element {
         <p className="as-fineprint mt-2">
           {layout === 'square' ? t('gann.square.gridVsAngle') : t('gann.layout.notTheSquare')}
         </p>
-        {layout === 'square' && degreeMarks.length ? (
+        {degreeMarks.length ? (
           <p className="as-body mt-2">
-            {t('gann.square.twoMarks')} {t(direction === 'clockwise' ? 'gann.square.zeroClockwise' : 'gann.square.zeroAnticlockwise')}
+            {layout === 'square'
+              ? <>{t('gann.square.twoMarks')} {t(direction === 'clockwise' ? 'gann.square.zeroClockwise' : 'gann.square.zeroAnticlockwise')}</>
+              : <>{t('gann.layout.twoMarks')} {t(layout === 'circle' ? 'gann.layout.agreeCircle' : 'gann.layout.agreePolygon')}</>}
           </p>
         ) : null}
 

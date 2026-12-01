@@ -186,6 +186,7 @@ if (bundle) {
     ['one calculation moment for Gann Lab and Financial astrology (0.50)', 'fa.moment.heading'],
     ['D5, D6, D8 and D11 by Jagannatha Hora rules (0.51)', 'varga.jagannathaNote'],
     ['planets at their degrees on the Square of Nine (0.52)', 'gann.square.twoMarks'],
+    ['planets at their degrees on the wheel and polygon (0.53)', 'gann.layout.agreeCircle'],
     // AGPL §13: the source offer must reach the served bundle, not just the repo.
     ['licence notice', 'Affero'],
   ]) {

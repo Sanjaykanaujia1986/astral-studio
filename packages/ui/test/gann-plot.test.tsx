@@ -227,6 +227,56 @@ describe('marks on the Square of Nine', () => {
     expect(svg).toContain('270°');
   });
 
+  it('marks degrees on the ring outside a wheel or polygon, 0° at the top, clockwise (0.53)', async () => {
+    const { placeRingMarks } = await import('../src/gann/rim.js');
+    const at = (angle: number) => placeRingMarks([{ angle, label: 'X' }], { cx: 50, cy: 50, radius: 40, fontSize: 10 })[0]!.tick;
+    for (const [angle, x, y] of [[0, 50, 10], [90, 90, 50], [180, 50, 90], [270, 10, 50]] as const) {
+      expect(at(angle).x).toBeCloseTo(x, 9);
+      expect(at(angle).y).toBeCloseTo(y, 9);
+    }
+  });
+
+  it('keeps ring labels apart, inside the figure and off the ring when planets crowd together (0.53)', async () => {
+    const { placeRingMarks, ringMargins, rimTextWidth } = await import('../src/gann/rim.js');
+    const size = 520; const fontSize = 11; const radius = 256;
+    for (const base of [0, 40, 85, 130, 174, 220, 268, 310, 352]) {
+      const marks = [0, 90, 180, 270].map((angle) => ({ angle, label: `${angle}°` }))
+        .concat(Array.from({ length: 14 }, (_, i) => ({ angle: (base + i * 0.8) % 360, label: `Mercury ${i} 123°` })));
+      const margin = ringMargins(marks, size, radius, fontSize);
+      const cx = margin.x + size / 2; const cy = margin.y + size / 2;
+      const boxes = placeRingMarks(marks, { cx, cy, radius, fontSize }).map((p) => {
+        const w = rimTextWidth(p.label, fontSize);
+        const x = p.text.anchor === 'end' ? p.text.x - w : p.text.x;
+        return { x, r: x + w, y: p.text.y - fontSize * 0.8, b: p.text.y + fontSize * 0.1 };
+      });
+      boxes.forEach((a, i) => {
+        expect(a.x).toBeGreaterThanOrEqual(0);
+        expect(a.r).toBeLessThanOrEqual(size + 2 * margin.x);
+        expect(a.y).toBeGreaterThanOrEqual(-0.001);
+        expect(a.b).toBeLessThanOrEqual(size + 2 * margin.y);
+        const nx = Math.max(a.x, Math.min(cx, a.r)); const ny = Math.max(a.y, Math.min(cy, a.b));
+        expect(Math.hypot(nx - cx, ny - cy), `around ${base}°`).toBeGreaterThan(radius);
+        boxes.slice(i + 1).forEach((c) => {
+          const overlap = Math.min(a.r, c.r) - Math.max(a.x, c.x) > 0.01 && Math.min(a.b, c.b) - Math.max(a.y, c.y) > 0.01;
+          expect(overlap, `around ${base}°`).toBe(false);
+        });
+      });
+    }
+  });
+
+  it('draws the ring apart from the price cells on both radial layouts, and none when not asked', async () => {
+    const { renderToStaticMarkup } = await import('react-dom/server');
+    const { buildCircle, buildPolygon } = await import('@astro/gann');
+    const { RadialLayoutFigure } = await import('../src/gann/RadialLayoutFigure.js');
+    for (const chart of [buildCircle(), buildPolygon()]) {
+      expect(renderToStaticMarkup(<RadialLayoutFigure chart={chart} />)).not.toContain('data-part="degrees"');
+      const svg = renderToStaticMarkup(<RadialLayoutFigure chart={chart} degrees={[{ angle: 24, label: 'Sun 24°' }]} marks={[{ value: 9999, label: 'OUT' }]} />);
+      expect(svg).toContain('data-part="degrees"');
+      expect(svg).toContain('Sun 24°');
+      expect(svg).toContain('1 value falls outside this chart');
+    }
+  });
+
   it('caps the labels in one cell and counts the rest', async () => {
     const { renderToStaticMarkup } = await import('react-dom/server');
     const { buildSquare } = await import('@astro/gann');

@@ -1,12 +1,14 @@
 /**
- * Where the degree marks go round the edge of a Square of Nine.
+ * Where the degree marks go round the edge of a Square of Nine, and round the
+ * ring outside a wheel or a polygon spiral (`placeRingMarks`).
  *
- * A mark's tick is exact: it sits where the ray at that degree leaves the
- * square. Only its label may move, because planets in conjunction would
+ * A mark's tick is exact: it sits where the ray at that degree meets the edge
+ * or the ring. Only its label may move, because planets in conjunction would
  * otherwise print on top of one another; a leader joins each label to its
  * tick, so a moved label never moves the degree. Pure arithmetic, so that can
  * be asserted without a browser.
  */
+import { norm360 } from '@astro/engine';
 import { directionOfAngle, type SpiralDirection } from '@astro/gann';
 
 export interface RimMark {
@@ -91,6 +93,58 @@ export function placeRimMarks(marks: readonly RimMark[], o: RimOptions): readonl
     }
   }
   return out;
+}
+
+export interface RingMark extends RimMark {
+  /** A quarter of the circle rather than a body: drawn without a dot. */
+  readonly quarter?: boolean;
+}
+
+export interface PlacedRingMark extends RingMark {
+  readonly tick: { readonly x: number; readonly y: number };
+  readonly text: { readonly x: number; readonly y: number; readonly anchor: 'start' | 'end' };
+}
+
+export interface RingOptions {
+  readonly cx: number;
+  readonly cy: number;
+  readonly radius: number;
+  readonly fontSize: number;
+}
+
+/** 0° at the top, clockwise: the frame the wheel and the polygon spiral are built in. */
+export function placeRingMarks(marks: readonly RingMark[], o: RingOptions): readonly PlacedRingMark[] {
+  const lineHeight = o.fontSize + 3;
+  const outer = o.radius + o.fontSize * 1.3;
+  const ticks = marks.map((mark) => {
+    const a = (norm360(mark.angle) * Math.PI) / 180;
+    return { mark, right: norm360(mark.angle) < 180, x: o.cx + o.radius * Math.sin(a), y: o.cy - o.radius * Math.cos(a) };
+  });
+  return [true, false].flatMap((right) => {
+    const list = ticks.filter((t) => t.right === right).sort((p, q) => p.y - q.y);
+    const ys = spread(list.map((t) => t.y), list.map(() => lineHeight), o.cy - outer, o.cy + outer);
+    return list.map((t, i): PlacedRingMark => {
+      // Clear of the ring at the corner of the text box nearest the centre.
+      const dy = Math.max(0, Math.abs(ys[i]! - o.cy) - o.fontSize * 0.6);
+      const dx = Math.max(o.fontSize * 0.6, Math.sqrt(Math.max(0, outer * outer - dy * dy)));
+      return {
+        ...t.mark, tick: { x: t.x, y: t.y },
+        text: { x: o.cx + (right ? dx : -dx), y: ys[i]! + o.fontSize * 0.35, anchor: right ? 'start' : 'end' },
+      };
+    });
+  });
+}
+
+/** The margins the placed ring labels need round a figure `size` wide, centred on it. */
+export function ringMargins(marks: readonly RingMark[], size: number, radius: number, fontSize: number): { readonly x: number; readonly y: number } {
+  let x = fontSize;
+  let y = fontSize;
+  for (const p of placeRingMarks(marks, { cx: size / 2, cy: size / 2, radius, fontSize })) {
+    const width = rimTextWidth(p.label, fontSize);
+    x = Math.max(x, p.text.anchor === 'end' ? width - p.text.x : p.text.x + width - size);
+    y = Math.max(y, fontSize - p.text.y, p.text.y + fontSize * 0.4 - size);
+  }
+  return { x: Math.ceil(x + 4), y: Math.ceil(y + 4) };
 }
 
 /** The margins the placed labels need, so nothing is cut off at any language or conjunction. */

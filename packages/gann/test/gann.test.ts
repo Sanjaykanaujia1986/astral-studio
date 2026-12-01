@@ -237,6 +237,23 @@ describe('the spiral angle is not the grid angle', () => {
     expect(worst(25607, 13, 0)).toBeGreaterThan(90);
   });
 
+  it('agrees on a wheel and on an octagon only under the conditions the page states (0.53)', () => {
+    const gap = (a: number, b: number) => Math.abs(((a - b + 540) % 360) - 180);
+    const lons = Array.from({ length: 21 }, (_, i) => 3 + i * 17);
+    // Wheel: the linear mapping whose full turn is the wheel's, starting at its top.
+    const wheel = { divisions: 24, originValue: 500, increment: 5 };
+    const unitsPerDegree = (wheel.divisions * wheel.increment) / 360;
+    for (const lon of lons) expect(gap(circleAngle(500 + lon * unitsPerDegree, wheel), lon)).toBeLessThan(1e-9);
+    expect(Math.max(...lons.map((lon) => gap(circleAngle(500 + lon, wheel), lon)))).toBeGreaterThan(90);
+    // Polygon: eight sides, centre 1, the square-root mapping, far out; six sides never settle.
+    const worst = (sides: number) => {
+      const chart = buildPolygon({ sides, rings: 45 });
+      return Math.max(...lons.map((lon) => gap(chart.cells[Math.round(valueAtAngle(lon, 30)) - 1]!.angle!, lon)));
+    };
+    expect(worst(8)).toBeLessThan(8);
+    expect(worst(6)).toBeGreaterThan(90);
+  });
+
   it('measures the eight cross arms clockwise from the odd-square diagonal', () => {
     expect(cellAngle(1, 1)).toBeCloseTo(CROSS_ANGLES.diagonalNorthEast!, 9);
     expect(cellAngle(1, 0)).toBeCloseTo(CROSS_ANGLES.cardinalEast!, 9);

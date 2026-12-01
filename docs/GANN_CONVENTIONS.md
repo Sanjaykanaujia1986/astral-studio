@@ -229,6 +229,18 @@ polygon's vertices and carry the numbers the method cares about. They are
 computed from position, like the Square of Nine's two crosses, so they stay
 correct under any origin and increment.
 
+### Degrees on the wheel and the polygon (0.53)
+
+As on the square (§2), each planet is drawn twice: its projected price colours a
+cell, and its degree is a dot on a ring outside, 0° at the top and clockwise,
+which is how both charts are built. The cell is at the planet's degree only:
+
+- on the **wheel**, with the linear mapping, when divisions × increment =
+  360 × units per degree and the price for 0° falls at the wheel's top;
+- on the **polygon**, with the square-root mapping, on 8 sides with centre 1
+  and increment 1, far from the centre (ring *r* of an octagon ends on
+  `(2r + 1)²`, as the Square of Nine's does). Otherwise they generally differ.
+
 ### Square of 144
 
 Not a spiral at all but an **N×N grid laid over price and time**, N = 144 by
