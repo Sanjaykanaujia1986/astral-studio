@@ -1,7 +1,8 @@
 /**
  * Financial Astrology → Daily Sarvatobhadra vedha.
  *
- * One row per calendar day at a fixed local time; both methods side by side;
+ * The calculation date alone, or a range of days (0.50); one row per calendar
+ * day, at the calculation moment's clock time at its place; both methods side by side;
  * each target named with where it came from; prices only on valid sessions of
  * each instrument's own calendar. The production tradition is the Horaratna
  * in Sastri's 1950 rendering; where a method cannot be applied (a station, a
@@ -9,10 +10,10 @@
  * different statement from "no hit".
  */
 import { useMemo, useRef, useState, type JSX } from 'react';
-import { resolveCivilTime, type EphemerisProvider } from '@astro/engine';
+import type { EphemerisProvider } from '@astro/engine';
 import {
   allChartRecords, instrumentById, deriveChartFacts, dailyRows,
-  type ChartFacts, type DailyRow,
+  type ChartFacts, type ChartRecord, type DailyRow,
 } from '@astro/research';
 import {
   SBC_GEOMETRY_V1, SBC_METHOD_A_FIXTURE, SBC_HORARATNA_V1, SBC_ALL_THREE_V1, SARVATOBHADRA, TARGET_KINDS, resolveTargets, tithiGroupOf, nakshatra28, disagreement, validateTradition,
@@ -24,11 +25,12 @@ import { getProvider } from '../../lib/engine.js';
 import { searchVedha, cancelSearches, SearchError } from '../../lib/search.js';
 import { useInstrumentData } from '../../state/instrumentData.js';
 import { useStocks } from '../../state/stocks.js';
-import { saveStudy, RunCache, type RunStatus } from '../../state/studies.js';
+import { momentJdOn, useMoment, type CalcMoment, type CalcSettingsValue } from '../../state/moment.js';
+import { saveStudy, stableKey, RunCache, type RunStatus } from '../../state/studies.js';
 import type { Sheet } from '../../lib/exporter.js';
 import { useJy } from '../vedic/shared.js';
 import {
-  CalcSettingsFields, DatasetCard, ExportBar, LayerBadge, FIELD, BUTTON, PRIMARY, TH, TD, CARD, DEFAULT_SIDEREAL, istDate, type CalcSettingsValue,
+  DatasetCard, ExportBar, LayerBadge, FIELD, BUTTON, PRIMARY, TH, TD, CARD, daysBefore,
 } from './shared.js';
 
 const TRADITIONS: readonly SbcTradition[] = [SBC_HORARATNA_V1, SBC_ALL_THREE_V1, SBC_GEOMETRY_V1, SBC_METHOD_A_FIXTURE];
@@ -52,24 +54,40 @@ const VOWELS: readonly string[] = [...new Set(SARVATOBHADRA.flat().flatMap((c, i
 }))];
 
 interface Config {
+  /** The calculation date alone, or every day of a range. */
+  readonly scope: 'date' | 'range';
   readonly from: string;
   readonly to: string;
   readonly time: string;
   readonly zone: string;
   readonly settings: CalcSettingsValue;
+  readonly moment: CalcMoment;
   readonly traditionId: string;
   readonly recordId: string;
   readonly nameConsonant: string;
   readonly nameVowel: string;
 }
 
-const DEFAULT: Config = {
-  // The last six weeks up to today (IST), so a fresh visit shows recent sessions.
-  from: istDate(42), to: istDate(), time: '10:00', zone: 'Asia/Kolkata', settings: DEFAULT_SIDEREAL,
+/** What the reader sets on this tab; date, time, zone and settings come from the moment. A null date follows the moment's. */
+type Form = Omit<Config, 'from' | 'to' | 'time' | 'zone' | 'settings' | 'moment'> & { readonly from: string | null; readonly to: string | null };
+
+const DEFAULT: Form = {
+  // The calculation date; a range, when asked for, is the six weeks up to it.
+  scope: 'date', from: null, to: null,
   traditionId: SBC_HORARATNA_V1.id, recordId: 'nifty50-launch-provisional', nameConsonant: '', nameVowel: '',
 };
 
-interface Run { readonly days: readonly VedhaDay[]; readonly ephemerisVersion: string; readonly facts: ChartFacts; readonly config: Config }
+/** The calculation moment offered as the chart whose Moon, ascendant and tithi are the targets. */
+const MOMENT_RECORD = 'calc-moment';
+function momentRecord(m: CalcMoment): ChartRecord {
+  return {
+    id: MOMENT_RECORD, instrumentId: 'nifty50', kind: 'first-trade', date: m.date, time: m.time, timeCertainty: 'recorded',
+    place: { label: m.place.label, latitude: m.place.latitude, longitude: m.place.longitude }, timeZone: m.place.timezone,
+    source: 'The calculation moment, entered on the page',
+  };
+}
+
+interface Run { readonly days: readonly VedhaDay[]; readonly ephemerisVersion: string; readonly facts: ChartFacts; readonly config: Config; readonly key: string }
 const cache = new RunCache<Run>(6);
 
 /** Targets from a chart record's derived facts. The ascendant only with a time; the tithi only when the day's tithi is not in doubt. */
@@ -103,7 +121,14 @@ export function VedhaTab(): JSX.Element {
   const { t } = useTranslator();
   const { gn, rn, nak, sc } = useJy();
   const datasets = useInstrumentData((s) => s.datasets);
-  const [config, setConfig] = useState<Config>(DEFAULT);
+  const moment = useMoment((s) => s.moment);
+  const [form, setForm] = useState<Form>(DEFAULT);
+  const config: Config = useMemo(() => ({
+    ...form,
+    from: form.scope === 'date' ? moment.date : form.from ?? daysBefore(moment.date, 42),
+    to: form.scope === 'date' ? moment.date : form.to ?? moment.date,
+    time: moment.time, zone: moment.place.timezone, settings: moment.settings, moment,
+  }), [form, moment]);
   const [status, setStatus] = useState<RunStatus>('idle');
   const [error, setError] = useState<string | null>(null);
   const [run, setRun] = useState<Run | null>(null);
@@ -111,12 +136,12 @@ export function VedhaTab(): JSX.Element {
   const [notice, setNotice] = useState<string | null>(null);
   const [compareTarget, setCompareTarget] = useState<TargetKind | 'any'>('natal-moon-nakshatra');
   const generation = useRef(0);
-  const set = <K extends keyof Config>(k: K, v: Config[K]): void => setConfig((c) => ({ ...c, [k]: v }));
+  const set = <K extends keyof Form>(k: K, v: Form[K]): void => setForm((c) => ({ ...c, [k]: v }));
   const tradition = TRADITIONS.find((x) => x.id === config.traditionId) ?? SBC_HORARATNA_V1;
   const own = useStocks((s) => s.own);
   const added = useStocks((s) => s.added);
   // Built-in records, the added stocks' NSE listings and the reader's own records (0.46: before, own records could not be chosen here).
-  const records = useMemo(() => allChartRecords(own), [own, added]);
+  const records = useMemo(() => [...allChartRecords(own), momentRecord(moment)], [own, added, moment]);
   const record = records.find((r) => r.id === config.recordId) ?? records[0]!;
   const compareId = record.instrumentId;
   const PRICE_IDS = useMemo(() => (BASE_PRICE_IDS.includes(compareId) ? BASE_PRICE_IDS : [...BASE_PRICE_IDS, compareId]), [compareId]);
@@ -128,31 +153,35 @@ export function VedhaTab(): JSX.Element {
     return out;
   }, [config.from, config.to]);
 
+  // The moment's date only matters through the days asked for, or when the moment is itself the chart.
+  const runKey = (c: Config): Record<string, unknown> => ({
+    kind: 'vedha', ...c, recordId: record.id, moment: record.id === MOMENT_RECORD ? c.moment : null, data: PRICE_IDS.map((id) => datasets[id]?.fingerprint ?? null),
+  });
+  const stale = run !== null && stableKey(runKey(config)) !== run.key;
+
   const calculate = async (): Promise<void> => {
     const my = ++generation.current;
-    const key = { kind: 'vedha', ...config, recordId: record.id, data: PRICE_IDS.map((id) => datasets[id]?.fingerprint ?? null) };
+    const key = runKey(config);
     const hit = cache.get(key);
-    if (hit) { setRun(hit); setStatus('complete'); return; }
+    if (hit) { setRun({ ...hit, config: { ...config, recordId: record.id } }); setStatus('complete'); setError(null); openOnly(hit); return; }
     setStatus('running'); setError(null); setNotice(null);
     try {
       const provider = await getProvider();
       const facts = deriveChartFacts(provider, record, config.settings);
       const { input } = natalTargets(provider, facts, config.settings, config);
-      const [hh, mm] = config.time.split(':').map(Number);
-      const days = dates.map((date) => {
-        const [y, m, d] = date.split('-').map(Number);
-        return { date, jd: resolveCivilTime({ year: y!, month: m!, day: d! }, { hour: hh!, minute: mm!, second: 0 }, config.zone, { onNonexistent: 'shift-forward' }).jdUT };
-      });
+      const days = dates.map((date) => ({ date, jd: momentJdOn(config.moment, date) }));
       const res = await searchVedha({ days, settings: { zodiac: config.settings.zodiac, nodeType: config.settings.nodeType }, tradition, targets: resolveTargets(input) });
       if (my !== generation.current) return;
-      const r: Run = { days: res.days, ephemerisVersion: res.ephemerisVersion, facts, config: { ...config, recordId: record.id } };
-      cache.set(key, r); setRun(r); setStatus('complete');
+      const r: Run = { days: res.days, ephemerisVersion: res.ephemerisVersion, facts, config: { ...config, recordId: record.id }, key: stableKey(key) };
+      cache.set(key, r); setRun(r); setStatus('complete'); openOnly(r);
     } catch (cause) {
       if (my !== generation.current) return;
       if (cause instanceof SearchError && cause.code === 'CANCELLED') { setStatus('cancelled'); return; }
       setStatus('failed'); setError((cause as Error).message);
     }
   };
+  // One day asked for: its detail is the answer, so it opens by itself.
+  const openOnly = (r: Run): void => setOpen(r.days.length === 1 ? r.days[0]!.date : null);
   const cancel = (): void => { generation.current += 1; cancelSearches(); setStatus('cancelled'); };
 
   const prices = useMemo(() => Object.fromEntries(PRICE_IDS.map((id) => {
@@ -183,7 +212,8 @@ export function VedhaTab(): JSX.Element {
   // A comparison over the record's own instrument's valid sessions: days with at least one malefic hit on any target, by method, against the day's direction.
   const runCompareId = run ? run.facts.record.instrumentId : compareId;
   const comparison = useMemo(() => {
-    if (!run) return null;
+    // A count of one day is not a comparison.
+    if (!run || run.days.length < 2) return null;
     const sessions = new Map((prices[runCompareId] ?? []).map((r) => [r.date, r]));
     return (['A', 'B'] as const).map((method) => {
       const cells = { hit: { up: 0, down: 0, flat: 0 }, none: { up: 0, down: 0, flat: 0 }, notEvaluated: 0 };
@@ -252,6 +282,7 @@ export function VedhaTab(): JSX.Element {
       columns: [{ key: 'k', label: 'Setting', layer: 'input' }, { key: 'v', label: 'Value', layer: 'input' }],
       rows: [
         ['range', `${run.config.from} – ${run.config.to}, every calendar day at ${run.config.time} ${run.config.zone}`],
+        ['calculation moment', `${run.config.moment.date} ${run.config.time} ${run.config.zone}, ${run.config.moment.place.label} (${run.config.moment.place.latitude}, ${run.config.moment.place.longitude})`],
         ['zodiac', JSON.stringify(run.config.settings.zodiac)], ['node', run.config.settings.nodeType],
         ['ephemeris', `Swiss Ephemeris ${run.ephemerisVersion}`],
         ['tradition', `${tradition.id} ${tradition.version} (${tradition.status}); ${tradition.reference}`],
@@ -281,8 +312,6 @@ export function VedhaTab(): JSX.Element {
   const busy = status === 'running';
   const problems = validateTradition(tradition);
   // Input checks, said in words before anything is calculated.
-  const timeOk = /^\d{2}:\d{2}$/.test(config.time);
-  const zoneOk = ((): boolean => { try { new Intl.DateTimeFormat('en', { timeZone: config.zone }); return config.zone.trim() !== ''; } catch { return false; } })();
   const rangeOk = Boolean(config.from && config.to && config.from <= config.to);
   const capped = rangeOk && dates.length >= MAX_DAYS && dates[dates.length - 1]! < config.to;
   const unlisted = ((): { exchange: string; years: string }[] => {
@@ -301,8 +330,6 @@ export function VedhaTab(): JSX.Element {
   })();
   const inputProblems = [
     ...(rangeOk ? [] : [t('fa.vedha.badRange')]),
-    ...(timeOk ? [] : [t('fa.vedha.badTime')]),
-    ...(zoneOk ? [] : [t('fa.vedha.badZone', { zone: config.zone })]),
   ];
 
   return (
@@ -310,12 +337,19 @@ export function VedhaTab(): JSX.Element {
       <section className={CARD} aria-labelledby="vedha-setup">
         <h3 id="vedha-setup" className="font-semibold">{t('fa.vedha.setup')}</h3>
         <div className="flex flex-wrap items-end gap-3 text-sm">
-          <label className="flex flex-col gap-1"><span className="text-xs as-text-muted">{t('fa.from')}</span><input type="date" className={FIELD} value={config.from} onChange={(e) => set('from', e.target.value)} /></label>
-          <label className="flex flex-col gap-1"><span className="text-xs as-text-muted">{t('fa.to')}</span><input type="date" className={FIELD} value={config.to} onChange={(e) => set('to', e.target.value)} /></label>
-          <label className="flex flex-col gap-1"><span className="text-xs as-text-muted">{t('fa.vedha.time')}</span><input type="time" className={FIELD} value={config.time} onChange={(e) => set('time', e.target.value)} /></label>
-          <label className="flex flex-col gap-1"><span className="text-xs as-text-muted">{t('fa.vedha.zone')}</span><input className={`${FIELD} w-40`} value={config.zone} onChange={(e) => set('zone', e.target.value)} /></label>
-          <CalcSettingsFields value={config.settings} onChange={(v) => set('settings', v)} showHouses={false} />
+          <label className="flex flex-col gap-1"><span className="text-xs as-text-muted">{t('fa.vedha.scope')}</span>
+            <select className={FIELD} value={config.scope} onChange={(e) => set('scope', e.target.value as Config['scope'])}>
+              <option value="date">{t('fa.vedha.scope.date', { date: moment.date })}</option>
+              <option value="range">{t('fa.vedha.scope.range')}</option>
+            </select></label>
+          {config.scope === 'range' ? (
+            <>
+              <label className="flex flex-col gap-1"><span className="text-xs as-text-muted">{t('fa.from')}</span><input type="date" className={FIELD} value={config.from} onChange={(e) => set('from', e.target.value)} /></label>
+              <label className="flex flex-col gap-1"><span className="text-xs as-text-muted">{t('fa.to')}</span><input type="date" className={FIELD} value={config.to} onChange={(e) => set('to', e.target.value)} /></label>
+            </>
+          ) : null}
         </div>
+        <p className="text-xs as-text-muted">{t('fa.vedha.sampledAt', { time: moment.time, zone: moment.place.timezone, node: t(`nodeType.${moment.settings.nodeType}`) })}</p>
         <div className="flex flex-wrap items-end gap-3 text-sm">
           <label className="flex min-w-0 max-w-full flex-col gap-1"><span className="text-xs as-text-muted">{t('fa.vedha.tradition')}</span>
             <select className={`${FIELD} max-w-full`} value={config.traditionId} onChange={(e) => set('traditionId', e.target.value)}>
@@ -323,7 +357,7 @@ export function VedhaTab(): JSX.Element {
             </select></label>
           <label className="flex min-w-0 max-w-full flex-col gap-1"><span className="text-xs as-text-muted">{t('fa.vedha.record')}</span>
             <select className={`${FIELD} max-w-full`} value={config.recordId} onChange={(e) => set('recordId', e.target.value)}>
-              {records.map((r) => <option key={r.id} value={r.id}>{instrumentById(r.instrumentId)?.name} · {t(`fa.kind.${r.kind}` as MessageKey)} · {r.date}{r.time ? ` ${r.time}` : ''} ({t(`fa.certainty.${r.timeCertainty}` as MessageKey)})</option>)}
+              {records.map((r) => <option key={r.id} value={r.id}>{r.id === MOMENT_RECORD ? t('fa.vedha.momentRecord', { date: r.date, time: r.time ?? '', place: r.place.label }) : <>{instrumentById(r.instrumentId)?.name} · {t(`fa.kind.${r.kind}` as MessageKey)} · {r.date}{r.time ? ` ${r.time}` : ''} ({t(`fa.certainty.${r.timeCertainty}` as MessageKey)})</>}</option>)}
             </select></label>
           <label className="flex flex-col gap-1"><span className="text-xs as-text-muted">{t('fa.target.name-consonant')} <LayerBadge layer="input" /></span>
             <select className={`${FIELD} max-w-full`} value={config.nameConsonant} onChange={(e) => set('nameConsonant', e.target.value)}>
@@ -348,6 +382,7 @@ export function VedhaTab(): JSX.Element {
           <button type="button" className={PRIMARY} disabled={busy || dates.length === 0 || inputProblems.length > 0} onClick={() => void calculate()}>{t('fa.calculate')}</button>
           {busy ? <button type="button" className={BUTTON} onClick={cancel}>{t('fa.cancel')}</button> : null}
           <span role="status" className="text-sm as-text-muted">{t(`fa.status.${status}` as MessageKey)}{error ? ` — ${error}` : ''} · {t('fa.vedha.days', { count: dates.length })}</span>
+          {stale ? <span className="text-xs text-amber-700 dark:text-amber-400">{t('fa.stale')}</span> : null}
         </div>
         {inputProblems.length ? <p role="alert" className="text-xs text-red-700 dark:text-red-400">{inputProblems.join(' ')}</p> : null}
         {capped ? <p className="text-xs text-amber-700 dark:text-amber-400">{t('fa.vedha.capped', { count: MAX_DAYS, to: dates[dates.length - 1]! })}</p> : null}

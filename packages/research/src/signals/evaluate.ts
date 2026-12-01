@@ -8,8 +8,9 @@
  *
  * ## What "on this day" means
  *
- * A day is sampled at **00:00 UT**, and that convention is applied to every
- * signal identically. It is a choice, not a truth: the Moon moves roughly 13°
+ * A day is sampled at **00:00 UT** unless the caller gives its own instant for
+ * a date (0.50: the calculation moment's clock time at its place), and the one
+ * convention is applied to every signal identically. It is a choice, not a truth: the Moon moves roughly 13°
  * in a day, so a lunar signal evaluated at midnight and at noon will disagree
  * about the boundaries. Since a daily price bar is itself an aggregate over a
  * session in some other time zone, no sampling instant is correct, and the one
@@ -28,7 +29,7 @@ import {
 } from '@astro/engine';
 import type { EvaluatedSignal, SignalSpec } from './types.js';
 
-/** Sampling instant within each UTC day. Documented above; do not vary it. */
+/** Default sampling instant within each UTC day. Documented above. */
 export const SAMPLE_HOUR_UT = 0;
 
 /** Julian Day for the sampling instant of an ISO date. */
@@ -36,6 +37,9 @@ export function jdForDate(isoDate: string): number {
   const [year, month, day] = isoDate.split('-').map(Number) as [number, number, number];
   return julianDay({ year, month, day }, SAMPLE_HOUR_UT);
 }
+
+/** The instant a date is sampled at, as a UT Julian Day. One per study, never varied within it. */
+export type DateSampler = (isoDate: string) => number;
 
 const MS_PER_DAY = 86_400_000;
 
@@ -136,6 +140,7 @@ export function evaluateSignal(
   provider: EphemerisProvider,
   spec: SignalSpec,
   dates: readonly string[],
+  jdOf: DateSampler = jdForDate,
 ): EvaluatedSignal {
   if (dates.length === 0) {
     return { spec, dates, active: [], activeDays: 0, totalDays: 0 };
@@ -147,8 +152,8 @@ export function evaluateSignal(
     // Extend the scan past both ends so a window centred just outside the
     // range still covers the days inside it.
     const pad = spec.windowDays + 2;
-    const fromJd = jdForDate(dates[0]!) - pad;
-    const toJd = jdForDate(dates[dates.length - 1]!) + pad;
+    const fromJd = jdOf(dates[0]!) - pad;
+    const toJd = jdOf(dates[dates.length - 1]!) + pad;
     const exact = exactAspectJds(
       provider,
       spec.bodyA,
@@ -160,7 +165,7 @@ export function evaluateSignal(
     );
 
     for (const date of dates) {
-      const jd = jdForDate(date);
+      const jd = jdOf(date);
       active.push(exact.some((e) => Math.abs(jd - e) <= spec.windowDays));
     }
 
@@ -169,7 +174,7 @@ export function evaluateSignal(
 
   const bodies = bodiesFor(spec);
   for (const date of dates) {
-    const jd = jdForDate(date);
+    const jd = jdOf(date);
     const positions = provider.calcMany(jd, bodies, {
       includeEquatorial: spec.kind === 'declination',
     });

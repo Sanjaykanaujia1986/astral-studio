@@ -156,7 +156,7 @@ Missing, and Blocked (missing evidence).
    - Selecting an episode shows every event with both longitudes, speeds,
      separation, phase, band (rule) and score (rule).
 5. **Historical study.** Choose an *Episode study* (at entry, exact or exit) or
-   a *Daily-state study* (every session close inside a band).
+   a *Daily-state study* (every session inside a band when sampled at the calculation moment's clock time; at the session's close before 0.50).
    - The statistics table shows all observations and each group (conjunction
      kind, or band), with the unconditional baseline below.
    - Counts state the observations, the distinct episodes, the ones past the

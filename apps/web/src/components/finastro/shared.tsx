@@ -4,12 +4,13 @@
  * bar. Every number shown carries its layer — measurement, rule or outcome.
  */
 import { useRef, type ChangeEvent, type JSX, type ReactNode } from 'react';
-import type { HouseSystem, NodeType, ZodiacMode } from '@astro/engine';
+import type { HouseSystem, NodeType } from '@astro/engine';
 import { INSTRUMENTS, instrumentById, isProviderErrorCode, listInstruments, truncatedHistory, type ReturnStats } from '@astro/research';
 import { useTranslator, type MessageKey } from '@astro/i18n';
 import { useInstrumentData } from '../../state/instrumentData.js';
 import { useSeriesStore } from '../../state/series.js';
 import { useStocks } from '../../state/stocks.js';
+import type { CalcSettingsValue } from '../../state/moment.js';
 import type { Layer, Sheet } from '../../lib/exporter.js';
 import { downloadCsv, downloadWorkbook, printReport, reportHtml, type ReportSection } from '../../lib/exporter.js';
 
@@ -20,19 +21,10 @@ export const TH = 'px-2 py-2 text-left text-xs font-medium as-text-muted align-b
 export const TD = 'px-2 py-1.5 whitespace-nowrap tabular-nums align-top';
 export const CARD = 'as-card space-y-3 p-3';
 
-export interface CalcSettingsValue {
-  readonly zodiac: ZodiacMode;
-  readonly nodeType: NodeType;
-  readonly houseSystem: HouseSystem;
+/** `back` days before a YYYY-MM-DD date. */
+export function daysBefore(date: string, back: number): string {
+  return new Date(Date.parse(`${date}T00:00:00Z`) - back * 86_400_000).toISOString().slice(0, 10);
 }
-
-/** Today's date on the Indian exchanges' clock (Asia/Kolkata), as YYYY-MM-DD; `back` days earlier when given. */
-export function istDate(back = 0): string {
-  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
-  return new Date(Date.parse(`${today}T00:00:00Z`) - back * 86_400_000).toISOString().slice(0, 10);
-}
-
-export const DEFAULT_SIDEREAL: CalcSettingsValue = { zodiac: { kind: 'sidereal', ayanamsha: 'lahiri' }, nodeType: 'mean', houseSystem: 'wholeSign' };
 
 const AYANAMSHA_CHOICES = ['lahiri', 'krishnamurti', 'raman'] as const;
 const HOUSE_CHOICES: readonly HouseSystem[] = ['wholeSign', 'placidus', 'equal', 'porphyry', 'koch'];

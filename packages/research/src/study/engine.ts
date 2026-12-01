@@ -21,7 +21,7 @@
  * follows.
  */
 import type { EphemerisProvider } from '@astro/engine';
-import { evaluateSignal } from '../signals/evaluate.js';
+import { evaluateSignal, type DateSampler } from '../signals/evaluate.js';
 import type { SignalSpec } from '../signals/types.js';
 import { logReturns, profileSeries, inferPeriodsPerYear, type Series } from '../market/series.js';
 import {
@@ -126,6 +126,8 @@ export interface StudyOptions {
    * was not chosen on, and most do not.
    */
   readonly outOfSampleFraction?: number;
+  /** The instant each date is sampled at; 00:00 UT when not given (0.50). */
+  readonly jdOf?: DateSampler;
 }
 
 export interface StudyResult {
@@ -195,7 +197,7 @@ export function runStudy(
   const masks: (readonly boolean[])[] = [];
 
   for (const spec of specs) {
-    const evaluated = evaluateSignal(provider, spec, dates);
+    const evaluated = evaluateSignal(provider, spec, dates, options.jdOf);
     const active = evaluated.active;
     const trainActive = active.slice(0, splitIndex);
     const activeDays = trainActive.reduce<number>((n, on) => n + (on ? 1 : 0), 0);

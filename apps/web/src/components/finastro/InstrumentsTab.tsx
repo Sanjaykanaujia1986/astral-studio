@@ -22,7 +22,8 @@ import { useTranslator, type MessageKey } from '@astro/i18n';
 import { getProvider } from '../../lib/engine.js';
 import { useJy } from '../vedic/shared.js';
 import { useStocks, NSE_LIST_IDS, type NseListId } from '../../state/stocks.js';
-import { CalcSettingsFields, DatasetCard, FIELD, BUTTON, TH, TD, CARD, DEFAULT_SIDEREAL, type CalcSettingsValue } from './shared.js';
+import { useMoment } from '../../state/moment.js';
+import { DatasetCard, FIELD, BUTTON, TH, TD, CARD } from './shared.js';
 
 const KINDS: readonly ChartKind[] = ['incorporation', 'ipo', 'listing', 'first-trade', 'index-launch', 'index-base-date'];
 /** Matches shown at once; the search narrows the rest. */
@@ -31,7 +32,7 @@ const LIST_ERRORS = new Set(['LIST_UNAVAILABLE', 'LIST_UNKNOWN', 'LIST_MALFORMED
 
 export function InstrumentsTab(): JSX.Element {
   const { t } = useTranslator();
-  const [settings, setSettings] = useState<CalcSettingsValue>(DEFAULT_SIDEREAL);
+  const settings = useMoment((s) => s.moment.settings);
   const own = useStocks((s) => s.own);
   const addOwn = useStocks((s) => s.addOwn);
   const removeOwn = useStocks((s) => s.removeOwn);
@@ -68,8 +69,7 @@ export function InstrumentsTab(): JSX.Element {
 
       <section className={CARD} aria-labelledby="inst-charts">
         <h3 id="inst-charts" className="font-semibold">{t('fa.charts')}</h3>
-        <CalcSettingsFields value={settings} onChange={setSettings} />
-        <p className="text-xs as-text-muted">{t('fa.charts.note')}</p>
+        <p className="text-xs as-text-muted">{t('fa.charts.note')} {t('fa.charts.momentNote')}</p>
         <RecordsTable records={records} facts={facts} own={own} onRemove={(id) => { setRemovedRecord(own.find((r) => r.id === id) ?? null); removeOwn(id); }} />
         {removedRecord ? (
           <p role="status" className="flex flex-wrap items-center gap-x-2 text-sm">

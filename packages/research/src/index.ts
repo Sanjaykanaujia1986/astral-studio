@@ -50,7 +50,7 @@ export {
 
 // Signals
 export {
-  evaluateSignal, describeSignal, dateRange, jdForDate, scanStepFor, SAMPLE_HOUR_UT,
+  evaluateSignal, describeSignal, dateRange, jdForDate, scanStepFor, SAMPLE_HOUR_UT, type DateSampler,
 } from './signals/evaluate.js';
 export type {
   AspectWindowSignal, DeclinationSignal, EvaluatedSignal, PhaseRangeSignal,

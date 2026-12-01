@@ -270,3 +270,23 @@ of Nine carries its origin value, increment, direction and rotation; every fan
 carries its anchor bar index, anchor date, anchor price, scale and direction;
 every projection carries its mapping, its factor, the body, the zodiac and the
 ayanāṁśa in force. These appear in the UI, not only in the code.
+
+---
+
+## 9. The calculation moment (0.50)
+
+Gann Lab reads one date, time, place and node type (mean or true Rāhu), shared
+with Financial astrology, and never the chart open in Chart Studio.
+
+- **Projections** use every body at that instant, plus the place's ascendant
+  and midheaven. Positions are geocentric: the place sets the clock and the
+  angles, and does not move a planet. Mean or true moves Rāhu and Ketu only.
+- **Reference price** (the spiral angle, the marked cell, the projection's base
+  and the nearest turn): the close on the calculation date, or the one before
+  it on a holiday. A date after the series takes the last close, a date before
+  it the first.
+- **Fan anchor**: the bar of the calculation date (the next trading day for a
+  holiday) when there are bars after it, else the lowest close, said so. A bar
+  the reader picks overrides it.
+- **Time counts and seasonal dates** run from the calculation date. A count in
+  bars needs that date to be inside the series.

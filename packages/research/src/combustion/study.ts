@@ -6,8 +6,9 @@
  * - **Episode study**: one observation per episode, at one chosen event —
  *   entry, the exact conjunction (the first pass when Venus makes more than
  *   one) or exit — at its refined instant.
- * - **Daily-state study**: every session whose close falls inside a band is
- *   an observation, sampled AT that session's close. Sessions and distinct
+ * - **Daily-state study**: every session sampled inside a band is an
+ *   observation, sampled at the instant the caller gives for that date (the
+ *   session's close, or since 0.50 the calculation moment's clock time). Sessions and distinct
  *   episodes are both reported, because a long episode contributes many
  *   sessions and they are not independent.
  */

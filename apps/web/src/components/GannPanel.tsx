@@ -7,6 +7,11 @@
  * chart reads as a forecasting tool unless it says otherwise where the reader
  * cannot miss it — the same reasoning as the Research disclosure.
  *
+ * The sky comes from the calculation moment on this page (0.50), never from
+ * the chart open in Chart Studio: the projection, the time counts and the
+ * seasonal dates all start from it, and so does the fan when its date is a
+ * bar of the series.
+ *
  * The scale is never hidden. "1×1" names no line until the reader says what
  * one bar is worth in price, so the price-per-bar box starts at 1 and sits
  * beside the fan, and the fan's caption states the scale it was drawn at.
@@ -14,7 +19,7 @@
 import { useEffect, useId, useMemo, useRef, useState, type JSX } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslator } from '@astro/i18n';
-import { findIngresses, julianDay } from '@astro/engine';
+import { findIngresses } from '@astro/engine';
 import {
   buildSquare, buildFan, priceAt, measure, spiralAngle, valueAtAngle,
   projectAll, nearestTurn, buildCircle, buildPolygon, buildGrid,
@@ -28,7 +33,8 @@ import { useSeriesStore, extremeBars } from '../state/series.js';
 import {
   useGannWorkspace, type GannTemplateSettings, type GannTemplate, type GannAnnotation,
 } from '../state/gann-workspace.js';
-import { useChartStore } from '../state/chart.js';
+import { localDateOf, momentJd, useMoment } from '../state/moment.js';
+import { MomentCard, useMomentChart } from './finastro/MomentCard.js';
 import { getProvider } from '../lib/engine.js';
 import { useSettings } from '../lib/settings.js';
 import { downloadSvg } from '../lib/download-svg.js';
@@ -106,7 +112,8 @@ export function GannPanel(): JSX.Element {
   const settings = useSettings();
   const series = useSeriesStore((s) => s.series);
   const seriesWas = useSeriesStore((s) => s.descriptor);
-  const chart = useChartStore((s) => s.chart);
+  const at = useMomentChart();
+  const { chart, moment } = at;
 
   // Square of Nine
   const [originValue, setOriginValue] = useState(1);
@@ -189,7 +196,18 @@ export function GannPanel(): JSX.Element {
 
   const bars = series?.bars ?? [];
   const extremes = useMemo(() => extremeBars(bars), [bars]);
-  const lastClose = bars[bars.length - 1]?.close;
+  /*
+   * The price the constructions start from: the close on the calculation date,
+   * or the one before it on a holiday. A date after the series takes its last
+   * close, a date before it its first; the date used is always named.
+   */
+  const refBar = useMemo(() => {
+    let found = bars[0];
+    for (const b of bars) { if (b.date > moment.date) break; found = b; }
+    return found;
+  }, [bars, moment.date]);
+  const refClose = refBar?.close;
+  const refDate = refBar ? d(`${refBar.date}T00:00:00Z`, { dateStyle: 'medium', timeZone: 'UTC' }) : '';
 
   /*
    * A bar number belongs to one series. When another series is loaded, the
@@ -204,8 +222,19 @@ export function GannPanel(): JSX.Element {
   }, [series]);
 
   const clampBar = (i: number): number => Math.max(0, Math.min(bars.length - 1, Math.round(i)));
+  /*
+   * The bar the calculation date falls on (the next trading day for a holiday);
+   * null when the date is outside the series. The last bar cannot anchor a fan:
+   * there is nothing after it to draw over.
+   */
+  const momentBar = useMemo(() => {
+    const first = bars[0]?.date; const last = bars[bars.length - 1]?.date;
+    if (first === undefined || last === undefined || moment.date < first || moment.date > last) return null;
+    return bars.findIndex((b) => b.date >= moment.date);
+  }, [bars, moment.date]);
+  const momentAnchors = momentBar !== null && momentBar < bars.length - 1;
   // A template saved on a longer series can carry a bar this one does not have.
-  const resolvedAnchor = bars.length ? clampBar(anchorIndex ?? extremes.lowIndex) : 0;
+  const resolvedAnchor = bars.length ? clampBar(anchorIndex ?? (momentAnchors ? momentBar! : extremes.lowIndex)) : 0;
 
   // The grid follows the fan's scale until the reader overrides it, so the
   // square's diagonal and the 1×1 stay the same line by construction.
@@ -264,10 +293,17 @@ export function GannPanel(): JSX.Element {
    * exactly as typed.
    */
   const resolvedBasePrice = basePrice
-    ?? (lastClose === undefined ? 0 : Number(lastClose.toFixed(4)));
+    ?? (refClose === undefined ? 0 : Number(refClose.toFixed(4)));
   const projectionSettings: ProjectionSettings = method === 'linear'
     ? { method: 'linear', basePrice: resolvedBasePrice, baseLongitude, unitsPerDegree }
     : { method: 'square', originValue, turns };
+
+  /** Every body at the moment, with the place's ascendant and midheaven. */
+  const skyPoints = useMemo(() => (chart ? [
+    ...chart.bodies.map((placed) => ({ body: placed.position.body as string, longitude: placed.position.longitude })),
+    ...(chart.houses ? [{ body: 'asc', longitude: chart.houses.ascendant }, { body: 'mc', longitude: chart.houses.midheaven }] : []),
+  ] : []), [chart]);
+  const bodyName = (id: string): string => (id === 'asc' ? t('fa.moment.ascendant') : id === 'mc' ? t('fa.moment.midheaven') : t(`body.${id}` as 'body.sun'));
 
   const projectionResult = useMemo(() => {
     if (!chart) return [];
@@ -276,14 +312,11 @@ export function GannPanel(): JSX.Element {
       : { kind: 'tropical' as const };
     // The square method takes a root of the centre: a negative centre has no projection.
     return attempt(() => projectAll(
-      chart.bodies.map((placed) => ({
-        body: placed.position.body,
-        longitude: placed.position.longitude,
-      })),
+      skyPoints,
       projectionSettings,
       zodiac,
     ));
-  }, [chart, method, unitsPerDegree, turns, originValue, resolvedBasePrice, baseLongitude]);
+  }, [chart, skyPoints, method, unitsPerDegree, turns, originValue, resolvedBasePrice, baseLongitude]);
   const projections = projectionResult ?? [];
 
   /** What the reader sees in place of a construction the inputs cannot make. */
@@ -297,12 +330,12 @@ export function GannPanel(): JSX.Element {
     return { min, max };
   }, [square]);
   // Only marked when it is on the square: the edge cell is not "nearest" to a price far beyond it.
-  const closeOnSquare = lastClose !== undefined && squareRange !== null && lastClose >= squareRange.min && lastClose <= squareRange.max;
-  const spiral = lastClose === undefined ? null : attempt(() => spiralAngle(Math.max(lastClose, 0), originValue));
+  const closeOnSquare = refClose !== undefined && squareRange !== null && refClose >= squareRange.min && refClose <= squareRange.max;
+  const spiral = refClose === undefined ? null : attempt(() => spiralAngle(Math.max(refClose, 0), originValue));
   const angleValue = originValue < 0 ? null : attempt(() => valueAtAngle(90, turns, originValue));
   const centreOnClose = (): void => {
-    if (lastClose === undefined) return;
-    setOriginValue(Number(lastClose.toFixed(lastClose >= 100 ? 0 : 2)));
+    if (refClose === undefined) return;
+    setOriginValue(Number(refClose.toFixed(refClose >= 100 ? 0 : 2)));
   };
   const barDate = (i: number): string | undefined => bars[i]?.date;
 
@@ -344,13 +377,11 @@ export function GannPanel(): JSX.Element {
    * computing them here keeps one definition of a solstice in the product.
    */
   useEffect(() => {
-    if (!anchorBar) { setSeasonal([]); setSeasonalFailed(false); return undefined; }
     let live = true;
     void (async () => {
       try {
         const provider = await getProvider();
-        const [y, m, dd] = anchorBar.date.split('-').map(Number);
-        const fromJd = julianDay({ year: y!, month: m!, day: dd! }, 0);
+        const fromJd = momentJd(moment);
         const found = findIngresses(provider, {
           fromJd: fromJd - 183,
           toJd: fromJd + 549,
@@ -359,7 +390,8 @@ export function GannPanel(): JSX.Element {
         if (live) {
           setSeasonalFailed(false);
           setSeasonal(found.map((event) => ({
-            date: event.utcIso.slice(0, 10),
+            // The day it falls on at the place, not in UTC.
+            date: localDateOf(event.utcIso, moment.place.timezone),
             label: t(`sign.${event.sign}` as 'sign.aries'),
           })));
         }
@@ -369,21 +401,21 @@ export function GannPanel(): JSX.Element {
       }
     })();
     return () => { live = false; };
-  }, [anchorBar, t]);
+  }, [moment, t]);
 
-  const counts = anchorBar
-    ? timeCounts({ barIndex: resolvedAnchor, date: anchorBar.date }, COMMON_COUNTS, countUnit)
+  // Counted from the calculation date. A count in bars needs that date to be a bar of the series.
+  const countsPossible = countUnit === 'calendarDays' || momentBar !== null;
+  const counts = countsPossible
+    ? timeCounts({ barIndex: momentBar ?? 0, date: moment.date }, COMMON_COUNTS, countUnit)
     : [];
-  const seasonalFromAnchor = anchorBar
-    ? seasonalCounts({ barIndex: resolvedAnchor, date: anchorBar.date }, seasonal)
-    : [];
+  const seasonalFromAnchor = seasonalCounts({ barIndex: momentBar ?? 0, date: moment.date }, seasonal);
 
   const chartNotes = annotations.filter((note) => note.kind === 'chart');
   const squareNotes = annotations.filter((note) => note.kind === 'square');
 
   const marks = projections.map((p) => ({
     value: p.price,
-    label: t(`body.${p.body}` as 'body.sun'),
+    label: bodyName(p.body),
   }));
   const decimals = Number.isInteger(increment) && Number.isInteger(originValue) ? 0 : 2;
 
@@ -396,6 +428,8 @@ export function GannPanel(): JSX.Element {
       <section className="as-card" style={{ borderColor: 'var(--as-accent)' }}>
         <p className="as-body">{t('gann.honesty')}</p>
       </section>
+
+      <MomentCard {...at} />
 
       {/* ------------------------------------------------ Square of Nine */}
       <section className="as-card">
@@ -457,17 +491,18 @@ export function GannPanel(): JSX.Element {
           <p className="as-body mb-3" role="alert" style={alertStyle}>{squareProblem}</p>
         ) : null}
 
-        {layout === 'square' && square && lastClose !== undefined && !closeOnSquare && squareRange ? (
+        {layout === 'square' && square && refClose !== undefined && !closeOnSquare && squareRange ? (
           <div className="mb-3 flex flex-wrap items-center gap-2">
             <p className="as-body" style={alertStyle}>
               {t('gann.square.outside', {
-                close: n(lastClose, { maximumFractionDigits: 2 }),
+                date: refDate,
+                close: n(refClose, { maximumFractionDigits: 2 }),
                 min: n(squareRange.min, { maximumFractionDigits: 2 }),
                 max: n(squareRange.max, { maximumFractionDigits: 2 }),
               })}
             </p>
             <button type="button" className="as-button-secondary" onClick={centreOnClose}>
-              {t('gann.square.centreOnClose')}
+              {t('gann.square.centreOnClose', { date: refDate })}
             </button>
           </div>
         ) : null}
@@ -481,7 +516,7 @@ export function GannPanel(): JSX.Element {
               ...marks,
               ...squareNotes.map((note) => ({ value: note.value, label: note.text })),
             ]}
-            {...(closeOnSquare && lastClose !== undefined ? { focusValue: lastClose } : {})}
+            {...(closeOnSquare && refClose !== undefined ? { focusValue: refClose } : {})}
             decimals={decimals}
             className="mx-auto"
           />
@@ -534,10 +569,10 @@ export function GannPanel(): JSX.Element {
         </p>
 
         <dl className="mt-3 grid grid-cols-1 gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
-          {lastClose === undefined ? null : (
+          {refClose === undefined ? null : (
             <div>
               <dt className="text-xs uppercase tracking-wide" style={mutedStyle}>
-                {t('gann.angle.of', { value: n(lastClose, { maximumFractionDigits: 2 }) })}
+                {t('gann.angle.of', { value: n(refClose, { maximumFractionDigits: 2 }) })}
               </dt>
               <dd className="tabular-nums">
                 {spiral === null ? t('gann.angle.none') : `${n(spiral, { maximumFractionDigits: 3 })}°`}
@@ -647,7 +682,26 @@ export function GannPanel(): JSX.Element {
               >
                 {t('gann.fan.useHigh')}
               </button>
+              <button
+                type="button"
+                className="as-button-secondary"
+                disabled={!momentAnchors}
+                onClick={() => setAnchorIndex(null)}
+              >
+                {t('gann.fan.useMoment')}
+              </button>
+              <button
+                type="button"
+                className="as-button-secondary"
+                disabled={!anchorBar || anchorBar.date === moment.date}
+                onClick={() => { if (anchorBar) useMoment.getState().update({ date: anchorBar.date }); }}
+              >
+                {t('gann.fan.makeMoment')}
+              </button>
             </div>
+            {momentAnchors ? null : (
+              <p className="as-fineprint mb-3">{t('gann.fan.momentOutside', { date: moment.date, first: bars[0]?.date ?? '', last: bars[bars.length - 1]?.date ?? '' })}</p>
+            )}
 
             <div className="mb-3 flex flex-wrap items-end gap-3">
               <label className="flex items-center gap-2 text-sm">
@@ -809,10 +863,7 @@ export function GannPanel(): JSX.Element {
         <h2 className="as-h2">{t('gann.section.projection')}</h2>
 
         {!chart ? (
-          <>
-            <p className="as-body">{t('gann.projection.needsChart')}</p>
-            <Link to="/chart" className="as-button-secondary">{t('nav.chartStudio')}</Link>
-          </>
+          <p className="as-body" role="status">{at.failed ? t('fa.moment.failed') : t('fa.status.running')}</p>
         ) : (
           <>
             <div className="mb-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -851,18 +902,18 @@ export function GannPanel(): JSX.Element {
                 />
               )}
 
-              {method === 'square' && lastClose !== undefined ? (
+              {method === 'square' && refClose !== undefined ? (
                 <div className="flex items-end">
                   <button
                     type="button"
                     className="as-button-secondary"
                     onClick={() => setTurns(nearestTurn(
                       chart.bodies[0]?.position.longitude ?? 0,
-                      lastClose,
+                      refClose,
                       Math.max(originValue, 0),
                     ))}
                   >
-                    {t('gann.projection.nearestTurn')}
+                    {t('gann.projection.nearestTurn', { date: refDate })}
                   </button>
                 </div>
               ) : null}
@@ -889,7 +940,7 @@ export function GannPanel(): JSX.Element {
                   {projections.map((p) => (
                     <tr key={p.body} style={{ borderBottom: '1px solid var(--as-border)' }}>
                       <th scope="row" className={`${TD} text-left font-normal`}>
-                        {t(`body.${p.body}` as 'body.sun')}
+                        {bodyName(p.body)}
                       </th>
                       <td className={TD}>
                         {n(p.longitude, { maximumFractionDigits: 4 })}°
@@ -905,6 +956,7 @@ export function GannPanel(): JSX.Element {
             <p className="as-fineprint mt-3">
               {t('gann.projection.zodiacCaption', {
                 zodiac: t(`zodiac.${chart.settings.zodiac.kind}` as 'zodiac.tropical'),
+                date: moment.date, time: moment.time, place: moment.place.label, node: t(`nodeType.${moment.settings.nodeType}`),
               })}
             </p>
           </>
@@ -912,8 +964,7 @@ export function GannPanel(): JSX.Element {
       </section>
 
       {/* ------------------------------------------- time counts */}
-      {series && anchorBar ? (
-        <section className="as-card">
+      <section className="as-card">
           <h2 className="as-h2">{t('gann.counts.heading')}</h2>
           <p className="as-body mb-3">{t('gann.counts.whatTheyAre')}</p>
 
@@ -930,6 +981,7 @@ export function GannPanel(): JSX.Element {
             </select>
           </label>
 
+          {countsPossible ? null : <p className="as-body mb-3" role="status" style={alertStyle}>{t('gann.counts.noBar', { date: moment.date })}</p>}
           <div className="overflow-x-auto">
             <table className="w-full border-collapse text-sm">
               <thead>
@@ -984,8 +1036,7 @@ export function GannPanel(): JSX.Element {
           ) : null}
 
           <p className="as-fineprint mt-3">{t('gann.counts.notAForecast')}</p>
-        </section>
-      ) : null}
+      </section>
 
       {/* ------------------------------------- notes and templates */}
       <section className="as-card">

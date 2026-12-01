@@ -207,8 +207,10 @@ early version rounded "3 tests × α = 0.15" for display and printed **0.2**.
 
 ## Sampling convention
 
-Signals are evaluated at **00:00 UT** on each day, applied identically to every
-signal. This is a choice, not a truth: the Moon moves ~13° a day, so a lunar
+Since 0.50 each day is sampled at the **calculation moment's clock time at its
+place** (`apps/web/src/state/moment.ts`), applied identically to every signal.
+The library's default, used when a caller gives no instant, is still 00:00 UT.
+This is a choice, not a truth: the Moon moves ~13° a day, so a lunar
 signal sampled at midnight and at noon will disagree about the boundaries.
 Since a daily price bar is itself an aggregate over a session in some other
 time zone, no sampling instant is correct — what matters is that it is
@@ -228,7 +230,9 @@ conjunction. Its rules:
   - **Episode study:** one observation per episode at its entry, exact or exit
     instant. n is the number of episodes, which is small: 20 in 16 years for
     Venus.
-  - **Daily-state study:** one observation per session close inside a band.
+  - **Daily-state study:** one observation per session found inside a band when
+    sampled at the calculation moment's clock time (0.50; before it, at the
+    session's close).
     Neighbouring sessions of one episode are not independent, so the count
     of distinct episodes is reported beside n. Read the episode count, not n,
     as the sample size.

@@ -10,7 +10,7 @@
  * the clearest possible statement of how much of an apparent result was the
  * cost of having asked many questions.
  */
-import { useCallback, useMemo, useState, type ChangeEvent, type JSX } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ChangeEvent, type JSX } from 'react';
 import {
   profileSeries,
   inferPeriodsPerYear,
@@ -30,6 +30,7 @@ import { useTranslator, type Translator, type MessageKey } from '@astro/i18n';
 import { getProvider } from '../lib/engine.js';
 import { useSeriesStore } from '../state/series.js';
 import { useStocks } from '../state/stocks.js';
+import { momentJdOn, useMoment } from '../state/moment.js';
 import { apiProvider } from '../lib/prices.js';
 
 /** Plain names for the Moon-phase windows; the degrees follow in brackets. */
@@ -131,6 +132,31 @@ export function ResearchPanel(): JSX.Element {
   // The box keeps what is typed, so clearing it to type a new number does not snap to 0; the value in use is shown again on leaving (0.48).
   const [holdoutText, setHoldoutText] = useState('30');
   const [alpha, setAlpha] = useState(0.05);
+  /*
+   * Every day is sampled at the calculation moment's clock time at its place
+   * (0.50), and the signals are also read at the moment itself.
+   */
+  const moment = useMoment((s) => s.moment);
+  const jdOf = useMemo(() => {
+    const clock = { time: moment.time, place: moment.place };
+    return (date: string): number => momentJdOn(clock, date);
+  }, [moment.time, moment.place]);
+  const [activeNow, setActiveNow] = useState<{ readonly jdOf: unknown; readonly date: string; readonly ids: ReadonlySet<string> } | null>(null);
+  useEffect(() => {
+    let live = true;
+    void (async () => {
+      try {
+        const provider = await getProvider();
+        const ids = new Set(AVAILABLE_SIGNALS.filter((spec) => evaluateSignal(provider, spec, [moment.date], jdOf).active[0]).map((spec) => spec.id));
+        if (live) setActiveNow({ jdOf, date: moment.date, ids });
+      } catch (cause) {
+        console.error('signals at the moment failed', cause);
+        if (live) setActiveNow(null);
+      }
+    })();
+    return () => { live = false; };
+  }, [moment.date, jdOf]);
+  const nowIds = activeNow && activeNow.jdOf === jdOf && activeNow.date === moment.date ? activeNow.ids : null;
   const [result, setResult] = useState<StudyResult | null>(null);
   const [backtest, setBacktest] = useState<{ id: string; result: BacktestResult } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -184,6 +210,7 @@ export function ResearchPanel(): JSX.Element {
           alpha,
           iterations: 2000,
           outOfSampleFraction: holdoutPercent / 100,
+          jdOf,
         }),
       );
     } catch (cause) {
@@ -193,7 +220,10 @@ export function ResearchPanel(): JSX.Element {
     } finally {
       setBusy(false);
     }
-  }, [series, selected, alpha, holdoutPercent, t]);
+  }, [series, selected, alpha, holdoutPercent, jdOf, t]);
+
+  // Results sampled at another time or place are not this moment's: they go, rather than stay under it.
+  useEffect(() => { setResult(null); setBacktest(null); }, [jdOf]);
 
   const runBacktestFor = useCallback(
     async (spec: SignalSpec) => {
@@ -203,7 +233,7 @@ export function ResearchPanel(): JSX.Element {
       try {
         const provider = await getProvider();
         const returns = logReturns(series);
-        const signal = evaluateSignal(provider, spec, returns.map((r) => r.date));
+        const signal = evaluateSignal(provider, spec, returns.map((r) => r.date), jdOf);
         setBacktest({
           id: spec.id,
           result: runBacktest(returns, signal.active, {
@@ -217,7 +247,7 @@ export function ResearchPanel(): JSX.Element {
         setBusy(false);
       }
     },
-    [series, frequency, t],
+    [series, frequency, jdOf, t],
   );
 
   const percent = (value: number) =>
@@ -398,6 +428,14 @@ export function ResearchPanel(): JSX.Element {
       <section className="space-y-2">
         <h3 className="text-sm font-semibold as-text">{t('research.signals')}</h3>
         <p className="text-xs as-text-muted">{t('research.signals.hint')}</p>
+        <p className="text-xs as-text-muted">{t('research.sampledAt', { time: moment.time, zone: moment.place.timezone })}</p>
+        {nowIds ? (
+          <p role="status" className="text-sm">
+            {nowIds.size > 0
+              ? t('research.activeAt', { date: moment.date, time: moment.time, list: AVAILABLE_SIGNALS.filter((x) => nowIds.has(x.id)).map((x) => signalLabel(x, t)).join('; ') })
+              : t('research.noneActiveAt', { date: moment.date, time: moment.time })}
+          </p>
+        ) : null}
         <div className="flex flex-wrap gap-x-5 gap-y-2">
           {AVAILABLE_SIGNALS.map((spec) => (
             <label key={spec.id} className="flex min-h-[40px] cursor-pointer items-center gap-2 text-sm" title={describeSignal(spec)}>

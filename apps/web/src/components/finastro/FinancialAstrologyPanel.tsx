@@ -2,11 +2,13 @@
  * Financial Astrology: the signal study that was here before, Venus
  * combustion, the daily Sarvatobhadra vedha, and instruments with their
  * charts. The tab is in the URL (?tab=venus) so a study can be linked to.
- * The disclosure stays above every tab.
+ * The disclosure stays above every tab, and so does the calculation moment
+ * every tab calculates from (0.50).
  */
 import { lazy, Suspense, useState, type JSX } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useTranslator, type MessageKey } from '@astro/i18n';
+import { MomentCard, useMomentChart } from './MomentCard.js';
 
 const ResearchPanel = lazy(() => import('../ResearchPanel.js').then((m) => ({ default: m.ResearchPanel })));
 const VenusCombustionTab = lazy(() => import('./VenusCombustionTab.js').then((m) => ({ default: m.VenusCombustionTab })));
@@ -18,6 +20,7 @@ type Tab = (typeof TABS)[number];
 
 export function FinancialAstrologyPanel(): JSX.Element {
   const { t } = useTranslator();
+  const at = useMomentChart();
   const [params, setParams] = useSearchParams();
   const fromUrl = params.get('tab');
   const [tab, setTab] = useState<Tab>(TABS.includes(fromUrl as Tab) ? (fromUrl as Tab) : 'signals');
@@ -30,6 +33,7 @@ export function FinancialAstrologyPanel(): JSX.Element {
       <div role="note" className="rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
         <strong>{t('fa.disclaimer.heading')}</strong> {t('fa.disclaimer.body')}
       </div>
+      <MomentCard {...at} />
       <div role="tablist" aria-label={t('fa.tabs')} className="flex flex-wrap gap-1 border-b as-border">
         {TABS.map((x) => (
           <button key={x} role="tab" type="button" id={`fa-tab-${x}`} aria-selected={tab === x} aria-controls={`fa-panel-${x}`}

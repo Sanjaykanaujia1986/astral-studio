@@ -2,6 +2,13 @@
 
 Newest first.
 
+## 0.50.0 — 2026-12-01
+One date, time, place and Rāhu for Gann Lab and Financial astrology.
+- NEW: **Calculation moment.** A card at the top of both pages sets the date, time, location and mean or true Rāhu (with the zodiac and house system), and shows the positions they give. The two pages share it, it survives a reload, and "Use now" sets the present moment. Until it is changed it is today, 10:00, Mumbai.
+- CHANGE: **Gann Lab calculates from it** instead of the chart open in Chart Studio. The planetary projection gains the Ascendant and Midheaven; the Square of Nine, spiral angle and projection start from the close on that date (or the one before it) rather than the series' last; the fan is anchored on that date when the series has it; time counts and seasonal dates run from it and no longer need a series. Two buttons copy between the fan's anchor and the calculation date.
+- CHANGE: **Financial astrology calculates from it.** Signal study samples every day at its clock time and place (00:00 UTC before) and lists the signals active at the moment. Venus combustion shows the Sun–Venus state at the moment, and its daily-state study samples at its clock time (the exchange's close before), so those numbers can differ from a study saved earlier; reopening one says so. Daily vedha works on the calculation date alone or a range of days, and can take the moment itself as the chart. Instrument records keep their own date, time and place and use its zodiac, node and houses.
+- NOTE: **What each choice can change.** Planets are geocentric, so the location sets the clock, the Ascendant and the Midheaven and moves no planet. Mean or true moves only Rāhu and Ketu, so it does not enter the Signal study signals or the Sun–Venus distance. Both pages say this.
+
 ## 0.49.0 — 2026-11-27
 - NEW: **All sixteen divisional charts on the Vedic page.** The Divisional chart picker now offers Parāśara's full ṣoḍaśavarga, not six: D1, D2, D3, D4, D7, D9, D10, D12, D16, D20, D24, D27, D30, D40, D45 and D60, each labelled with what it is traditionally read for. Every new chart has its own stated rule (docs/VEDIC_CONVENTIONS.md §5): the Triṁśāṁśa (D30) uses its unequal 5-5-8-7-5° parts, and the Ṣoḍaśāṁśa, Viṁśāṁśa and Akṣavedāṁśa start from the sign's modality. These are the same rules the printed kuṇḍalī booklet and ṣaḍbala already used, and a test checks that the page and the booklet agree all round the zodiac. D5, D6, D8 and D11 are not offered: they are not among Parāśara's sixteen, and their rules differ between sources.
 

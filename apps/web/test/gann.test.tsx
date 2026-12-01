@@ -13,33 +13,28 @@
  * what lets a reader check rather than believe.
  */
 import { describe, it, expect, beforeAll, afterAll, afterEach, beforeEach, vi } from 'vitest';
-import { render, screen, cleanup, within } from '@testing-library/react';
+import { act, render, screen, cleanup, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { I18nProvider } from '@astro/i18n';
-import {
-  SwissEphWasmProvider, calculateNatalChart, type BirthData, type NatalChart,
-} from '@astro/engine';
+import { SwissEphWasmProvider } from '@astro/engine';
 import { makeSeries, type Bar } from '@astro/research';
 import { GannPanel } from '../src/components/GannPanel.js';
 import { useSeriesStore } from '../src/state/series.js';
-import { useChartStore } from '../src/state/chart.js';
+import { defaultMoment, useMoment, type CalcMoment } from '../src/state/moment.js';
 import { useGannWorkspace } from '../src/state/gann-workspace.js';
 
 let provider: SwissEphWasmProvider;
-let chart: NatalChart;
 
 vi.mock('../src/lib/engine.js', () => ({
   getProvider: () => Promise.resolve(provider),
   getLocations: () => new Promise(() => {}),
 }));
 
-const MUMBAI: BirthData = {
-  name: 'Test Subject',
-  date: { year: 1990, month: 1, day: 15 },
-  time: { hour: 14, minute: 30, second: 0 },
-  zone: { kind: 'iana', zone: 'Asia/Kolkata' },
-  place: { latitude: 18.9667, longitude: 72.8333, label: 'Mumbai, India' },
+/** A synthetic moment: tropical, so the Sun is near 294.8°. */
+const JANUARY: CalcMoment = {
+  ...defaultMoment(), date: '1990-01-15', time: '14:30',
+  settings: { zodiac: { kind: 'tropical' }, nodeType: 'mean', houseSystem: 'wholeSign' },
 };
 
 /**
@@ -54,14 +49,13 @@ const BARS: readonly Bar[] = Array.from({ length: 21 }, (_, i) => ({
 beforeAll(async () => {
   provider = new SwissEphWasmProvider();
   await provider.init();
-  chart = calculateNatalChart(provider, MUMBAI, {});
 }, 60_000);
 
 afterAll(() => provider.close());
 
 beforeEach(() => {
   useSeriesStore.setState({ series: null, rejected: 0, fileName: null, errorCode: null });
-  useChartStore.setState({ chart: null, busy: false, errorCode: null });
+  useMoment.setState({ moment: { ...defaultMoment(), date: '2026-06-01' } });
 });
 
 beforeEach(() => {
@@ -173,7 +167,7 @@ describe('the Square of Nine', () => {
     expect(screen.getAllByText('None at this centre').length).toBeGreaterThan(0);
   });
 
-  it('does not mark a last close that is off the square, and offers to centre on it (0.47)', async () => {
+  it('does not mark a close that is off the square, and offers to centre on it (0.47)', async () => {
     const user = userEvent.setup();
     loadSeries();
     renderPanel();
@@ -182,7 +176,7 @@ describe('the Square of Nine', () => {
     await user.clear(origin);
     await user.type(origin, '500');
     expect(screen.getByText(/is not on this square/)).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Centre the square on the last close' }));
+    await user.click(screen.getByRole('button', { name: 'Centre the square on the close of Jan 21, 2024' }));
     expect(screen.queryByText(/is not on this square/)).not.toBeInTheDocument();
   });
 });
@@ -254,36 +248,98 @@ describe('the fan', () => {
 });
 
 describe('the planetary projection', () => {
-  it('asks for a chart rather than inventing longitudes', () => {
-    renderPanel();
-    expect(screen.getByText(/reads planetary longitudes from a chart/i)).toBeInTheDocument();
-  });
+  const projected = async (name: RegExp): Promise<HTMLElement> => {
+    const heading = screen.getByRole('heading', { name: 'Planetary projection' });
+    return within(heading.closest('section')!).findByRole('row', { name });
+  };
 
-  it('projects every body and prints the arithmetic that produced each price', () => {
-    useChartStore.setState({ chart });
+  it('projects every body at the calculation moment and prints the arithmetic', async () => {
+    useMoment.setState({ moment: JANUARY });
     renderPanel();
-    const table = screen.getAllByRole('table').at(-1)!;
-    const sun = within(table).getByRole('row', { name: /^Sun/ });
+    const sun = await projected(/^Sun/);
     // Linear, 1 unit per degree, from a base of 0°: the price IS the longitude.
     expect(sun.textContent).toMatch(/294\./);
     // And the derivation is on screen, so the reader can check rather than believe.
     expect(sun.textContent).toContain('× 1');
+    // The place enters through its angles.
+    expect(await projected(/^Ascendant/)).toBeInTheDocument();
+    expect(await projected(/^Midheaven/)).toBeInTheDocument();
   });
 
-  it('names the zodiac, because tropical and sidereal differ by about 24°', () => {
-    useChartStore.setState({ chart });
+  it('names the date, the place and the node, and the zodiac that moves everything by about 24°', async () => {
+    useMoment.setState({ moment: JANUARY });
     renderPanel();
-    expect(screen.getByText(/Tropical longitudes from the chart/)).toBeInTheDocument();
+    expect(await screen.findByText(/Tropical longitudes at 1990-01-15 14:30, Mumbai/)).toBeInTheDocument();
     expect(screen.getByText(/differ by about 24°/)).toBeInTheDocument();
+  });
+
+  it('moves Rāhu between mean and true, the angles with the place, and the Sun with neither (0.50)', async () => {
+    useMoment.setState({ moment: JANUARY });
+    renderPanel();
+    const before = { rahu: (await projected(/^Rahu/)).textContent, asc: (await projected(/^Ascendant/)).textContent, sun: (await projected(/^Sun/)).textContent };
+    act(() => useMoment.getState().update({ settings: { ...JANUARY.settings, nodeType: 'true' } }));
+    const rahu = (await projected(/^Rahu/)).textContent;
+    expect(rahu).not.toBe(before.rahu);
+    expect((await projected(/^Sun/)).textContent).toBe(before.sun);
+    // Kolkata: the same zone and clock, so the same instant; another horizon.
+    act(() => useMoment.getState().update({ place: { label: 'Kolkata', latitude: 22.5726, longitude: 88.3639, timezone: 'Asia/Kolkata' } }));
+    expect((await projected(/^Ascendant/)).textContent).not.toBe(before.asc);
+    expect((await projected(/^Sun/)).textContent).toBe(before.sun);
+    expect((await projected(/^Rahu/)).textContent).toBe(rahu);
   });
 
   it('warns that picking the turn nearest the price is fitting after the fact', async () => {
     const user = userEvent.setup();
-    useChartStore.setState({ chart });
+    useMoment.setState({ moment: JANUARY });
     loadSeries();
     renderPanel();
-    await user.selectOptions(screen.getByLabelText('Mapping'), 'square');
+    await user.selectOptions(await screen.findByLabelText('Mapping'), 'square');
     expect(screen.getByText(/fitting after the fact, not a method/i)).toBeInTheDocument();
+  });
+});
+
+describe('the calculation date (0.50)', () => {
+  it('anchors the fan on the calculation date when it is a bar, and on the low otherwise, saying so', () => {
+    loadSeries();
+    const { unmount } = renderPanel();
+    expect(screen.getByLabelText('Anchor bar')).toHaveValue(10);
+    expect(screen.getByText(/2026-06-01 has no bar/)).toBeInTheDocument();
+    unmount();
+    useMoment.setState({ moment: { ...defaultMoment(), date: '2024-01-04' } });
+    renderPanel();
+    expect(screen.getByLabelText('Anchor bar')).toHaveValue(3);
+    expect(screen.queryByText(/has no bar/)).not.toBeInTheDocument();
+  });
+
+  it('starts the projection from the close on that date, or the one before it, never a later one', () => {
+    loadSeries();
+    useMoment.setState({ moment: { ...defaultMoment(), date: '2024-01-04' } });
+    const { unmount } = renderPanel();
+    // The V falls 120, 118, 116, 114: 4 January closes at 114.
+    expect(screen.getByText('Spiral angle of 114')).toBeInTheDocument();
+    unmount();
+    useMoment.setState({ moment: { ...defaultMoment(), date: '2026-06-01' } });
+    renderPanel();
+    expect(screen.getByText('Spiral angle of 120')).toBeInTheDocument();
+  });
+
+  it('lets a chosen anchor become the calculation date', async () => {
+    const user = userEvent.setup();
+    loadSeries();
+    renderPanel();
+    await user.click(screen.getByRole('button', { name: /Make the anchor/ }));
+    expect(useMoment.getState().moment.date).toBe('2024-01-11');
+  });
+
+  it('counts time from it with no series loaded', async () => {
+    const user = userEvent.setup();
+    renderPanel();
+    const section = screen.getByRole('heading', { name: 'Time counts from the calculation date' }).closest('section')!;
+    await user.selectOptions(within(section).getByRole('combobox'), 'calendarDays');
+    // 45 calendar days after 2026-06-01, by hand: 29 left in June, then 16.
+    expect(section.textContent).toContain('Jul 16, 2026');
+    await user.selectOptions(within(section).getByRole('combobox'), 'bars');
+    expect(section.textContent).toContain('outside the loaded series');
   });
 });
 

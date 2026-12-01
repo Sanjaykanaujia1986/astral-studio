@@ -16,13 +16,15 @@ export interface LocationSearchProps {
   readonly value: CityRecord | null;
   readonly onChange: (city: CityRecord | null) => void;
   readonly error?: string | undefined;
+  /** "Birthplace" unless the caller is asking for another kind of place. */
+  readonly label?: string;
 }
 
 /** Long enough to avoid searching on every keystroke, short enough to feel live. */
 const DEBOUNCE_MS = 140;
 const MIN_QUERY_LENGTH = 2;
 
-export function LocationSearch({ value, onChange, error }: LocationSearchProps) {
+export function LocationSearch({ value, onChange, error, label }: LocationSearchProps) {
   const { t } = useTranslator();
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<CityRecord[]>([]);
@@ -106,7 +108,7 @@ export function LocationSearch({ value, onChange, error }: LocationSearchProps) 
   return (
     <div ref={containerRef} className="relative">
       <label htmlFor={inputId} className="block text-sm font-medium as-text">
-        {t('form.birthplace')}
+        {label ?? t('form.birthplace')}
       </label>
 
       {value ? (

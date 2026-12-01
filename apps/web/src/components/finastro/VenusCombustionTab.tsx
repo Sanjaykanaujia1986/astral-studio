@@ -6,23 +6,29 @@
  * train/holdout split → export. Measurements (geocentric Sun and Venus),
  * the rule (the versioned band preset and its research scores) and outcomes
  * (forward returns) are shown and exported as separate layers.
+ *
+ * Since 0.50 the sky comes from the calculation moment: the state at that
+ * instant first, then the study, whose sessions are sampled at the moment's
+ * clock time at its place rather than at the exchange's close.
  */
 import { useEffect, useMemo, useRef, useState, type JSX } from 'react';
 import {
   VENUS_COMBUSTION_V1, validatePreset, bandFor, windowOrb, instrumentById,
-  episodeObservations, dailyStateObservations, sweepOrbs, sweepCandidates, sessionCloseJds, jdOfDate,
+  episodeObservations, dailyStateObservations, sweepOrbs, sweepCandidates,
   runEventStudy, sweepParameter, DEFAULT_HORIZONS,
   type CombustionPreset, type CombustionEpisode, type EpisodeEventChoice, type SweepObjective,
 } from '@astro/research';
 import { useTranslator, type MessageKey } from '@astro/i18n';
 import { searchCombustion, cancelSearches, SearchError } from '../../lib/search.js';
-import type { CombustionJobResult } from '../../lib/search-worker-jobs.js';
+import { runCombustionJob, type CombustionJobResult } from '../../lib/search-worker-jobs.js';
+import { getProvider } from '../../lib/engine.js';
+import { asMoment, momentJd, momentJdOn, useMoment, type CalcMoment, type CalcSettingsValue } from '../../state/moment.js';
 import { useInstrumentData } from '../../state/instrumentData.js';
 import { saveStudy, listStudies, removeStudy, datasetMismatches, RunCache, type RunStatus, type SavedStudy } from '../../state/studies.js';
 import type { Sheet } from '../../lib/exporter.js';
 import {
-  CalcSettingsFields, DatasetCard, InstrumentSelect, StatsTable, ExportBar, LayerBadge, statsSheet, useInstant, msOfJd, fmtDeg,
-  DEFAULT_SIDEREAL, istDate, FIELD, BUTTON, PRIMARY, TH, TD, CARD, type CalcSettingsValue,
+  DatasetCard, InstrumentSelect, StatsTable, ExportBar, LayerBadge, statsSheet, useInstant, msOfJd, fmtDeg,
+  daysBefore, FIELD, BUTTON, PRIMARY, TH, TD, CARD,
 } from './shared.js';
 
 type Mode = 'episode' | 'daily';
@@ -32,6 +38,7 @@ interface Config {
   readonly from: string;
   readonly to: string;
   readonly settings: CalcSettingsValue;
+  readonly moment: CalcMoment;
   readonly preset: CombustionPreset;
   readonly mode: Mode;
   readonly choice: EpisodeEventChoice;
@@ -41,8 +48,11 @@ interface Config {
   readonly minTrain: number;
 }
 
-const DEFAULT_CONFIG: Config = {
-  instrumentId: 'nifty50', from: '2011-01-01', to: istDate(), settings: DEFAULT_SIDEREAL, preset: VENUS_COMBUSTION_V1,
+/** What the reader sets on this tab; the sky comes from the moment. A null date follows the moment's. */
+type Form = Omit<Config, 'from' | 'to' | 'settings' | 'moment'> & { readonly from: string | null; readonly to: string | null };
+
+const DEFAULT_FORM: Form = {
+  instrumentId: 'nifty50', from: null, to: null, preset: VENUS_COMBUSTION_V1,
   mode: 'episode', choice: 'exact', splitDate: '2021-01-01', sweepHorizon: 5, objective: 'highest-bearish-hit-rate', minTrain: 10,
 };
 
@@ -53,13 +63,22 @@ interface Run {
   readonly config: Config;
 }
 
+/** The study ends at the calculation date and starts in 2011, or ten years earlier for an older date. */
+const defaultFrom = (date: string): string => (date > '2012-01-01' ? '2011-01-01' : daysBefore(date, 3653));
+/** What of the moment a run over sessions depends on: the clock and the place, not its date. */
+const clockKey = (m: CalcMoment): string => JSON.stringify([m.time, m.place.timezone]);
+
 const cache = new RunCache<Run>(6);
 
 export function VenusCombustionTab(): JSX.Element {
   const { t, n } = useTranslator();
   const instant = useInstant();
   const datasets = useInstrumentData((s) => s.datasets);
-  const [config, setConfig] = useState<Config>(DEFAULT_CONFIG);
+  const moment = useMoment((s) => s.moment);
+  const [form, setForm] = useState<Form>(DEFAULT_FORM);
+  const config: Config = useMemo(() => ({
+    ...form, from: form.from ?? defaultFrom(moment.date), to: form.to ?? moment.date, settings: moment.settings, moment,
+  }), [form, moment]);
   const [status, setStatus] = useState<RunStatus>('idle');
   const [error, setError] = useState<string | null>(null);
   const [run, setRun] = useState<Run | null>(null);
@@ -68,7 +87,7 @@ export function VenusCombustionTab(): JSX.Element {
   const [notice, setNotice] = useState<string | null>(null);
   const generation = useRef(0);
 
-  const set = <K extends keyof Config>(k: K, v: Config[K]): void => setConfig((c) => ({ ...c, [k]: v }));
+  const set = <K extends keyof Form>(k: K, v: Form[K]): void => setForm((c) => ({ ...c, [k]: v }));
   const inst = instrumentById(config.instrumentId)!;
   const dataset = datasets[config.instrumentId];
   const problems = validatePreset(config.preset);
@@ -76,21 +95,22 @@ export function VenusCombustionTab(): JSX.Element {
   const rangeOk = /^\d{4}-\d{2}-\d{2}$/.test(config.from) && /^\d{4}-\d{2}-\d{2}$/.test(config.to) && config.from <= config.to;
   const profile = useMemo(() => ({ zodiac: config.settings.zodiac, preset: config.preset }), [config.settings.zodiac, config.preset]);
   const stale = run !== null && (run.config.from !== config.from || run.config.to !== config.to || run.config.instrumentId !== config.instrumentId
-    || JSON.stringify(run.config.settings) !== JSON.stringify(config.settings) || JSON.stringify(run.config.preset) !== JSON.stringify(config.preset)
+    || clockKey(run.config.moment) !== clockKey(config.moment) || JSON.stringify(run.config.settings.zodiac) !== JSON.stringify(config.settings.zodiac) || JSON.stringify(run.config.preset) !== JSON.stringify(config.preset)
     || run.fingerprint !== (dataset?.fingerprint ?? null));
 
   const calculate = async (): Promise<void> => {
     if (problems.length || config.from > config.to) return;
     const my = ++generation.current;
-    const key = { kind: 'venus', from: config.from, to: config.to, settings: config.settings, preset: config.preset, data: dataset?.fingerprint ?? null, instrument: config.instrumentId };
+    const key = { kind: 'venus', from: config.from, to: config.to, zodiac: config.settings.zodiac, clock: clockKey(config.moment), preset: config.preset, data: dataset?.fingerprint ?? null, instrument: config.instrumentId };
     const hit = cache.get(key);
-    if (hit) { setRun(hit); setStatus('complete'); setError(null); return; }
+    if (hit) { setRun({ ...hit, config }); setStatus('complete'); setError(null); return; }
     setStatus('running'); setError(null); setNotice(null);
     const dates = dataset ? dataset.series.bars.map((b) => b.date).filter((d) => d >= config.from && d <= config.to) : [];
     try {
       const result = await searchCombustion({
-        fromJd: jdOfDate(config.from), toJd: jdOfDate(config.to) + 1, profile,
-        sampleJds: sessionCloseJds(dates, inst.calendar),
+        // Whole days on the place's own clock.
+        fromJd: momentJdOn({ ...moment, time: '00:00' }, config.from), toJd: momentJdOn({ ...moment, time: '00:00' }, daysBefore(config.to, -1)), profile,
+        sampleJds: dates.map((date) => momentJdOn(moment, date)),
       });
       if (my !== generation.current) return;
       const r: Run = { result, sampleDates: dates, fingerprint: dataset?.fingerprint ?? null, config };
@@ -137,9 +157,14 @@ export function VenusCombustionTab(): JSX.Element {
     } catch { setNotice(t('fa.saveRefused')); }
   };
   const reopen = (s: SavedStudy): void => {
-    setConfig({ ...DEFAULT_CONFIG, ...(s.config as Partial<Config>) });
+    const { settings, moment: savedMoment, ...rest } = s.config as Partial<Config>;
+    setForm({ ...DEFAULT_FORM, ...rest });
+    const at = asMoment(savedMoment);
+    if (at) useMoment.getState().update(at);
+    else if (settings) useMoment.getState().update({ settings });
     const mism = datasetMismatches(s, datasets);
-    setNotice(mism.length ? t('fa.reopen.mismatch', { list: mism.map((m) => `${m.instrumentId}: ${t(`fa.reopen.${m.problem}` as MessageKey)}`).join('; ') }) : t('fa.reopen.ok'));
+    const older = at ? '' : ` ${t('fa.reopen.olderSampling')}`;
+    setNotice((mism.length ? t('fa.reopen.mismatch', { list: mism.map((m) => `${m.instrumentId}: ${t(`fa.reopen.${m.problem}` as MessageKey)}`).join('; ') }) : t('fa.reopen.ok')) + older);
     setRun(null); setStatus('idle');
   };
 
@@ -177,7 +202,7 @@ export function VenusCombustionTab(): JSX.Element {
       {
         name: 'Samples',
         columns: [
-          { key: 'date', label: 'Session', layer: 'input' }, { key: 'utc', label: 'Sampled at (UTC, session close)', layer: 'input' }, { key: 'kindOf', label: 'Observation type', layer: 'measurement' },
+          { key: 'date', label: 'Session', layer: 'input' }, { key: 'utc', label: 'Sampled at (UTC; calculation clock time on that date)', layer: 'input' }, { key: 'kindOf', label: 'Observation type', layer: 'measurement' },
           { key: 'sep', label: 'Separation (°)', layer: 'measurement' }, { key: 'phase', label: 'Phase', layer: 'measurement' }, { key: 'episode', label: 'Episode id', layer: 'measurement' },
           { key: 'band', label: 'Band', layer: 'rule' }, { key: 'score', label: 'Research score (weight)', layer: 'rule' },
         ],
@@ -214,12 +239,14 @@ export function VenusCombustionTab(): JSX.Element {
       columns: [{ key: 'k', label: 'Setting', layer: 'input' }, { key: 'v', label: 'Value', layer: 'input' }],
       rows: [
         ['instrument', `${inst.name} (${inst.symbol}, ${inst.currency}, ${inst.priceBasis})`], ['range', `${run.config.from} – ${run.config.to}`],
-        ['zodiac', JSON.stringify(run.config.settings.zodiac)], ['node', run.config.settings.nodeType], ['houses', run.config.settings.houseSystem],
+        ['calculation moment', `${run.config.moment.date} ${run.config.moment.time} ${run.config.moment.place.timezone}, ${run.config.moment.place.label} (${run.config.moment.place.latitude}, ${run.config.moment.place.longitude})`],
+        ['sampling', `each session's date at ${run.config.moment.time} ${run.config.moment.place.timezone}`],
+        ['zodiac', JSON.stringify(run.config.settings.zodiac)], ['node (does not enter Sun-Venus)', run.config.settings.nodeType], ['houses', run.config.settings.houseSystem],
         ['ephemeris', `Swiss Ephemeris ${run.result.ephemerisVersion}, geocentric apparent`],
         ['rule set', `${run.config.preset.id} ${run.config.preset.version}: ${run.config.preset.bands.map((b) => `${b.id} ≤${b.upTo ?? '∞'}° ${b.score}`).join('; ')}`],
         ['scores', 'Proposed research weights, not measurements and not returns'],
         ['dataset', dataset ? `${dataset.sourceLabel}, ${dataset.firstDate} – ${dataset.lastDate}, ${dataset.rows} rows, fingerprint ${dataset.fingerprint}` : 'none'],
-        ['study mode', config.mode === 'episode' ? `episode study at ${config.choice}` : 'daily-state study (session closes)'],
+        ['study mode', config.mode === 'episode' ? `episode study at ${config.choice}` : 'daily-state study (sampled at the calculation clock time)'],
         ['reference close', 'first session close at or after the event in the exchange zone; after the close → next session'],
         ['horizons', DEFAULT_HORIZONS.join(', ') + ' sessions; incomplete horizons excluded and counted'],
         ['sweep', `orbs ${study?.orbs[0] ?? ''}–${study?.orbs.at(-1) ?? ''}°, split ${config.splitDate}, horizon +${config.sweepHorizon}, objective ${config.objective}, minimum training n ${config.minTrain}`],
@@ -230,18 +257,18 @@ export function VenusCombustionTab(): JSX.Element {
   }, [run, study, config, dataset, inst]);
 
   const busy = status === 'running';
-  const tz = inst.calendar.timeZone;
+  const tz = moment.place.timezone;
   const fmt = (jd: number | null): string => (jd === null ? '—' : instant(msOfJd(jd), tz));
 
   return (
     <div className="space-y-4">
+      <MomentState moment={moment} preset={config.preset} usable={problems.length === 0} />
       <section className={CARD} aria-labelledby="venus-setup">
         <h3 id="venus-setup" className="font-semibold">{t('fa.venus.setup')}</h3>
         <div className="flex flex-wrap items-end gap-3">
           <InstrumentSelect value={config.instrumentId} onChange={(id) => set('instrumentId', id)} />
           <label className="flex flex-col gap-1 text-sm"><span className="text-xs as-text-muted">{t('fa.from')}</span><input type="date" className={FIELD} value={config.from} onChange={(e) => set('from', e.target.value)} /></label>
           <label className="flex flex-col gap-1 text-sm"><span className="text-xs as-text-muted">{t('fa.to')}</span><input type="date" className={FIELD} value={config.to} onChange={(e) => set('to', e.target.value)} /></label>
-          <CalcSettingsFields value={config.settings} onChange={(v) => set('settings', v)} />
         </div>
         <DatasetCard instrumentId={config.instrumentId} />
         <PresetEditor preset={config.preset} onChange={(p) => set('preset', p)} />
@@ -300,7 +327,7 @@ export function VenusCombustionTab(): JSX.Element {
                 </select></label>
             ) : null}
           </div>
-          <p className="text-xs as-text-muted">{t(config.mode === 'episode' ? 'fa.study.episodeNote' : 'fa.study.dailyNote')} {t('fa.study.referenceNote', { close: inst.calendar.closeLocal, zone: inst.calendar.timeZone })}</p>
+          <p className="text-xs as-text-muted">{config.mode === 'episode' ? t('fa.study.episodeNote') : t('fa.study.dailyNote', { time: run.config.moment.time, zone: run.config.moment.place.timezone })} {t('fa.study.referenceNote', { close: inst.calendar.closeLocal, zone: inst.calendar.timeZone })}</p>
           {!dataset ? <p className="text-sm">{t('fa.study.needData')}</p> : run.fingerprint !== dataset.fingerprint ? <p className="text-sm">{t('fa.stale')}</p> : study ? (
             <>
               <p className="text-sm">{t('fa.study.counts', { observations: study.overall.rows.length, episodes: new Set(study.overall.rows.map((r) => r.observation.episodeId)).size, unmapped: study.overall.unmapped.length, collapsed: study.overall.collapsed })}</p>
@@ -376,6 +403,56 @@ export function VenusCombustionTab(): JSX.Element {
 }
 
 const iso = (jd: number): string => new Date(msOfJd(jd)).toISOString();
+
+/** The Sun-Venus state at the calculation moment, and the episode it falls in or lies between. */
+function MomentState({ moment, preset, usable }: { moment: CalcMoment; preset: CombustionPreset; usable: boolean }): JSX.Element {
+  const { t } = useTranslator();
+  const instant = useInstant();
+  const [state, setState] = useState<{ readonly moment: CalcMoment; readonly preset: CombustionPreset; readonly result: CombustionJobResult | null } | null>(null);
+  useEffect(() => {
+    if (!usable) return undefined;
+    let live = true;
+    void (async () => {
+      const jd = momentJd(moment);
+      let result: CombustionJobResult | null = null;
+      try {
+        // Venus meets the Sun about every 292 days, so a year either side always holds the one before and the one after.
+        result = runCombustionJob(await getProvider(), { fromJd: jd - 365, toJd: jd + 365, profile: { zodiac: moment.settings.zodiac, preset }, sampleJds: [jd] });
+      } catch (cause) { console.error('combustion at the moment failed', cause); }
+      if (live) setState({ moment, preset, result });
+    })();
+    return () => { live = false; };
+  }, [moment, preset, usable]);
+  const current = state?.moment === moment && state.preset === preset ? state : null;
+  const sample = current?.result?.samples[0] ?? null;
+  const tz = moment.place.timezone;
+  const jd = momentJd(moment);
+  const at = (x: number | null): string => (x === null ? '—' : instant(msOfJd(x), tz));
+  const episodes = current?.result?.episodes ?? [];
+  const inside = sample?.episodeId ? episodes.find((e) => e.id === sample.episodeId) ?? null : null;
+  const before = [...episodes].reverse().find((e) => e.exitJd !== null && e.exitJd < jd) ?? null;
+  const after = episodes.find((e) => e.entryJd !== null && e.entryJd > jd) ?? null;
+  return (
+    <section className={CARD} aria-labelledby="venus-moment">
+      <h3 id="venus-moment" className="font-semibold">{t('fa.venus.atMoment')}</h3>
+      {sample ? (
+        <>
+          <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-sm md:grid-cols-4">
+            <dt className="as-text-muted">{t('body.sun')}</dt><dd className="tabular-nums">{fmtDeg(sample.state.longitudeA)}</dd>
+            <dt className="as-text-muted">{t('body.venus')}</dt><dd className="tabular-nums">{fmtDeg(sample.state.longitudeB)}</dd>
+            <dt className="as-text-muted">{t('fa.separation')}<LayerBadge layer="measurement" /></dt><dd className="tabular-nums">{fmtDeg(sample.state.separation)} ({t(`fa.phase.${sample.state.phase}` as MessageKey)})</dd>
+            <dt className="as-text-muted">{t('fa.band')}<LayerBadge layer="rule" /></dt><dd>{t(`fa.band.${sample.band.id}` as MessageKey)}</dd>
+          </dl>
+          <p className="text-sm">
+            {inside ? t('fa.venus.momentInside', { from: at(inside.entryJd), to: at(inside.exitJd) })
+              : t('fa.venus.momentOutside', { last: at(before?.exitJd ?? null), next: at(after?.entryJd ?? null) })}
+          </p>
+        </>
+      ) : <p role="status" className="text-sm as-text-muted">{current ? t('fa.moment.failed') : usable ? t('fa.status.running') : ''}</p>}
+      <p className="text-xs as-text-muted">{t('fa.venus.momentNote')}</p>
+    </section>
+  );
+}
 
 function EpisodeEvents({ episode, preset, tz }: { episode: CombustionEpisode; preset: CombustionPreset; tz: string }): JSX.Element {
   const { t, n } = useTranslator();
