@@ -2,6 +2,12 @@
 
 Newest first.
 
+## 0.60.0 — 2026-12-03
+- NEW: **Choose an index or any NIFTY 500 stock in the market diary.** A new "Index or stock" field opens a search list in the style of a command palette: NIFTY 50 and SENSEX, then every NIFTY 500 stock, each with its symbol, its company name and today's change in per cent. Type part of a symbol or a name; move with ↑ ↓, choose with Enter, close with Esc, or tap a row. With nothing typed, the current choice is at the top of its group. The choice is remembered in this browser.
+- The diary follows the choice: the first price tile, the "then" price beside each aspect in market hours, and the export. A stock is shown with NIFTY 50 beside it for reference; an index with the other index.
+- A finished session read from the 5-minute prices (the daily series not yet updated) now says "Close (5-minute prices)" rather than "Latest, 15:25".
+- NEW: The price route answers `quotes=` (up to 20 symbols, Yahoo) with each one's latest price and change, for the percentages in the list. They are fetched only for the rows on screen, at most once a minute.
+
 ## 0.59.0 — 2026-12-03
 - FIX: **Today showed "No session" while the market was open.** The daily prices stop at yesterday until the close, so the card ignored today's 5-minute prices. It now shows the latest price and its time ("Latest, 12:02") with the change from yesterday's close, and says "No prices for this day yet" for a day still to come instead of calling it a holiday.
 - IMPROVED: **The market diary, laid out properly** (a UI/UX pass on desktop and phone):

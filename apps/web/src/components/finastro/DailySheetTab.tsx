@@ -13,6 +13,10 @@
  * diary's own entries. Nothing here reads an aspect as a signal: the prices
  * sit beside the sky and the reader draws the conclusions.
  *
+ * An index or any NIFTY 500 stock can be followed (0.60): its prices fill
+ * the first tile and the "then" column, with NIFTY 50 beside a stock for
+ * reference.
+ *
  * Prices load on their own when the tab opens (0.58): before, the 5-minute
  * prices waited for a button, and the price at 15:15 and "NIFTY then" stayed
  * empty for anyone who did not press it.
@@ -34,10 +38,22 @@ import { momentJdOn, useMoment, validTime } from '../../state/moment.js';
 import type { Sheet } from '../../lib/exporter.js';
 import { useJy } from '../vedic/shared.js';
 import { DatasetCard, ExportBar, FIELD, BUTTON, TD, TH, CARD, daysBefore } from './shared.js';
+import { InstrumentPicker, pickerCode } from './InstrumentPicker.js';
 
 /** The two indices the diary keeps. */
 const INDEX_IDS = ['sensex', 'nifty50'] as const;
-const SYMBOLS = INDEX_IDS.map((id) => instrumentById(id)!.symbol);
+const PICK_KEY = 'astro.fa.diaryPick';
+/** The index or stock the diary follows, as last chosen in this browser. */
+function readPick(): string {
+  try {
+    const v = localStorage.getItem(PICK_KEY);
+    return v && instrumentById(v) ? v : 'nifty50';
+  } catch { return 'nifty50'; }
+}
+/** The tiles for a choice: both indices for an index; the stock and NIFTY 50 for a stock. */
+export function tilesFor(pick: string): readonly string[] {
+  return (INDEX_IDS as readonly string[]).includes(pick) ? INDEX_IDS : [pick, 'nifty50'];
+}
 /** Days per run; a longer range is cut and the cut is said. */
 const MAX_DAYS = 31;
 /** NSE's regular session, on the exchange's clock. */
@@ -91,6 +107,13 @@ export function DailySheetTab(): JSX.Element {
   const [date, setDate] = useState(moment.date);
   const [varga, setVarga] = useState<Varga>('D1');
   const [style, setStyle] = useState<VedicLayoutStyle>('north');
+  const [pick, setPickState] = useState(readPick);
+  const setPick = (id: string): void => {
+    setPickState(id);
+    try { localStorage.setItem(PICK_KEY, id); } catch { /* kept for this visit */ }
+  };
+  const tiles = useMemo(() => tilesFor(pick), [pick]);
+  const tileSymbols = useMemo(() => tiles.map((id) => instrumentById(id)!.symbol), [tiles]);
   const [from, setFrom] = useState(() => daysBefore(moment.date, 6));
   const [to, setTo] = useState(moment.date);
   const [chartTime, setChartTime] = useState('15:15');
@@ -117,29 +140,29 @@ export function DailySheetTab(): JSX.Element {
     return { list: out.slice(0, MAX_DAYS), cut: out.length > MAX_DAYS };
   }, [mode, date, from, to, weekends]);
 
-  /** Daily closes and 5-minute prices for both indices, fetched again on Refresh. */
+  /** Daily closes and 5-minute prices for what the tiles show, fetched again on Refresh. */
   const loadPrices = (force: boolean): void => {
     const daily = useInstrumentData.getState();
-    for (const id of INDEX_IDS) {
+    for (const id of tiles) {
       if ((force || !daily.datasets[id]) && !daily.busy[id]) void fetchDaily(id, instrumentById(id)!.symbol);
     }
     const five = useIntraday.getState();
-    const missing = force ? SYMBOLS : SYMBOLS.filter((s) => !five.bars[s]);
+    const missing = force ? tileSymbols : tileSymbols.filter((s) => !five.bars[s]);
     if (missing.length > 0 && !five.busy) void five.fetch(missing);
   };
-  // Once per visit: the prices this page needs load without a button press.
-  const loaded = useRef(false);
+  // The prices this page needs load without a button press: on opening, and for each new choice.
+  const loadedFor = useRef('');
   useEffect(() => {
-    if (loaded.current) return;
-    loaded.current = true;
+    if (loadedFor.current === pick) return;
+    loadedFor.current = pick;
     loadPrices(false);
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const loadingPrices = intraday.busy || INDEX_IDS.some((id) => dailyBusy[id]);
+  }, [pick]); // eslint-disable-line react-hooks/exhaustive-deps
+  const loadingPrices = intraday.busy || tiles.some((id) => dailyBusy[id]);
   /** The first and last day the 5-minute prices cover, for the status line and the too-old note. */
   const fiveSpan = useMemo(() => {
-    const keys = SYMBOLS.flatMap((s) => [...(intraday.bars[s]?.keys() ?? [])]).sort();
+    const keys = tileSymbols.flatMap((s) => [...(intraday.bars[s]?.keys() ?? [])]).sort();
     return keys.length === 0 ? null : { first: keys[0]!.slice(0, 10), last: keys[keys.length - 1]!.slice(0, 10) };
-  }, [intraday.bars]);
+  }, [intraday.bars, tileSymbols]);
 
   useEffect(() => {
     let live = true;
@@ -197,7 +220,7 @@ export function DailySheetTab(): JSX.Element {
   };
 
   /** Close, previous close and the price at the chosen time, for one index on one day. */
-  const prices = (id: (typeof INDEX_IDS)[number], date: string) => {
+  const prices = (id: string, date: string) => {
     const bars = datasets[id]?.series.bars ?? [];
     const i = bars.findIndex((b) => b.date === date);
     const symbol = instrumentById(id)!.symbol;
@@ -219,9 +242,9 @@ export function DailySheetTab(): JSX.Element {
   };
   /** The last day any loaded price reaches. */
   const knownUntil = useMemo(() => {
-    const ends = [...INDEX_IDS.map((id) => datasets[id]?.lastDate), fiveSpan?.last].filter((x): x is string => typeof x === 'string');
+    const ends = [...tiles.map((id) => datasets[id]?.lastDate), fiveSpan?.last].filter((x): x is string => typeof x === 'string');
     return ends.length === 0 ? null : ends.sort()[ends.length - 1]!;
-  }, [datasets, fiveSpan]);
+  }, [datasets, fiveSpan, tiles]);
   const signed = (v: number): string => `${v > 0 ? '+' : v < 0 ? '−' : ''}${n(Math.abs(v), { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   const price = (v: number): string => n(v, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
@@ -232,19 +255,18 @@ export function DailySheetTab(): JSX.Element {
       { key: 'time', label: t('fa.day.time'), layer: 'measurement' },
       { key: 'event', label: t('fa.day.event'), layer: 'measurement' },
       { key: 'kind', label: t('fa.day.kind'), layer: 'measurement' },
-      { key: 'nifty', label: `NIFTY 50 · ${t('fa.day.then')}`, layer: 'outcome' },
-      { key: 'sensex', label: `SENSEX · ${t('fa.day.then')}`, layer: 'outcome' },
+      ...tiles.map((id) => ({ key: id, label: `${pickerCode(id)} · ${t('fa.day.then')}`, layer: 'outcome' as const })),
     ],
     rows: (days ?? []).flatMap((day) => day.sheet.events.map((e) => {
       const time = clockAfter(e.jd, day.midnightJd);
       const text = eventText(e);
-      const nf = intraday.bars['^NSEI']; const sx = intraday.bars['^BSESN'];
-      return {
-        date: day.date, time, event: text.main, kind: text.kind,
-        nifty: nf ? priceAt(nf, day.date, time) : null, sensex: sx ? priceAt(sx, day.date, time) : null,
-      };
+      const then = Object.fromEntries(tiles.map((id, i) => {
+        const bars = intraday.bars[tileSymbols[i]!];
+        return [id, bars ? priceAt(bars, day.date, time) : null];
+      }));
+      return { date: day.date, time, event: text.main, kind: text.kind, ...then };
     })),
-  }], [days, intraday.bars, t]);
+  }], [days, intraday.bars, t, tiles, tileSymbols]);
 
   return (
     <div className="space-y-4">
@@ -312,6 +334,10 @@ export function DailySheetTab(): JSX.Element {
             <input type="time" className={`${FIELD} min-h-[44px] w-full`} value={chartTime} onChange={(e) => validTime(e.target.value) && setChartTime(e.target.value)} /></label>
           <label className="flex flex-col gap-1"><span className="text-xs as-text-muted">{t('fa.day.priceTime')}</span>
             <input type="time" className={`${FIELD} min-h-[44px] w-full`} value={priceTime} onChange={(e) => validTime(e.target.value) && setPriceTime(e.target.value)} /></label>
+          <div className="col-span-2 flex min-w-0 flex-col gap-1 sm:col-span-1">
+            <span id="day-pick-label" className="text-xs as-text-muted">{t('fa.pick.label')}</span>
+            <InstrumentPicker value={pick} onChange={setPick} labelId="day-pick-label" />
+          </div>
           {mode === 'range' ? <label className="col-span-2 flex min-h-[44px] cursor-pointer items-center gap-2"><input type="checkbox" checked={weekends} onChange={(e) => setWeekends(e.target.checked)} />{t('fa.day.weekends')}</label> : null}
         </div>
         <p className="text-xs as-text-muted">{t('fa.day.placeNote', { place: place.label })} {t('fa.day.after24')}</p>
@@ -340,7 +366,7 @@ export function DailySheetTab(): JSX.Element {
         const tithiName = (i: number): string => (i === 29 ? t('tithi.amavasya') : t(`tithi.${TITHI_NAMES[i % 15]!}` as MessageKey));
         const limbLine = (name: string, next: number | undefined, at: number | undefined, nextName: (i: number) => string): string =>
           (next === undefined || at === undefined ? name : t('fa.day.until', { name, time: clockAfter(at, day.midnightJd), next: nextName(next) }));
-        const rows = INDEX_IDS.map((id) => ({ id, ...prices(id, day.date) }));
+        const rows = tiles.map((id) => ({ id, ...prices(id, day.date) }));
         const traded = rows.some((r) => r.traded);
         // Past the last day any price reaches: nothing is known yet, which is not the same as no session.
         const notYet = !traded && knownUntil !== null && day.date > knownUntil;
@@ -351,7 +377,8 @@ export function DailySheetTab(): JSX.Element {
           lagnaSignIndex: vargaSignIndex(day.lagnaLon, varga),
           bodies: day.bodies.map((b) => ({ body: b.body, signIndex: vargaSignIndex(b.longitude, varga), retrograde: b.retrograde })),
         };
-        const nifty = rows.find((r) => r.id === 'nifty50')!;
+        // The "then" column follows the choice.
+        const lead = rows.find((r) => r.id === pick) ?? rows[0]!;
         const phases = (['before', 'session', 'after'] as const).map((phase) => ({
           phase,
           events: s.events.filter((e) => phaseOf(clockAfter(e.jd, day.midnightJd)) === phase),
@@ -371,8 +398,8 @@ export function DailySheetTab(): JSX.Element {
                         return (
                           <div key={r.id} className="min-w-0 rounded-lg border as-border-hair p-3" style={{ background: 'var(--as-raised)' }}>
                             <div className="flex flex-wrap items-baseline justify-between gap-x-2 text-xs as-text-muted">
-                              <span className="font-semibold tracking-wide">{instrumentById(r.id)!.name.replace('S&P BSE ', '')}</span>
-                              <span>{r.close !== undefined ? t('fa.day.close') : r.latest ? t('fa.day.latest', { time: r.latest.time }) : t('fa.day.close')}</span>
+                              <span className="font-semibold tracking-wide" title={instrumentById(r.id)!.name}>{pickerCode(r.id)}</span>
+                              <span>{r.close !== undefined ? t('fa.day.close') : r.latest ? (r.latest.time >= '15:25' ? t('fa.day.closeFive') : t('fa.day.latest', { time: r.latest.time })) : t('fa.day.close')}</span>
                             </div>
                             <p className="mt-1 text-2xl font-semibold tabular-nums" style={{ fontFamily: 'var(--as-font-numeric)' }}>{main === undefined ? '—' : price(main)}</p>
                             {main !== undefined && r.prevClose !== undefined ? <Change value={main - r.prevClose} base={r.prevClose} signed={signed} n={n} /> : null}
@@ -422,7 +449,7 @@ export function DailySheetTab(): JSX.Element {
                 <thead><tr className="border-b as-border-hair">
                   <th scope="col" className={`${TH} w-16`}>{t('fa.day.time')}</th>
                   <th scope="col" className={TH}>{t('fa.day.event')}</th>
-                  <th scope="col" className={`${TH} text-right`}>NIFTY · {t('fa.day.then')}</th>
+                  <th scope="col" className={`${TH} text-right`}>{pickerCode(lead.id)} · {t('fa.day.then')}</th>
                 </tr></thead>
                 {phases.length === 0 ? <tbody><tr><td className={TD} colSpan={3}>{t('fa.day.noEvents')}</td></tr></tbody> : phases.map(({ phase, events }) => (
                   <tbody key={phase}>
@@ -430,7 +457,7 @@ export function DailySheetTab(): JSX.Element {
                     {events.map((e) => {
                       const time = clockAfter(e.jd, day.midnightJd);
                       const inSession = phase === 'session';
-                      const then = nifty.five && inSession ? priceAt(nifty.five, day.date, time) : null;
+                      const then = lead.five && inSession ? priceAt(lead.five, day.date, time) : null;
                       const text = eventText(e);
                       return (
                         <tr key={`${e.jd}-${e.a}-${e.b}-${e.kind}`} data-session={inSession ? 'true' : undefined}
@@ -439,7 +466,7 @@ export function DailySheetTab(): JSX.Element {
                           <td className={TD}>{time}</td>
                           <td className="px-2 py-1.5 align-top">{text.main} <span className="text-xs font-normal as-text-muted">· {text.kind}</span></td>
                           <td className={`${TD} text-right`}>{then === null ? (inSession ? <span className="as-text-muted">—</span> : '') : (
-                            <>{price(then)}{nifty.prevClose !== undefined ? <span className="block"><Change value={then - nifty.prevClose} base={nifty.prevClose} signed={signed} n={n} small /></span> : null}</>
+                            <>{price(then)}{lead.prevClose !== undefined ? <span className="block"><Change value={then - lead.prevClose} base={lead.prevClose} signed={signed} n={n} small /></span> : null}</>
                           )}</td>
                         </tr>
                       );
@@ -456,7 +483,7 @@ export function DailySheetTab(): JSX.Element {
       <details className={CARD}>
         <summary className="cursor-pointer py-3 font-semibold">{t('fa.day.prices')}</summary>
         <p className="text-xs as-text-muted">{t('fa.day.intradayNote')}</p>
-        <div className="grid gap-2 md:grid-cols-2">{INDEX_IDS.map((id) => <DatasetCard key={id} instrumentId={id} compact />)}</div>
+        <div className="grid gap-2 md:grid-cols-2">{tiles.map((id) => <DatasetCard key={id} instrumentId={id} compact />)}</div>
       </details>
     </div>
   );

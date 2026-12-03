@@ -12,6 +12,9 @@ import { DailySheetTab, stepWeekday } from '../src/components/finastro/DailyShee
 import { defaultMoment, useMoment } from '../src/state/moment.js';
 import { useIntraday } from '../src/state/intraday.js';
 import { useInstrumentData } from '../src/state/instrumentData.js';
+import { useStocks } from '../src/state/stocks.js';
+import { resetQuotes } from '../src/state/quotes.js';
+import { rankRows, type PickerRow } from '../src/components/finastro/InstrumentPicker.js';
 
 let provider: SwissEphWasmProvider;
 
@@ -35,6 +38,12 @@ function fiveMinuteCsv(base: number, dates: readonly string[]): string {
 const SYNTHETIC: Readonly<Record<string, { base: number; daily: string }>> = {
   '^NSEI': { base: 20000, daily: 'date,close\n2026-10-07,20100\n2026-10-08,20050' },
   '^BSESN': { base: 70000, daily: 'date,close\n2026-10-07,70200\n2026-10-08,70100' },
+  'AAAX.NS': { base: 500, daily: 'date,close\n2026-10-07,510\n2026-10-08,505' },
+};
+/** A made-up two-stock list in the shape of NSE's NIFTY 500 file. */
+const LIST = {
+  list: 'nifty500' as const, name: 'NIFTY 500', readOn: '2026-10-01', sources: [], listingDatesUnavailable: false,
+  stocks: [{ symbol: 'AAAX', name: 'Aaax Industries Ltd.' }, { symbol: 'JAYX', name: 'Jayx Cement Ltd.' }],
 };
 
 const seen: string[] = [];
@@ -51,9 +60,15 @@ beforeEach(() => {
   useMoment.setState({ moment: { ...defaultMoment(), date: '2026-10-08' } });
   useIntraday.setState({ bars: {}, busy: false, errors: {} });
   useInstrumentData.setState({ datasets: {}, errors: {}, busy: {} });
+  useStocks.setState({ list: LIST, loading: false, error: null });
+  localStorage.removeItem('astro.fa.diaryPick');
+  resetQuotes();
   vi.stubGlobal('fetch', async (url: string) => {
     seen.push(url);
     const q = new URL(url, 'http://localhost');
+    if (q.searchParams.has('quotes')) {
+      return new Response(JSON.stringify({ quotes: { 'AAAX.NS': { price: 505, change: -5, changePct: -0.98 }, '^NSEI': { price: 20050, change: -50, changePct: -0.25 } } }), { status: 200 });
+    }
     const s = SYNTHETIC[q.searchParams.get('symbol') ?? ''];
     if (!s) return new Response(JSON.stringify({ error: 'SYMBOL_NOT_FOUND' }), { status: 404 });
     const csv = q.searchParams.get('interval') === '5m' ? fiveMinuteCsv(s.base, ['2026-10-07', '2026-10-08', '2026-10-09']) : s.daily;
@@ -105,7 +120,8 @@ describe('market diary: one day, any chart, prices on their own (0.58)', () => {
     const card = await screen.findByRole('region', { name: /October 9, 2026/ }, { timeout: 30_000 });
     // The last 5-minute bar, 15:25, closes at 20,037.25; the previous close is 20,050.
     await waitFor(() => expect(within(card).getByText('20,037.25')).toBeTruthy(), { timeout: 10_000 });
-    expect(within(card).getAllByText('Latest, 15:25')).toHaveLength(2);
+    // A finished session read from 5-minute prices is its close, and says where it came from.
+    expect(within(card).getAllByText('Close (5-minute prices)')).toHaveLength(2);
     expect(within(card).getByText('−12.75 (−0.06%)')).toBeTruthy();
     expect(within(card).queryByText(/No session/)).toBeNull();
   }, 60_000);
@@ -119,5 +135,50 @@ describe('market diary: one day, any chart, prices on their own (0.58)', () => {
     expect(document.querySelector('figcaption')!.textContent).toMatch(/^D9 · Nav/);
     await userEvent.click(screen.getByRole('button', { name: 'Previous trading day' }));
     expect(await screen.findByRole('region', { name: /October 7, 2026/ }, { timeout: 30_000 })).toBeTruthy();
+  }, 60_000);
+});
+
+describe('index or stock picker (0.60)', () => {
+  const rows: PickerRow[] = [
+    { id: 'nifty50', code: 'NIFTY 50', name: 'NIFTY 50', quote: '^NSEI', kind: 'index' },
+    { id: 'nse:BAJX', code: 'BAJX', name: 'Bajx Auto Ltd.', quote: 'BAJX.NS', kind: 'stock' },
+    { id: 'nse:JAYX', code: 'JAYX', name: 'Jayx Cement Ltd.', quote: 'JAYX.NS', kind: 'stock' },
+    { id: 'nse:AJX', code: 'AJX', name: 'Ajx Pharma Ltd.', quote: 'AJX.NS', kind: 'stock' },
+  ];
+  it('ranks a symbol that starts with the search first, then one containing it, then a name', () => {
+    expect(rankRows(rows, 'j').map((r) => r.code)).toEqual(['JAYX', 'BAJX', 'AJX']);
+    expect(rankRows(rows, 'pharma').map((r) => r.code)).toEqual(['AJX']);
+    expect(rankRows(rows, 'zzz')).toEqual([]);
+    expect(rankRows(rows, '')).toHaveLength(4);
+  });
+
+  it('finds a stock by keyboard and the diary follows it, NIFTY 50 beside it', async () => {
+    show();
+    await screen.findByRole('region', { name: /October 8, 2026/ }, { timeout: 30_000 });
+    await userEvent.click(screen.getByRole('button', { name: /Index or stock/ }));
+    const dialog = await screen.findByRole('dialog', { name: 'Index or stock' });
+    // The day's change beside each row, from the quotes route.
+    await waitFor(() => expect(within(dialog).getByText('−0.98%')).toBeTruthy());
+    await userEvent.type(within(dialog).getByRole('combobox'), 'aaa{Enter}');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(localStorage.getItem('astro.fa.diaryPick')).toBe('nse:AAAX');
+    const card = screen.getByRole('region', { name: /October 8, 2026/ });
+    // AAAX at 15:15: 500 + 72 x 0.5 = 536, against 510 the day before.
+    await waitFor(() => expect(within(card).getByText('536.00')).toBeTruthy(), { timeout: 10_000 });
+    expect(within(card).getByText('AAAX')).toBeTruthy();
+    expect(within(card).getByText('NIFTY 50')).toBeTruthy();
+    expect(within(card).getByRole('columnheader', { name: 'AAAX · then' })).toBeTruthy();
+  }, 60_000);
+
+  it('closes on Esc without changing the choice, and says when nothing matches', async () => {
+    show();
+    await screen.findByRole('region', { name: /October 8, 2026/ }, { timeout: 30_000 });
+    await userEvent.click(screen.getByRole('button', { name: /Index or stock/ }));
+    const box = within(await screen.findByRole('dialog')).getByRole('combobox');
+    await userEvent.type(box, 'qqq');
+    expect(screen.getByText(/Nothing matches “qqq”/)).toBeTruthy();
+    await userEvent.type(box, '{Escape}');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(localStorage.getItem('astro.fa.diaryPick')).toBeNull();
   }, 60_000);
 });

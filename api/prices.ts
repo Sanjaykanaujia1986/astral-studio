@@ -62,6 +62,15 @@
  * `YYYY-MM-DD HH:MM` on the exchange's own clock, so the market diary can
  * read a price at 15:15 IST. Any other interval, or another provider, is
  * INTERVAL_UNSUPPORTED rather than daily bars passed off as intraday.
+ *
+ * ## The day's change for a list (0.60)
+ *
+ *   GET /api/prices?quotes=^NSEI,TCS.NS,…   (at most 20 symbols)
+ *
+ * Yahoo only. The latest price and its change from the previous close, for
+ * the percentages beside each row of the market diary's index and stock
+ * picker. `{ quotes: { "TCS.NS": { price, change, changePct } } }`; a symbol
+ * Yahoo does not answer for is left out, not an error.
  */
 import { ensureSchema, requireAdmin } from './_auth.js';
 import { fail, HttpError, json, preflight } from './_lib.js';
@@ -367,6 +376,50 @@ function normaliseHeader(text: string): string {
   return [renamed, ...rows].join('\n');
 }
 
+export interface Quote { readonly price: number; readonly change: number; readonly changePct: number }
+
+interface SparkEntry {
+  fulldayPrice?: number | null; fulldayChange?: number | null; fulldayChangePercent?: number | null;
+  close?: (number | null)[] | null; chartPreviousClose?: number | null; previousClose?: number | null;
+}
+
+/** Yahoo's spark JSON to quotes. Exported for the tests. A symbol without a usable price is left out. */
+export function yahooSparkToQuotes(text: string): Record<string, Quote> | null {
+  let doc: Record<string, SparkEntry>;
+  try { doc = JSON.parse(text) as Record<string, SparkEntry>; } catch { return null; }
+  if (!doc || typeof doc !== 'object' || Array.isArray(doc)) return null;
+  const ok = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+  const out: Record<string, Quote> = {};
+  for (const [symbol, e] of Object.entries(doc)) {
+    if (!e || typeof e !== 'object') continue;
+    const closes = (e.close ?? []).filter(ok);
+    const price = ok(e.fulldayPrice) ? e.fulldayPrice : closes[closes.length - 1];
+    if (!ok(price) || price <= 0) continue;
+    if (ok(e.fulldayChange) && ok(e.fulldayChangePercent)) {
+      out[symbol] = { price, change: e.fulldayChange, changePct: e.fulldayChangePercent };
+      continue;
+    }
+    const prev = ok(e.previousClose) ? e.previousClose : e.chartPreviousClose;
+    if (!ok(prev) || prev <= 0) continue;
+    out[symbol] = { price, change: price - prev, changePct: ((price - prev) / prev) * 100 };
+  }
+  return out;
+}
+
+async function quotes(request: Request, provider: string, raw: string): Promise<Response> {
+  if (provider !== 'yahoo') throw new HttpError(400, 'QUOTES_UNSUPPORTED');
+  const symbols = [...new Set(raw.split(',').map((s) => s.trim()).filter(Boolean))];
+  if (symbols.length === 0 || symbols.length > 20 || !symbols.every((s) => SYMBOL.test(s))) throw new HttpError(400, 'INVALID_SYMBOL');
+  const response = await fetch(
+    `https://query1.finance.yahoo.com/v8/finance/spark?symbols=${symbols.map(encodeURIComponent).join(',')}&range=1d&interval=1d`,
+    { signal: AbortSignal.timeout(10_000), headers: { accept: 'application/json', 'user-agent': UA } },
+  );
+  if (!response.ok) throw new HttpError(502, 'PROVIDER_UNAVAILABLE');
+  const parsed = yahooSparkToQuotes(await response.text());
+  if (parsed === null) throw new HttpError(502, 'MALFORMED_RESPONSE');
+  return json(request, { provider, quotes: parsed }, 200, { 'cache-control': 'private, max-age=60' });
+}
+
 async function intraday(request: Request, provider: string, symbol: string, interval: string): Promise<Response> {
   if (interval !== '5m' || provider !== 'yahoo') throw new HttpError(400, 'INTERVAL_UNSUPPORTED');
   const response = await fetch(
@@ -403,6 +456,9 @@ export async function GET(request: Request): Promise<Response> {
 
     const key = (process.env.MARKET_DATA_KEY ?? '').trim();
     if (upstream.keyed && !key) throw new HttpError(503, 'PROVIDER_KEY_MISSING');
+
+    const quoteList = new URL(request.url).searchParams.get('quotes');
+    if (quoteList !== null) return await quotes(request, name, quoteList);
 
     const symbol = (new URL(request.url).searchParams.get('symbol') ?? '').trim();
     if (!SYMBOL.test(symbol)) throw new HttpError(400, 'INVALID_SYMBOL');

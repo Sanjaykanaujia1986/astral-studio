@@ -193,6 +193,7 @@ if (bundle) {
     ['the market diary (0.57)', 'fa.tab.daily'],
     ['the market diary, one day and any chart (0.58)', 'fa.day.mode.single'],
     ['the market diary redesign (0.59)', 'fa.day.phase.session'],
+    ['the index or stock picker (0.60)', 'fa.pick.label'],
     // AGPL §13: the source offer must reach the served bundle, not just the repo.
     ['licence notice', 'Affero'],
   ]) {

@@ -69,6 +69,21 @@ describe('yahooIntradayToCsv (0.57)', () => {
   });
 });
 
+describe('yahooSparkToQuotes (0.60)', () => {
+  it('reads the day change, works it out from the previous close when Yahoo omits it, and drops a symbol with no price', () => {
+    const body = JSON.stringify({
+      'AAA.NS': { fulldayPrice: 101, fulldayChange: 1, fulldayChangePercent: 1, close: [101], chartPreviousClose: 90 },
+      'BBB.NS': { close: [null, 95], chartPreviousClose: 100 },
+      'CCC.NS': { close: [null], chartPreviousClose: 100 },
+    });
+    expect(prices.yahooSparkToQuotes(body)).toEqual({
+      'AAA.NS': { price: 101, change: 1, changePct: 1 },
+      'BBB.NS': { price: 95, change: -5, changePct: -5 },
+    });
+    expect(prices.yahooSparkToQuotes('not json')).toBeNull();
+  });
+});
+
 describe('yahooFirstTrade', () => {
   it('reads the first-trade day in the exchange zone, so a cut-short history can be told apart', () => {
     // 1995-07-10 09:15 IST is 03:45 UTC the same day; a fixed UTC reading of 1995-07-09T22:00Z would say the 9th.
@@ -90,7 +105,7 @@ beforeAll(async () => {
   await pg.exec(schema);
   useDatabaseForTests({ query: async (text, params) => (await pg.query(text, params ? [...params] : [])).rows as Record<string, unknown>[] });
   resetSchemaCacheForTests();
-  process.env.ADMIN_EMAILS = 'prices-admin@example.com,prices-intraday@example.com';
+  process.env.ADMIN_EMAILS = 'prices-admin@example.com,prices-intraday@example.com,prices-quotes@example.com';
 });
 afterAll(async () => {
   useDatabaseForTests(undefined);
@@ -215,6 +230,29 @@ describe('GET /api/prices?interval=5m (0.57)', () => {
     const other = await get('/api/prices?symbol=%5ENSEI&interval=5m', admin);
     expect(await other.json()).toEqual({ error: 'INTERVAL_UNSUPPORTED' });
     delete process.env.MARKET_DATA_KEY;
+    expect(seen).toHaveLength(1);
+  });
+});
+
+describe('GET /api/prices?quotes= (0.60)', () => {
+  let admin = '';
+  beforeAll(async () => { admin = await signUp('prices-quotes@example.com'); });
+  afterEach(() => { vi.unstubAllGlobals(); delete process.env.MARKET_DATA_PROVIDER; });
+
+  it('asks Yahoo for at most 20 symbols in one call, and refuses more or a bad symbol', async () => {
+    const seen: string[] = [];
+    vi.stubGlobal('fetch', async (url: string) => {
+      seen.push(url);
+      return new Response(JSON.stringify({ 'AAA.NS': { fulldayPrice: 50, fulldayChange: -1, fulldayChangePercent: -2 } }), { status: 200 });
+    });
+    process.env.MARKET_DATA_PROVIDER = 'yahoo';
+    const res = await get('/api/prices?quotes=AAA.NS,%5ENSEI', admin);
+    expect(res.status).toBe(200);
+    expect(((await res.json()) as { quotes: unknown }).quotes).toEqual({ 'AAA.NS': { price: 50, change: -1, changePct: -2 } });
+    expect(seen[0]).toContain('/v8/finance/spark?symbols=AAA.NS,%5ENSEI');
+    const many = Array.from({ length: 21 }, (_, i) => `S${i}.NS`).join(',');
+    expect((await get(`/api/prices?quotes=${many}`, admin)).status).toBe(400);
+    expect((await get('/api/prices?quotes=bad%20symbol', admin)).status).toBe(400);
     expect(seen).toHaveLength(1);
   });
 });
