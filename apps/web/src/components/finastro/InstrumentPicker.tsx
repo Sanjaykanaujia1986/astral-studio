@@ -16,7 +16,13 @@ import { useStocks } from '../../state/stocks.js';
 import { useQuotes } from '../../state/quotes.js';
 
 /** The indices the diary can follow, first in the list. */
-export const PICKER_INDICES = ['nifty50', 'sensex'] as const;
+export const PICKER_INDICES = ['nifty50', 'niftybank', 'sensex'] as const;
+/** What people type for an index besides its name (0.61: Bank Nifty). */
+const ALIASES: Readonly<Record<string, readonly string[]>> = {
+  nifty50: ['NIFTY', 'NIFTY 50'],
+  niftybank: ['BANK NIFTY', 'BANKNIFTY', 'NIFTY BANK'],
+  sensex: ['SENSEX', 'BSE'],
+};
 /** Rows drawn at once; the rest wait for a narrower search. */
 const LIMIT = 100;
 const ROW_PX = 60;
@@ -30,11 +36,14 @@ export interface PickerRow {
   /** Yahoo's symbol, for the day's change. */
   readonly quote: string;
   readonly kind: 'index' | 'stock';
+  /** Other names it is searched by. */
+  readonly aliases?: readonly string[];
 }
 
 /** A short code for an instrument id: TCS, NIFTY 50, SENSEX. */
 export function pickerCode(id: string): string {
   if (id === 'nifty50') return 'NIFTY 50';
+  if (id === 'niftybank') return 'NIFTY BANK';
   if (id === 'sensex') return 'SENSEX';
   const inst = instrumentById(id);
   return inst ? inst.symbol.replace(/\.NS$/, '') : id;
@@ -54,6 +63,8 @@ export function rankRows(rows: readonly PickerRow[], query: string): PickerRow[]
     if (code === q) return 0;
     if (code.startsWith(q)) return 1;
     if (code.includes(q)) return 2;
+    const squash = (x: string): string => x.replace(/\s+/g, '');
+    if ((r.aliases ?? []).some((a) => a.startsWith(q) || squash(a).startsWith(squash(q)))) return 1;
     if (name.split(/\s+/).some((w) => w.startsWith(q))) return 3;
     if (name.includes(q)) return 4;
     return 9;
@@ -102,7 +113,10 @@ export function InstrumentPicker({ value, onChange, labelId }: {
   const listId = `${uid}-list`;
 
   const rows = useMemo((): PickerRow[] => {
-    const indices = PICKER_INDICES.map((id): PickerRow => ({ id, code: pickerCode(id), name: instrumentById(id)!.name, quote: instrumentById(id)!.symbol, kind: 'index' }));
+    const indices = PICKER_INDICES.map((id): PickerRow => ({
+      id, code: pickerCode(id), name: id === 'niftybank' ? 'NIFTY BANK (Bank Nifty)' : instrumentById(id)!.name,
+      quote: instrumentById(id)!.symbol, kind: 'index', aliases: ALIASES[id] ?? [],
+    }));
     const seen = new Set<string>();
     const stocks: PickerRow[] = [];
     for (const s of [...(list?.stocks ?? []), ...added]) {
@@ -162,7 +176,10 @@ export function InstrumentPicker({ value, onChange, labelId }: {
     else if (e.key === 'Escape') { e.preventDefault(); close(); }
   };
 
-  const current = rows.find((r) => r.id === value) ?? { id: value, code: pickerCode(value), name: instrumentById(value)?.name ?? value, quote: '', kind: 'stock' as const };
+  const current = rows.find((r) => r.id === value) ?? {
+    id: value, code: pickerCode(value), name: instrumentById(value)?.name ?? value, quote: '',
+    kind: (PICKER_INDICES as readonly string[]).includes(value) ? 'index' as const : 'stock' as const,
+  };
   const pct = (symbol: string): JSX.Element | null => {
     const q = quotes[symbol];
     if (!q) return <span className="h-3 w-12 rounded motion-safe:animate-pulse" style={{ background: 'var(--as-border)' }} aria-hidden="true" />;

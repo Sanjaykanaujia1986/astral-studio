@@ -2,6 +2,9 @@
 
 Newest first.
 
+## 0.61.0 — 2026-12-03
+- NEW: **NIFTY BANK (Bank Nifty)** is an index of its own: in the market diary's index or stock list, between NIFTY 50 and SENSEX, and found by typing "bank", "bank nifty" or "banknifty". Chosen, it fills the first price tile and the "then" column, with NIFTY 50 beside it. It is also listed as an instrument on the other Financial astrology tabs. It has no chart record yet, since none has a source.
+
 ## 0.60.0 — 2026-12-03
 - NEW: **Choose an index or any NIFTY 500 stock in the market diary.** A new "Index or stock" field opens a search list in the style of a command palette: NIFTY 50 and SENSEX, then every NIFTY 500 stock, each with its symbol, its company name and today's change in per cent. Type part of a symbol or a name; move with ↑ ↓, choose with Enter, close with Esc, or tap a row. With nothing typed, the current choice is at the top of its group. The choice is remembered in this browser.
 - The diary follows the choice: the first price tile, the "then" price beside each aspect in market hours, and the export. A stock is shown with NIFTY 50 beside it for reference; an index with the other index.

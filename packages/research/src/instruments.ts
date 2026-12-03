@@ -61,6 +61,11 @@ export const INSTRUMENTS: readonly Instrument[] = [
     priceBasis: 'price-index', adjustment: 'Price index; dividends not reinvested.', hasVolume: false, calendar: NSE_CALENDAR,
   },
   {
+    // 0.61. Called Bank Nifty by most traders; NSE's name is NIFTY BANK. No chart record yet: none is sourced.
+    id: 'niftybank', name: 'NIFTY BANK', exchange: 'NSE Indices (NSE)', symbol: '^NSEBANK', currency: 'INR',
+    priceBasis: 'price-index', adjustment: 'Price index; dividends not reinvested.', hasVolume: false, calendar: NSE_CALENDAR,
+  },
+  {
     id: 'sensex', name: 'S&P BSE SENSEX', exchange: 'BSE', symbol: '^BSESN', currency: 'INR',
     priceBasis: 'price-index', adjustment: 'Price index; dividends not reinvested.', hasVolume: false, calendar: BSE_CALENDAR,
   },

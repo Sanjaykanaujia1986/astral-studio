@@ -152,11 +152,20 @@ describe('index or stock picker (0.60)', () => {
     expect(rankRows(rows, '')).toHaveLength(4);
   });
 
+  it('finds NIFTY BANK as Bank Nifty, with or without the space (0.61)', () => {
+    const bank: PickerRow = { id: 'niftybank', code: 'NIFTY BANK', name: 'NIFTY BANK (Bank Nifty)', quote: '^NSEBANK', kind: 'index', aliases: ['BANK NIFTY', 'BANKNIFTY', 'NIFTY BANK'] };
+    const all = [bank, ...rows];
+    for (const q of ['bank', 'bank nifty', 'banknifty', 'nifty bank']) expect(rankRows(all, q)[0]!.id).toBe('niftybank');
+  });
+
   it('finds a stock by keyboard and the diary follows it, NIFTY 50 beside it', async () => {
     show();
     await screen.findByRole('region', { name: /October 8, 2026/ }, { timeout: 30_000 });
     await userEvent.click(screen.getByRole('button', { name: /Index or stock/ }));
     const dialog = await screen.findByRole('dialog', { name: 'Index or stock' });
+    expect(within(dialog).getAllByRole('option').slice(0, 3).map((o) => o.textContent)).toEqual([
+      expect.stringContaining('NIFTY 50'), expect.stringContaining('NIFTY BANK'), expect.stringContaining('SENSEX'),
+    ]);
     // The day's change beside each row, from the quotes route.
     await waitFor(() => expect(within(dialog).getByText('−0.98%')).toBeTruthy());
     await userEvent.type(within(dialog).getByRole('combobox'), 'aaa{Enter}');
