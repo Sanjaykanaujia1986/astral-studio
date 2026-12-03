@@ -191,6 +191,7 @@ if (bundle) {
     ['an editable step per turn in the projection (0.55)', 'gann.projection.rootPerTurn'],
     ['plus or minus in the projection (0.56)', 'gann.projection.sign'],
     ['the market diary (0.57)', 'fa.tab.daily'],
+    ['the market diary, one day and any chart (0.58)', 'fa.day.mode.single'],
     // AGPL §13: the source offer must reach the served bundle, not just the repo.
     ['licence notice', 'Affero'],
   ]) {

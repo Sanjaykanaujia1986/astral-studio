@@ -2,6 +2,11 @@
 
 Newest first.
 
+## 0.58.0 — 2026-12-03
+- NEW: **The market diary shows one day at a time.** Pick the date, or step a trading day back or forward with ‹ and ›. "Several days" brings back the range.
+- NEW: **Any divisional chart in the diary**, D1 to D60, North or South Indian, drawn at the chart time.
+- FIX: **The price at 15:15 and "NIFTY · then" were empty.** The 5-minute prices waited for a button press. SENSEX and NIFTY 50 prices, daily and 5-minute, now load on their own when the page opens. A line says which days they cover, "Refresh prices" fetches them again, and a day older than the provider keeps (about 60 days) says so instead of showing a dash.
+
 ## 0.57.0 — 2026-12-03
 - NEW: **Market diary**, a new tab in Financial astrology, made from the handwritten diary pages you shared. One card per trading day:
   - the sky at a chosen time (15:15 by default, as in the diary) as a North Indian chart;
