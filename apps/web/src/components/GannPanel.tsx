@@ -173,9 +173,14 @@ export function GannPanel(): JSX.Element {
   const [turns, setTurns] = useState(0);
   /** What each turn adds to the root: 2, one full turn of the square, unless the reader changes it (0.55). */
   const [rootStep, setRootStep] = useState<number>(ROOT_PER_TURN);
-  /** Whether the turns add to the root or are taken from it (0.56). */
+  /**
+   * Which way the square is read (0.56; 0.65). + adds the planet's degrees and the turns to the root of the
+   * centre, prices above it; − takes both away, prices below it. Before 0.65 − changed only the turns, so at
+   * turn 0 it changed nothing.
+   */
   const [rootSign, setRootSign] = useState<'plus' | 'minus'>('plus');
-  const rootPerTurn = rootSign === 'minus' ? -rootStep : rootStep;
+  const rootPerTurn = rootStep;
+  const readDirection = rootSign === 'minus' ? 'down' as const : 'up' as const;
   /*
    * The linear mapping has three inputs and all three are the reader's, as
    * the conventions document says. An earlier draft exposed only the factor
@@ -301,7 +306,7 @@ export function GannPanel(): JSX.Element {
     ?? (refClose === undefined ? 0 : Number(refClose.toFixed(4)));
   const projectionSettings: ProjectionSettings = method === 'linear'
     ? { method: 'linear', basePrice: resolvedBasePrice, baseLongitude, unitsPerDegree }
-    : { method: 'square', originValue, turns, rootPerTurn };
+    : { method: 'square', originValue, turns, rootPerTurn, direction: readDirection };
 
   /** Every body at the moment, with the place's ascendant and midheaven. */
   const skyPoints = useMemo(() => (chart ? [
@@ -321,7 +326,7 @@ export function GannPanel(): JSX.Element {
       projectionSettings,
       zodiac,
     ));
-  }, [chart, skyPoints, method, unitsPerDegree, turns, rootPerTurn, originValue, resolvedBasePrice, baseLongitude]);
+  }, [chart, skyPoints, method, unitsPerDegree, turns, rootPerTurn, readDirection, originValue, resolvedBasePrice, baseLongitude]);
   const projections = projectionResult ?? [];
   // A whole number of turns leaves each price at its planet's own degree; anything else moves it round the square.
   const revolutions = (rootPerTurn * turns) / ROOT_PER_TURN;
@@ -965,6 +970,7 @@ export function GannPanel(): JSX.Element {
                       Math.max(originValue, 0),
                       60,
                       rootPerTurn,
+                      readDirection,
                     ))}
                   >
                     {t('gann.projection.nearestTurn', { date: refDate })}
@@ -999,7 +1005,7 @@ export function GannPanel(): JSX.Element {
                       <td className={TD}>
                         {n(p.longitude, { maximumFractionDigits: 4 })}°
                       </td>
-                      <td className={TD}>{n(p.price, { maximumFractionDigits: 2 })}</td>
+                      <td className={TD}>{n(p.price, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
                       <td className="px-2 py-1.5 text-xs" style={mutedStyle}>{p.derivation}</td>
                     </tr>
                   ))}

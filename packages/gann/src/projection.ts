@@ -35,6 +35,13 @@ export interface SquareProjectionSettings {
   readonly turns: number;
   /** Added to the root per turn. 2, one full turn of the square, unless the reader sets another. */
   readonly rootPerTurn?: number;
+  /**
+   * 0.65. Which way from the centre the square is read. `up` (the default)
+   * adds the planet's degrees and the turns to the root, giving prices above
+   * the centre; `down` takes both away, giving prices below it:
+   * (√centre − longitude/180 − step × turns)².
+   */
+  readonly direction?: 'up' | 'down';
 }
 
 export type ProjectionSettings = LinearProjectionSettings | SquareProjectionSettings;
@@ -88,6 +95,19 @@ export function projectLongitude(
   }
 
   const rootPerTurn = settings.rootPerTurn ?? ROOT_PER_TURN;
+  if (settings.direction === 'down') {
+    const price = valueBelow(lon, settings.turns, settings.originValue, rootPerTurn);
+    return {
+      body,
+      longitude: lon,
+      price,
+      method: 'square',
+      zodiac,
+      derivation:
+        `(√${readable(settings.originValue)} − ${lon.toFixed(4)}°/180°`
+        + ` ${rootPerTurn < 0 ? '+' : '−'} ${readable(Math.abs(rootPerTurn))}×${settings.turns})²`,
+    };
+  }
   const price = valueAtAngle(lon, settings.turns, settings.originValue, rootPerTurn);
   return {
     body,
@@ -99,6 +119,19 @@ export function projectLongitude(
       `(√${readable(settings.originValue)} + ${lon.toFixed(4)}°/180°`
       + ` ${rootPerTurn < 0 ? '−' : '+'} ${readable(Math.abs(rootPerTurn))}×${settings.turns})²`,
   };
+}
+
+/** The root of a price read down the square (0.65); negative when it would pass below the centre of the square. */
+function rootBelow(longitude: Degrees, turns: number, originValue: number, rootPerTurn: number): number {
+  return Math.sqrt(originValue) - (norm360(longitude) / DEGREES_PER_ROOT + rootPerTurn * turns);
+}
+
+/** The price at a longitude read down the square from the centre value (0.65). */
+export function valueBelow(longitude: Degrees, turns: number, originValue: number, rootPerTurn = ROOT_PER_TURN): number {
+  if (originValue < 0) throw new RangeError('the centre of the square must be 0 or more');
+  const root = rootBelow(longitude, turns, originValue, rootPerTurn);
+  if (root < 0) throw new RangeError('that angle and turn count fall below the centre of the square');
+  return root * root;
 }
 
 export interface BodyLongitude {
@@ -129,13 +162,17 @@ export function nearestTurn(
   originValue: number,
   maxTurns = 60,
   rootPerTurn = ROOT_PER_TURN,
+  direction: 'up' | 'down' = 'up',
 ): number {
   let best = 0;
   let smallest = Infinity;
   for (let turns = 0; turns <= maxTurns; turns += 1) {
-    // A negative step ends where the root would pass below the centre.
-    if (Math.sqrt(originValue) + norm360(longitude) / DEGREES_PER_ROOT + rootPerTurn * turns < 0) break;
-    const distance = Math.abs(valueAtAngle(longitude, turns, originValue, rootPerTurn) - referencePrice);
+    // Reading ends where the root would pass below the centre.
+    const down = direction === 'down';
+    if (down ? rootBelow(longitude, turns, originValue, rootPerTurn) < 0
+      : Math.sqrt(originValue) + norm360(longitude) / DEGREES_PER_ROOT + rootPerTurn * turns < 0) break;
+    const value = down ? valueBelow(longitude, turns, originValue, rootPerTurn) : valueAtAngle(longitude, turns, originValue, rootPerTurn);
+    const distance = Math.abs(value - referencePrice);
     if (distance < smallest) { smallest = distance; best = turns; }
   }
   return best;

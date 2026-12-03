@@ -2,6 +2,10 @@
 
 Newest first.
 
+## 0.65.0 — 2026-12-03
+- FIX: **Gann Lab, Planetary projection: "−" now changes the prices.** It used to change only the step per turn, so at Turn 0 (where that step is multiplied by 0) every price stayed the same. Now − reads the Square of Nine downward from the centre: the planet's degrees and the turns are both taken from its square root, (√centre − longitude/180° − step × turn)², giving prices below the centre where + gives prices above it. With a centre of 1,349.1, the Sun at 226.77° gives 1,443.24 with + and 1,258.14 with −. The line of arithmetic shows the minus, and the jump to the nearest turn reads the same way. A − that would pass below the centre of the square gives no projection, and says so.
+- Projected prices always show two decimals (1,237.50, not 1,237.5).
+
 ## 0.64.0 — 2026-12-03
 - NEW: **Open, high and low on every price tile** of the market diary, under the close. They come from the exchange's daily bar, or from the day's 5-minute prices while the daily series has not reached that day. They sit three across in a wide tile and as label and value rows in a narrow one. Under them, a thin bar runs from the day's low to its high, with the move from open to close drawn in green (up) or red (down) and a mark at the close. The bar repeats the numbers, so screen readers read the numbers only.
 - FIX: **A stock's "At 15:15" showed "—"** when it was chosen while the indices' 5-minute prices were still loading. That request was dropped and never made again until Refresh prices. Now it waits its turn, a symbol already on its way is not asked for twice, and each symbol's prices are kept as they arrive.

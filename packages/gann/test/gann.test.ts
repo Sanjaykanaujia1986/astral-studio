@@ -443,6 +443,24 @@ describe('planetary projections', () => {
     expect(nearestTurn(90, 8.5 ** 2, 100, 60, -2)).toBe(1);
   });
 
+  it('reads down the square with −: the degrees and the turns are both taken from the root (0.65)', () => {
+    const down = (turns: number, rootPerTurn?: number) => projectLongitude('sun', 90, {
+      method: 'square', originValue: 100, turns, direction: 'down', ...(rootPerTurn === undefined ? {} : { rootPerTurn }),
+    }, tropical);
+    // At turn 0, − still changes the price: (10 − 90/180)², below the centre, where + gives (10 + 90/180)².
+    expect(down(0).price).toBeCloseTo(9.5 ** 2, 9);
+    expect(down(0).derivation).toBe('(√100 − 90.0000°/180° − 2×0)²');
+    expect(projectLongitude('sun', 90, { method: 'square', originValue: 100, turns: 0 }, tropical).price).toBeCloseTo(10.5 ** 2, 9);
+    expect(down(1).price).toBeCloseTo(7.5 ** 2, 9);
+    expect(down(2, 1.5).price).toBeCloseTo(6.5 ** 2, 9);
+    expect(down(2, 1.5).derivation).toContain('− 1.5×2');
+    // Below the centre of the square there is no price.
+    expect(() => down(5)).toThrow(RangeError);
+    // The jump reads the same way and stops at the centre.
+    expect(nearestTurn(90, 7.5 ** 2, 100, 60, 2, 'down')).toBe(1);
+    expect(nearestTurn(90, 0, 100, 60, 2, 'down')).toBe(4);
+  });
+
   it('carries the zodiac, because tropical and sidereal differ by ~24°', () => {
     const sidereal = { kind: 'sidereal', ayanamsha: 'lahiri' } as const;
     const settings = {
