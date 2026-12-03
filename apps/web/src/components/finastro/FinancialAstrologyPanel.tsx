@@ -13,9 +13,10 @@ import { MomentCard, useMomentChart } from './MomentCard.js';
 const ResearchPanel = lazy(() => import('../ResearchPanel.js').then((m) => ({ default: m.ResearchPanel })));
 const VenusCombustionTab = lazy(() => import('./VenusCombustionTab.js').then((m) => ({ default: m.VenusCombustionTab })));
 const VedhaTab = lazy(() => import('./VedhaTab.js').then((m) => ({ default: m.VedhaTab })));
+const DailySheetTab = lazy(() => import('./DailySheetTab.js').then((m) => ({ default: m.DailySheetTab })));
 const InstrumentsTab = lazy(() => import('./InstrumentsTab.js').then((m) => ({ default: m.InstrumentsTab })));
 
-const TABS = ['signals', 'venus', 'vedha', 'instruments'] as const;
+const TABS = ['signals', 'venus', 'vedha', 'daily', 'instruments'] as const;
 type Tab = (typeof TABS)[number];
 
 export function FinancialAstrologyPanel(): JSX.Element {
@@ -45,7 +46,7 @@ export function FinancialAstrologyPanel(): JSX.Element {
       </div>
       <div role="tabpanel" id={`fa-panel-${tab}`} aria-labelledby={`fa-tab-${tab}`}>
         <Suspense fallback={<p className="text-sm as-text-muted">{t('app.loadingWorkspace')}</p>}>
-          {tab === 'signals' ? <ResearchPanel /> : tab === 'venus' ? <VenusCombustionTab /> : tab === 'vedha' ? <VedhaTab /> : <InstrumentsTab />}
+          {tab === 'signals' ? <ResearchPanel /> : tab === 'venus' ? <VenusCombustionTab /> : tab === 'vedha' ? <VedhaTab /> : tab === 'daily' ? <DailySheetTab /> : <InstrumentsTab />}
         </Suspense>
       </div>
     </div>

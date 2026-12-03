@@ -190,6 +190,7 @@ if (bundle) {
     ['wheel numbers that do not overlap (0.54)', 'gann.layout.smallNumbers'],
     ['an editable step per turn in the projection (0.55)', 'gann.projection.rootPerTurn'],
     ['plus or minus in the projection (0.56)', 'gann.projection.sign'],
+    ['the market diary (0.57)', 'fa.tab.daily'],
     // AGPL §13: the source offer must reach the served bundle, not just the repo.
     ['licence notice', 'Affero'],
   ]) {

@@ -2,6 +2,15 @@
 
 Newest first.
 
+## 0.57.0 — 2026-12-03
+- NEW: **Market diary**, a new tab in Financial astrology, made from the handwritten diary pages you shared. One card per trading day:
+  - the sky at a chosen time (15:15 by default, as in the diary) as a North Indian chart;
+  - the Hindu month, pakṣa and tithi, nakṣatra, Moon sign and yoga at sunrise, with the time each changes (past 24:00 for the next morning, as a pañcāṅga writes it);
+  - every exact aspect of 0°, 30°, 45°, 60°, 90°, 120°, 135°, 150° and 180° and every declination parallel (krānti-sāmya) of the day, with the time, the rows in market hours in bold;
+  - SENSEX and NIFTY 50 at the close and at a chosen time (15:15 by default), each with its change from the previous close.
+  The rules were checked against the diary's entries for 8–13 October 2026, and the times agree to a minute or two.
+- NEW: The price route fetches 5-minute bars from Yahoo (`interval=5m`, about the last 60 days), for the price at a chosen time.
+
 ## 0.56.0 — 2026-12-01
 - NEW: **The + in the Square of Nine planetary projection can be changed to −.** A "+ or −" box sits beside the step per turn and applies to every planet. A minus typed in the step box sets it too. The step box is now called "Root step per turn".
 

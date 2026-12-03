@@ -51,6 +51,24 @@ describe('yahooToCsv', () => {
   });
 });
 
+describe('yahooIntradayToCsv (0.57)', () => {
+  it('stamps each five-minute bar with its start on the exchange clock, and its open is the price then', () => {
+    const body = JSON.stringify({ chart: { result: [{
+      meta: { exchangeTimezoneName: 'Asia/Kolkata' },
+      // 15:15 and 15:20 IST on 8 Oct 2026; the middle row has no trade.
+      timestamp: [at('2026-10-08T09:45:00Z'), at('2026-10-08T09:47:00Z'), at('2026-10-08T09:50:00Z')],
+      indicators: { quote: [{ open: [1000.2171875, null, 999.4], high: [1000.2, null, 1000.5], low: [999.4, null, 999], close: [999.4, null, 999.8], volume: [0, null, 0] }] },
+    }], error: null } });
+    const csv = prices.yahooIntradayToCsv(body)!;
+    expect(csv.split('\n')).toEqual([
+      'time,open,high,low,close,volume',
+      '2026-10-08 15:15,1000.2171875,1000.2,999.4,999.4,0',
+      '2026-10-08 15:20,999.4,1000.5,999,999.8,0',
+    ]);
+    expect(prices.yahooIntradayToCsv('{"chart":{"result":null}}')).toBeNull();
+  });
+});
+
 describe('yahooFirstTrade', () => {
   it('reads the first-trade day in the exchange zone, so a cut-short history can be told apart', () => {
     // 1995-07-10 09:15 IST is 03:45 UTC the same day; a fixed UTC reading of 1995-07-09T22:00Z would say the 9th.
@@ -72,7 +90,7 @@ beforeAll(async () => {
   await pg.exec(schema);
   useDatabaseForTests({ query: async (text, params) => (await pg.query(text, params ? [...params] : [])).rows as Record<string, unknown>[] });
   resetSchemaCacheForTests();
-  process.env.ADMIN_EMAILS = 'prices-admin@example.com';
+  process.env.ADMIN_EMAILS = 'prices-admin@example.com,prices-intraday@example.com';
 });
 afterAll(async () => {
   useDatabaseForTests(undefined);
@@ -175,6 +193,31 @@ const EQUITY_CSV = [
   'B&S,Beta & Sons Limited,EQ,08-FEB-1995,5,1,INE000B00002,5',
   'GAMMA-D,Gamma-Delta Limited,EQ,31-FEB-2010,1,1,INE000C00003,1',
 ].join('\n');
+
+describe('GET /api/prices?interval=5m (0.57)', () => {
+  let admin = '';
+  beforeAll(async () => { admin = await signUp('prices-intraday@example.com'); });
+  afterEach(() => { vi.unstubAllGlobals(); delete process.env.MARKET_DATA_PROVIDER; });
+
+  it('asks Yahoo for five-minute bars, and refuses any other interval or provider', async () => {
+    const seen: string[] = [];
+    vi.stubGlobal('fetch', async (url: string) => { seen.push(url); return new Response(chart('Asia/Kolkata', [at('2026-10-08T09:45:00Z')], [1234]), { status: 200 }); });
+    process.env.MARKET_DATA_PROVIDER = 'yahoo';
+    const res = await get('/api/prices?symbol=%5ENSEI&interval=5m', admin);
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { csv: string; interval: string };
+    expect(body.interval).toBe('5m');
+    expect(body.csv).toContain('2026-10-08 15:15,1234');
+    expect(seen[0]).toContain('interval=5m');
+    expect((await get('/api/prices?symbol=%5ENSEI&interval=1m', admin)).status).toBe(400);
+    process.env.MARKET_DATA_PROVIDER = 'tiingo';
+    process.env.MARKET_DATA_KEY = 'test-key';
+    const other = await get('/api/prices?symbol=%5ENSEI&interval=5m', admin);
+    expect(await other.json()).toEqual({ error: 'INTERVAL_UNSUPPORTED' });
+    delete process.env.MARKET_DATA_KEY;
+    expect(seen).toHaveLength(1);
+  });
+});
 
 describe('NSE index lists', () => {
   it('reads NSE dates, and refuses an impossible one', () => {

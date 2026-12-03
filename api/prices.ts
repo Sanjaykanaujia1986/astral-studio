@@ -52,6 +52,16 @@
  * stored. Without the equity list the stocks still come back, without
  * listing dates, and the answer says so. It lives in this route, not a new
  * one, because the Hobby plan caps the number of functions.
+ *
+ * ## Five-minute bars (0.57)
+ *
+ *   GET /api/prices?symbol=^NSEI&interval=5m
+ *
+ * Yahoo only, and only as far back as Yahoo keeps them (about 60 days). The
+ * answer is `time,open,high,low,close,volume` with `time` as
+ * `YYYY-MM-DD HH:MM` on the exchange's own clock, so the market diary can
+ * read a price at 15:15 IST. Any other interval, or another provider, is
+ * INTERVAL_UNSUPPORTED rather than daily bars passed off as intraday.
  */
 import { ensureSchema, requireAdmin } from './_auth.js';
 import { fail, HttpError, json, preflight } from './_lib.js';
@@ -148,6 +158,43 @@ export function yahooToCsv(text: string, now: number): string | null {
   }
   if (rows.size === 0) return null;
   return ['date,open,high,low,close,volume', ...[...rows.keys()].sort().map((k) => rows.get(k)!)].join('\n');
+}
+
+/**
+ * Yahoo chart JSON at a five-minute interval to CSV. Exported for the tests.
+ *
+ * Each bar is stamped with its START on the exchange's clock: the 15:15 bar's
+ * open is the price at 15:15. The last bar of a session still trading is
+ * kept; its open is a price that happened, its close is the latest so far.
+ */
+export function yahooIntradayToCsv(text: string): string | null {
+  let doc: YahooChart;
+  try { doc = JSON.parse(text) as YahooChart; } catch { return null; }
+  const r = doc.chart?.result?.[0];
+  const ts = r?.timestamp;
+  const q = r?.indicators?.quote?.[0];
+  if (!r || !ts || ts.length === 0 || !q?.close) return null;
+  let clock: Intl.DateTimeFormat;
+  try {
+    clock = new Intl.DateTimeFormat('en-CA', {
+      timeZone: r.meta?.exchangeTimezoneName ?? 'UTC', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+    });
+  } catch { return null; }
+  const stamp = (seconds: number): string => {
+    const p = Object.fromEntries(clock.formatToParts(new Date(seconds * 1000)).map((x) => [x.type, x.value]));
+    return `${p.year}-${p.month}-${p.day} ${p.hour}:${p.minute}`;
+  };
+  const num = (v: number | null | undefined): string => (v === null || v === undefined || !Number.isFinite(v) ? '' : String(v));
+  const rows = new Map<string, string>();
+  for (let i = 0; i < ts.length; i++) {
+    const open = q.open?.[i]; const close = q.close[i];
+    if (open === null || open === undefined || !Number.isFinite(open) || open <= 0) continue;
+    if (close === null || close === undefined || !Number.isFinite(close) || close <= 0) continue;
+    const time = stamp(ts[i]!);
+    rows.set(time, [time, num(open), num(q.high?.[i]), num(q.low?.[i]), String(close), num(q.volume?.[i])].join(','));
+  }
+  if (rows.size === 0) return null;
+  return ['time,open,high,low,close,volume', ...[...rows.keys()].sort().map((k) => rows.get(k)!)].join('\n');
 }
 
 const UPSTREAMS: Readonly<Record<string, Upstream>> = {
@@ -320,6 +367,22 @@ function normaliseHeader(text: string): string {
   return [renamed, ...rows].join('\n');
 }
 
+async function intraday(request: Request, provider: string, symbol: string, interval: string): Promise<Response> {
+  if (interval !== '5m' || provider !== 'yahoo') throw new HttpError(400, 'INTERVAL_UNSUPPORTED');
+  const response = await fetch(
+    `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?range=60d&interval=5m`,
+    { signal: AbortSignal.timeout(10_000), headers: { accept: 'application/json', 'user-agent': UA } },
+  );
+  if (response.status === 404) throw new HttpError(404, 'SYMBOL_NOT_FOUND');
+  if (!response.ok) throw new HttpError(502, 'PROVIDER_UNAVAILABLE');
+  const csv = yahooIntradayToCsv(await response.text());
+  if (csv === null) throw new HttpError(404, 'SYMBOL_NOT_FOUND');
+  return json(request, {
+    symbol, provider, interval, csv,
+    notice: `Fetched server-side from ${provider}. Five-minute bars for about the last 60 days only.`,
+  }, 200, { 'cache-control': 'private, max-age=300' });
+}
+
 export async function OPTIONS(request: Request): Promise<Response> {
   return preflight(request);
 }
@@ -343,6 +406,9 @@ export async function GET(request: Request): Promise<Response> {
 
     const symbol = (new URL(request.url).searchParams.get('symbol') ?? '').trim();
     if (!SYMBOL.test(symbol)) throw new HttpError(400, 'INVALID_SYMBOL');
+
+    const interval = new URL(request.url).searchParams.get('interval');
+    if (interval !== null) return await intraday(request, name, symbol, interval);
 
     const response = await fetch(upstream.url(symbol, key), {
       // A hung upstream must not hold this function open to its own timeout.

@@ -130,3 +130,7 @@ export {
   type Stone, type Metal, type Finger, type RatnaAdvice, type RatnaReason,
 } from './ratna.js';
 export * from './sbcVedha.js';
+export {
+  marketDay, DIARY_ASPECTS, ASPECT_DEGREES,
+  type MarketDay, type MarketDayOptions, type DayEvent, type LimbNow,
+} from './marketDay.js';
