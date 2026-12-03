@@ -30,11 +30,11 @@ const AYANAMSHA_CHOICES = ['lahiri', 'krishnamurti', 'raman'] as const;
 const HOUSE_CHOICES: readonly HouseSystem[] = ['wholeSign', 'placidus', 'equal', 'porphyry', 'koch'];
 
 /** Zodiac (with the three ayanāṁśas the brief names), node and house system. The value is recorded with every run. */
-export function CalcSettingsFields({ value, onChange, showHouses = true }: { value: CalcSettingsValue; onChange: (v: CalcSettingsValue) => void; showHouses?: boolean }): JSX.Element {
+export function CalcSettingsFields({ value, onChange, showHouses = true, className = '' }: { value: CalcSettingsValue; onChange: (v: CalcSettingsValue) => void; showHouses?: boolean; className?: string }): JSX.Element {
   const { t } = useTranslator();
   const zodiacKey = value.zodiac.kind === 'tropical' ? 'tropical' : value.zodiac.ayanamsha;
   return (
-    <fieldset className="flex flex-wrap items-end gap-3 text-sm">
+    <fieldset className={`flex flex-wrap items-end gap-3 text-sm ${className}`}>
       <legend className="sr-only">{t('fa.settings')}</legend>
       <label className="flex flex-col gap-1">
         <span className="text-xs as-text-muted">{t('fa.settings.zodiac')}</span>
@@ -124,7 +124,7 @@ export function DatasetCard({ instrumentId, compact = false }: { instrumentId: s
     e.target.value = '';
   };
   return (
-    <div className="rounded-md border as-border p-2 text-sm space-y-2">
+    <div className="rounded-md border as-border-hair p-2 text-sm space-y-2">
       <div className="flex flex-wrap items-center gap-2">
         <strong>{inst.name}</strong>
         <span className="as-text-muted text-xs">{inst.symbol} · {inst.currency} · {inst.calendar.name}</span>
@@ -221,7 +221,7 @@ export function StatsTable({ rows }: { rows: readonly StatsRow[] }): JSX.Element
         </thead>
         <tbody>
           {rows.map((r, i) => (
-            <tr key={i} className={`border-t as-border ${r.baseline ? 'as-text-muted italic' : ''}`}>
+            <tr key={i} className={`border-t as-border-hair ${r.baseline ? 'as-text-muted italic' : ''}`}>
               <td className={`${TD} whitespace-normal`}>{r.label}</td>
               <td className={TD}>+{r.horizon}</td>
               <td className={TD}>{n(r.stats.n)}</td>

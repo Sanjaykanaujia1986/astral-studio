@@ -2,6 +2,10 @@
 
 Newest first.
 
+## 0.62.0 — 2026-12-03
+- UI: **Calculation moment** (top of Gann Lab and Financial astrology) tidied. Date, time, location, zodiac, Rahu/Ketu and house system now sit in one row on a wide screen and wrap neatly on a narrow one, all the same 44 px height with the same small label. "Location" no longer uses the larger, bold label of the birth form, and the chosen place is one line (name, then its coordinates on a wide screen) with a light, accent-coloured Change, in place of a two-line box with a bright border. The note above is held to a readable line length, and the line that confirms the moment (with its UTC time) is set smaller, as a status under the fields.
+- FIX: Table rows and dividers in Financial astrology (Positions at this moment, the tab bar, Instruments and charts, Daily vedha, Venus combustion, the signal tables) and in Aspect windows used a style name that does not exist, so they took the text colour and showed as bright lines. They are hairlines now, as in the market diary.
+
 ## 0.61.0 — 2026-12-03
 - NEW: **NIFTY BANK (Bank Nifty)** is an index of its own: in the market diary's index or stock list, between NIFTY 50 and SENSEX, and found by typing "bank", "bank nifty" or "banknifty". Chosen, it fills the first price tile and the "then" column, with NIFTY 50 beside it. It is also listed as an instrument on the other Financial astrology tabs. It has no chart record yet, since none has a source.
 

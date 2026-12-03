@@ -195,6 +195,7 @@ if (bundle) {
     ['the market diary redesign (0.59)', 'fa.day.phase.session'],
     ['the index or stock picker (0.60)', 'fa.pick.label'],
     ['NIFTY BANK (0.61)', '^NSEBANK'],
+    ['the calculation moment layout (0.62)', 'min-h-[44px] bg-transparent px-2 py-1.5'],
     // AGPL §13: the source offer must reach the served bundle, not just the repo.
     ['licence notice', 'Affero'],
   ]) {

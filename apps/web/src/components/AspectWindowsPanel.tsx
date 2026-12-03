@@ -191,7 +191,7 @@ export function AspectWindowsPanel(): JSX.Element {
               </tr></thead>
               <tbody>
                 {windows.map((w) => (
-                  <tr key={w.id} className={`border-t as-border ${w.id === selected ? 'bg-slate-500/10' : ''}`}>
+                  <tr key={w.id} className={`border-t as-border-hair ${w.id === selected ? 'bg-slate-500/10' : ''}`}>
                     <td className={TD}><button type="button" className="underline" aria-pressed={w.id === selected} onClick={() => void inspect(w)}>{sideName(w.sideA)} – {sideName(w.sideB)}</button></td>
                     <td className={TD}>{t(`aspect.${w.aspect}` as MessageKey)} {w.targetAngle}°</td>
                     <td className={TD}>{w.entryJd === null ? t('fa.beforeRange') : fmt(w.entryJd)}</td>
@@ -214,7 +214,7 @@ export function AspectWindowsPanel(): JSX.Element {
                   <th className={TH}>{t('aw.allowed')}<LayerBadge layer="rule" /></th><th className={TH}>{t('aw.strength')}<LayerBadge layer="rule" /></th><th className={TH}>{t('fa.phase')}</th><th className={TH}>{t('aw.branch')}</th>
                 </tr></thead>
                 <tbody>{states.map(({ label, s }, i) => (
-                  <tr key={i} className="border-t as-border">
+                  <tr key={i} className="border-t as-border-hair">
                     <td className={TD}>{label}</td><td className={TD}>{instant(msOfJd(s.jd), 'UTC').split(' · ')[0]}</td>
                     <td className={TD}>{fmtDeg(s.longitudeA)}</td><td className={TD}>{fmtDeg(s.longitudeB)}</td>
                     <td className={TD}>{s.speedA.toFixed(4)} / {s.speedB.toFixed(4)}</td><td className={TD}>{fmtDeg(s.separation)}</td>
@@ -239,7 +239,7 @@ export function AspectWindowsPanel(): JSX.Element {
               <th className={TH}>{t('aw.actualOrb')}</th><th className={TH}>{t('aw.allowed')}<LayerBadge layer="rule" /></th><th className={TH}>{t('aw.strength')}</th><th className={TH}>{t('fa.phase')}</th>
             </tr></thead>
             <tbody>{statics.map((s, i) => (
-              <tr key={i} className="border-t as-border">
+              <tr key={i} className="border-t as-border-hair">
                 <td className={TD}>{t(`body.${s.a}` as MessageKey)} – {t(`body.${s.b}` as MessageKey)}</td><td className={TD}>{t(`aspect.${s.aspect}` as MessageKey)}</td>
                 <td className={TD}>{fmtDeg(s.sep, 3)}</td><td className={TD}>{fmtDeg(s.orb, 3)}</td><td className={TD}>{fmtDeg(s.allowed, 1)}</td>
                 <td className={TD}>{s.strength.toFixed(1)}</td><td className={TD}>{t(`fa.phase.${s.phase}` as MessageKey)}</td>

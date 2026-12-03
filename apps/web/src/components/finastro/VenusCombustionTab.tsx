@@ -296,7 +296,7 @@ export function VenusCombustionTab(): JSX.Element {
               </tr></thead>
               <tbody>
                 {run.result.episodes.map((e) => (
-                  <tr key={e.id} className={`border-t as-border cursor-pointer ${e.id === inspect ? 'bg-slate-500/10' : ''}`} onClick={() => setInspect(e.id)}>
+                  <tr key={e.id} className={`border-t as-border-hair cursor-pointer ${e.id === inspect ? 'bg-slate-500/10' : ''}`} onClick={() => setInspect(e.id)}>
                     <td className={TD}><button type="button" className="underline" aria-pressed={e.id === inspect} onClick={() => setInspect(e.id)}>{e.id}</button></td>
                     <td className={TD}>{e.conjunction ? t(`fa.venus.${e.conjunction}` as MessageKey) : '—'}</td>
                     <td className={TD}>{e.entryJd === null ? t('fa.beforeRange') : fmt(e.entryJd)}</td>
@@ -357,7 +357,7 @@ export function VenusCombustionTab(): JSX.Element {
                   </tr></thead>
                   <tbody>
                     {study.sweep.rows.map((r) => (
-                      <tr key={r.value} className={`border-t as-border ${r.value === study.sweep.chosen ? 'font-semibold bg-emerald-500/10' : ''} ${r.eligible ? '' : 'as-text-muted'}`}>
+                      <tr key={r.value} className={`border-t as-border-hair ${r.value === study.sweep.chosen ? 'font-semibold bg-emerald-500/10' : ''} ${r.eligible ? '' : 'as-text-muted'}`}>
                         <td className={TD}>{r.value}°{r.value === study.sweep.chosen ? ` ← ${t('fa.sweep.chosen')}` : ''}</td>
                         <td className={TD}>{r.training.n}</td><td className={TD}>{r.trainingEpisodes}</td><td className={TD}>{r.droppedAtSplit}</td>
                         <td className={TD}>{r.training.mean === null ? '—' : n(r.training.mean, { maximumFractionDigits: 3 })}</td>
@@ -473,7 +473,7 @@ function EpisodeEvents({ episode, preset, tz }: { episode: CombustionEpisode; pr
             {episode.events.map((x, i) => {
               const band = bandFor(x.state.separation, preset);
               return (
-                <tr key={i} className="border-t as-border">
+                <tr key={i} className="border-t as-border-hair">
                   <td className={TD}>{t(`fa.event.${x.kind}` as MessageKey)}{x.band ? ` · ${t(`fa.band.${x.band}` as MessageKey)}` : ''}</td>
                   <td className={TD}>{instant(msOfJd(x.jd), tz)}</td>
                   <td className={TD}>{fmtDeg(x.state.longitudeA)}</td><td className={TD}>{fmtDeg(x.state.longitudeB)}</td>
@@ -501,7 +501,7 @@ function PresetEditor({ preset, onChange }: { preset: CombustionPreset; onChange
   const setBand = (i: number, patch: Partial<{ upTo: number | null; score: number }>): void =>
     onChange({ ...preset, bands: preset.bands.map((b, j) => (j === i ? { ...b, ...patch } : b)) });
   return (
-    <details className="rounded-md border as-border p-2 text-sm" open={edited || problems.length > 0}>
+    <details className="rounded-md border as-border-hair p-2 text-sm" open={edited || problems.length > 0}>
       <summary className="cursor-pointer">{t('fa.preset')}: <strong>{preset.name}</strong> · {preset.id} {preset.version}<LayerBadge layer="rule" /></summary>
       <p className="mt-1 text-xs as-text-muted">{t('fa.preset.note')}</p>
       <div className="overflow-x-auto">

@@ -445,7 +445,7 @@ export function VedhaTab(): JSX.Element {
           <table className="text-sm">
             <thead><tr><th className={TH}>{t('fa.vedha.method')}</th><th className={TH}>{t('fa.vedha.maleficHit')}</th><th className={TH}>{t('fa.vedha.noMalefic')}</th><th className={TH}>{t('fa.vedha.notEvaluated')}</th></tr></thead>
             <tbody>{comparison.map((c) => (
-              <tr key={c.method} className="border-t as-border">
+              <tr key={c.method} className="border-t as-border-hair">
                 <td className={TD}>{c.method}</td>
                 <td className={TD}>▲{c.hit.up} ▼{c.hit.down} ={c.hit.flat}</td>
                 <td className={TD}>▲{c.none.up} ▼{c.none.down} ={c.none.flat}</td>
@@ -487,7 +487,7 @@ function Row({ d, open, onToggle, a, b, prices, nak28, targetLabel, time }: {
   const otherOf = (e: VedhaEvaluation): VedhaEvaluation => d.evaluations.find((x) => x.method !== e.method && x.graha === e.graha && x.target.kind === e.target.kind)!;
   return (
     <>
-      <tr className="border-t as-border">
+      <tr className="border-t as-border-hair">
         <td className={TD}><button type="button" className="underline" aria-expanded={open} onClick={onToggle}>{d.date}</button></td>
         <td className={`${TD} whitespace-normal`}>{a}</td>
         <td className={`${TD} whitespace-normal`}>{b}</td>
@@ -507,7 +507,7 @@ function Row({ d, open, onToggle, a, b, prices, nak28, targetLabel, time }: {
                   const conc = d.concurrent.find((c) => c.method === e.method && c.target === e.target.kind)!;
                   const why = e.method === 'A' ? disagreement(e, otherOf(e)) : disagreement(otherOf(e), e);
                   return (
-                    <tr key={i} className="border-t as-border">
+                    <tr key={i} className="border-t as-border-hair">
                       <td className={TD}>{time}</td>
                       <td className={TD}>{gn(e.graha)}</td>
                       <td className={TD}>{nak28(e.source)}</td>

@@ -18,13 +18,18 @@ export interface LocationSearchProps {
   readonly error?: string | undefined;
   /** "Birthplace" unless the caller is asking for another kind of place. */
   readonly label?: string;
+  /**
+   * A field among other form fields (0.62): a small muted label like theirs and a
+   * one-line, 40 px chosen place, so it lines up with the date and time beside it.
+   */
+  readonly dense?: boolean;
 }
 
 /** Long enough to avoid searching on every keystroke, short enough to feel live. */
 const DEBOUNCE_MS = 140;
 const MIN_QUERY_LENGTH = 2;
 
-export function LocationSearch({ value, onChange, error, label }: LocationSearchProps) {
+export function LocationSearch({ value, onChange, error, label, dense = false }: LocationSearchProps) {
   const { t } = useTranslator();
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<CityRecord[]>([]);
@@ -107,11 +112,24 @@ export function LocationSearch({ value, onChange, error, label }: LocationSearch
 
   return (
     <div ref={containerRef} className="relative">
-      <label htmlFor={inputId} className="block text-sm font-medium as-text">
+      <label htmlFor={inputId} className={dense ? 'block text-xs as-text-muted' : 'block text-sm font-medium as-text'}>
         {label ?? t('form.birthplace')}
       </label>
 
-      {value ? (
+      {value && dense ? (
+        <div className="mt-1 flex min-h-[44px] items-center gap-2 rounded-md border as-border-strong pl-2 pr-1 text-sm">
+          <span className="min-w-0 flex-1 truncate" title={`${value.label} · ${value.latitude.toFixed(4)}°, ${value.longitude.toFixed(4)}° · ${value.timezone}`}>
+            <span className="font-medium as-text">{value.label}</span>
+            <span className="ml-2 hidden text-xs as-text-muted tabular-nums md:inline">
+              {value.latitude.toFixed(2)}°, {value.longitude.toFixed(2)}°
+            </span>
+          </span>
+          <button type="button" onClick={() => onChange(null)}
+            className="min-h-[32px] shrink-0 rounded px-2 text-xs as-text-accent as-hover-tint">
+            {t('form.birthplace.change')}
+          </button>
+        </div>
+      ) : value ? (
         <div className="mt-1 flex items-center justify-between gap-2 rounded-md border border-slate-300 as-surface-inset px-3 py-2">
           <div className="min-w-0">
             <div className="truncate text-sm font-medium as-text">{value.label}</div>
@@ -148,7 +166,7 @@ export function LocationSearch({ value, onChange, error, label }: LocationSearch
             }}
             onFocus={() => setOpen(true)}
             onKeyDown={onKeyDown}
-            className="mt-1 w-full rounded-md border as-border-strong px-3 py-2 text-sm focus:as-border-strong focus:outline-none focus:ring-1 focus:ring-slate-500"
+            className={`mt-1 w-full rounded-md border as-border-strong text-sm focus:as-border-strong focus:outline-none focus:ring-1 focus:ring-slate-500 ${dense ? 'min-h-[44px] bg-transparent px-2 py-1.5' : 'px-3 py-2'}`}
           />
 
           {open && query.trim().length >= MIN_QUERY_LENGTH ? (

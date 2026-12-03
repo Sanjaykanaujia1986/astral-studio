@@ -112,7 +112,7 @@ function RecordsTable({ records, facts, own, onRemove }: { records: readonly Cha
             const f = facts[r.id];
             const ok = f && typeof f !== 'string' ? f : null;
             return (
-              <tr key={r.id} className="border-t as-border align-top">
+              <tr key={r.id} className="border-t as-border-hair align-top">
                 <td className={TD}>{instrumentById(r.instrumentId)?.name}</td>
                 <td className={TD}>{t(`fa.kind.${r.kind}` as MessageKey)}</td>
                 <td className={TD}>{r.date}{r.time ? ` ${r.time}` : ''} <span className="as-text-muted">{r.timeZone}</span></td>
@@ -198,7 +198,7 @@ function StocksCard(): JSX.Element {
         <div className="space-y-2">
           <label className="flex max-w-md flex-col gap-1 text-sm"><span className="text-xs as-text-muted">{t('fa.stocks.search')}</span>
             <input type="search" className={FIELD} value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('fa.stocks.searchHint')} /></label>
-          <ul className="divide-y as-border text-sm" aria-label={t('fa.stocks.results')}>
+          <ul className="divide-y as-border-hair text-sm" aria-label={t('fa.stocks.results')}>
             {matches.slice(0, SHOWN).map((s) => {
               const builtIn = builtInForNseSymbol(s.symbol);
               return (
@@ -221,7 +221,7 @@ function StocksCard(): JSX.Element {
           <h4 className="text-xs as-text-muted">{t('fa.stocks.yours', { count: added.length })}</h4>
           <ul className="flex flex-wrap gap-2 text-sm">
             {added.map((s) => (
-              <li key={s.symbol} className="flex items-center gap-1 rounded-md border as-border pl-2">
+              <li key={s.symbol} className="flex items-center gap-1 rounded-md border as-border-hair pl-2">
                 <span>{s.symbol}</span>
                 <button type="button" className="min-h-[40px] min-w-[40px] rounded-md px-2 as-hover-inset" onClick={() => remove(s.symbol)} aria-label={t('fa.stocks.removeOne', { symbol: s.symbol })}>×</button>
               </li>

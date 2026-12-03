@@ -69,14 +69,16 @@ export function MomentCard({ chart, failed, moment }: ReturnType<typeof useMomen
         <h2 id={`${id}-h`} className="font-semibold">{t('fa.moment.heading')}</h2>
         <button type="button" className={`${BUTTON} ml-auto`} onClick={setNow}>{t('fa.moment.now')}</button>
       </div>
-      <p className="text-xs as-text-muted">{t('fa.moment.note')}</p>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[auto_auto_minmax(16rem,1fr)]">
+      <p className="max-w-prose text-xs leading-relaxed as-text-muted">{t('fa.moment.note')}</p>
+      {/* 0.62: one row of six fields on a wide screen, each the same height with the same small label;
+          the sky settings wrap together as a group when the row is too narrow. */}
+      <div className="flex flex-wrap items-end gap-3">
         <label className="flex flex-col gap-1 text-sm"><span className="text-xs as-text-muted">{t('fa.date')}</span>
           <input type="date" className={FIELD} value={date} aria-invalid={!validDate(date)} onChange={(e) => { setDate(e.target.value); if (validDate(e.target.value)) update({ date: e.target.value }); }} /></label>
         <label className="flex flex-col gap-1 text-sm"><span className="text-xs as-text-muted">{t('fa.moment.time', { zone: moment.place.timezone })}</span>
           <input type="time" className={FIELD} value={time} aria-invalid={!validTime(time)} onChange={(e) => { setTime(e.target.value); if (validTime(e.target.value)) update({ time: e.target.value }); }} /></label>
-        <div className="min-w-0 sm:col-span-2 lg:col-span-1">
-          <LocationSearch label={t('fa.moment.location')} value={changing ? null : city}
+        <div className="min-w-0 basis-full sm:basis-64 sm:flex-1">
+          <LocationSearch dense label={t('fa.moment.location')} value={changing ? null : city}
             onChange={(c) => {
               if (!c) { setChanging(true); return; }
               update({ place: { label: c.label, latitude: c.latitude, longitude: c.longitude, timezone: c.timezone } });
@@ -89,12 +91,12 @@ export function MomentCard({ chart, failed, moment }: ReturnType<typeof useMomen
             </p>
           ) : null}
         </div>
+        <CalcSettingsFields value={moment.settings} onChange={(settings) => update({ settings })} />
       </div>
-      <CalcSettingsFields value={moment.settings} onChange={(settings) => update({ settings })} />
       {invalid ? <p role="alert" className="text-xs text-red-700 dark:text-red-400">{t('fa.moment.invalid', { date: moment.date, time: moment.time })}</p> : null}
       {failed ? <p role="alert" className="text-xs text-red-700 dark:text-red-400">{t('fa.moment.failed')}</p> : null}
       {chart && chart.timeAmbiguity !== 'unique' ? <p role="alert" className="text-xs text-amber-700 dark:text-amber-400">{t(chart.timeAmbiguity === 'ambiguous' ? 'fa.moment.ambiguous' : 'fa.moment.nonexistent')}</p> : null}
-      <p role="status" className="text-sm">
+      <p role="status" className="text-xs tabular-nums as-text-muted">
         {chart ? t('fa.moment.used', {
           date: d(`${moment.date}T00:00:00Z`, { dateStyle: 'medium', timeZone: 'UTC' }), time: moment.time, place: moment.place.label,
           utc: chart.utcIso.slice(0, 16).replace('T', ' '), node: t(`nodeType.${moment.settings.nodeType}`),
@@ -110,7 +112,7 @@ export function MomentCard({ chart, failed, moment }: ReturnType<typeof useMomen
                 <th className={TH}>{t('gann.column.longitude')}</th><th className={TH}>{t('fa.moment.star')}</th>
               </tr></thead>
               <tbody>{rows.map((r) => (
-                <tr key={r.key} className="border-t as-border">
+                <tr key={r.key} className="border-t as-border-hair">
                   <th scope="row" className={`${TD} text-left font-normal`}>{r.name}{r.retro ? ' ℞' : ''}</th>
                   <td className={TD}>{signDms(r.lon)}</td>
                   <td className={TD}>{n(r.lon, { minimumFractionDigits: 4, maximumFractionDigits: 4 })}°</td>

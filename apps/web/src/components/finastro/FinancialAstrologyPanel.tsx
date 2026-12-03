@@ -35,7 +35,7 @@ export function FinancialAstrologyPanel(): JSX.Element {
         <strong>{t('fa.disclaimer.heading')}</strong> {t('fa.disclaimer.body')}
       </div>
       <MomentCard {...at} />
-      <div role="tablist" aria-label={t('fa.tabs')} className="flex flex-wrap gap-1 border-b as-border">
+      <div role="tablist" aria-label={t('fa.tabs')} className="flex flex-wrap gap-1 border-b as-border-hair">
         {TABS.map((x) => (
           <button key={x} role="tab" type="button" id={`fa-tab-${x}`} aria-selected={tab === x} aria-controls={`fa-panel-${x}`}
             onClick={() => choose(x)}
