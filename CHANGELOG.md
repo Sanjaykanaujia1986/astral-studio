@@ -2,6 +2,11 @@
 
 Newest first.
 
+## 0.67.0 — 2026-12-03
+- NEW: **Planet degrees in Gann Lab.** The chart of each planet's longitude against time now also sits in Gann Lab, under Planetary projection, so the longitudes in that table can be followed back and forward in time. It uses the same calculation moment (zodiac, Rahu/Ketu, clock time) as the table above it, and the planets and dates you choose are the same as on the Financial astrology tab.
+- The chart is worked out only once it is on screen, so a hidden tab or a page you leave early no longer spends time on it.
+- FIX: In a browser without ResizeObserver the chart crashed the page; it now follows the window's size instead.
+
 ## 0.66.0 — 2026-12-03
 - NEW: **Planet degrees**, a Financial astrology tab: a line chart of each planet's longitude (0° to 360°) against time, for any dates from 1800 to 2399, or for 1 month, 6 months, 1 year, 5 years or 20 years around the calculation date. Twelve planets (Sun to Saturn, Rahu, Ketu, Uranus, Neptune, Pluto), each in its own colour, chosen by tapping their names; All, Nine grahas, Slow planets and None set several at once, and the choice is remembered. A line reaching 360° goes on from 0°; a line running down is retrograde. The zodiac, Rahu/Ketu and the clock time come from the Calculation moment, and the calculation date is marked.
 - Point at the chart (or focus it and use ← →, Shift for ten points) to read every planet's sign and degree at that time, ℞ when retrograde. Hovering a planet's name picks its line out. Names sit at the end of each line, the outer planets and the nodes are dashed, and every value is in a table and the CSV, Excel and printable exports, so the lines are never told apart by colour alone.

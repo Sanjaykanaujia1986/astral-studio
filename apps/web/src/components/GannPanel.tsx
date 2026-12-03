@@ -16,7 +16,7 @@
  * one bar is worth in price, so the price-per-bar box starts at 1 and sits
  * beside the fan, and the fan's caption states the scale it was drawn at.
  */
-import { useEffect, useId, useMemo, useRef, useState, type JSX } from 'react';
+import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState, type JSX } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslator } from '@astro/i18n';
 import { findIngresses } from '@astro/engine';
@@ -35,6 +35,8 @@ import {
 } from '../state/gann-workspace.js';
 import { localDateOf, momentJd, useMoment } from '../state/moment.js';
 import { MomentCard, useMomentChart } from './finastro/MomentCard.js';
+/** The planets' degrees against time (0.67), loaded only when this page is opened. */
+const PlanetPathsTab = lazy(() => import('./finastro/PlanetPathsTab.js').then((m) => ({ default: m.PlanetPathsTab })));
 import { getProvider } from '../lib/engine.js';
 import { useSettings } from '../lib/settings.js';
 import { downloadSvg } from '../lib/download-svg.js';
@@ -1022,6 +1024,11 @@ export function GannPanel(): JSX.Element {
           </>
         )}
       </section>
+
+      {/* ------------------------------------------- planet degrees over time (0.67) */}
+      <Suspense fallback={<p className="as-body as-text-muted" role="status">{t('fa.pl.working')}</p>}>
+        <PlanetPathsTab headingClass="as-h2" />
+      </Suspense>
 
       {/* ------------------------------------------- time counts */}
       <section className="as-card">

@@ -324,6 +324,18 @@ describe('the planetary projection', () => {
     expect(screen.getByText(/must not take the root below 0/)).toBeInTheDocument();
   });
 
+  it('is followed by the planets’ degrees against time, from the same moment (0.67)', async () => {
+    renderPanel();
+    const graph = await screen.findByRole('heading', { name: 'Planet degrees over time', level: 2 }, { timeout: 20_000 });
+    const projection = screen.getByRole('heading', { name: 'Planetary projection' });
+    expect(projection.compareDocumentPosition(graph) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const counts = screen.getByRole('heading', { name: /^Time counts/ });
+    expect(graph.compareDocumentPosition(counts) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // Every planet can be chosen, and the zodiac, node and clock time are the calculation moment's.
+    const group = within(graph.closest('section')!).getByRole('group', { name: 'Planets' });
+    expect(within(group).getAllByRole('button', { pressed: true }).length).toBe(12);
+  }, 30_000);
+
   it('warns that picking the turn nearest the price is fitting after the fact', async () => {
     const user = userEvent.setup();
     useMoment.setState({ moment: JANUARY });

@@ -15,7 +15,7 @@
  *   colours AND a dotted or dashed line, every line is named at its end, and
  *   the hover readout, the table and the export give every value in text.
  */
-import { useEffect, useMemo, useRef, useState, type JSX, type PointerEvent as ReactPointerEvent, type KeyboardEvent as ReactKeyboardEvent } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type JSX, type PointerEvent as ReactPointerEvent, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { NODE_BODIES, type Body } from '@astro/engine';
 import { useTranslator, type MessageKey } from '@astro/i18n';
 import { getProvider } from '../../lib/engine.js';
@@ -155,8 +155,14 @@ export function timeTicks(fromJd: number, toJd: number, place: Pick<MomentPlace,
 
 const PRESETS = [['1m', 15], ['6m', 91], ['1y', 183], ['5y', 913], ['20y', 3652]] as const;
 
-export function PlanetPathsTab(): JSX.Element {
+/**
+ * Also shown in Gann Lab under the planetary projection (0.67), where its heading takes that page's style.
+ * Both share the calculation moment and the remembered planets and dates.
+ */
+export function PlanetPathsTab({ headingClass = 'font-semibold' }: { readonly headingClass?: string } = {}): JSX.Element {
   const { t, n, d } = useTranslator();
+  const uid = useId();
+  const ids = { h: `${uid}h`, range: `${uid}range`, planets: `${uid}planets`, chart: `${uid}chart` };
   const { gn, gshort, rshort, signDms } = useJy();
   const moment = useMoment((s) => s.moment);
   const mode = usePageMode();
@@ -176,11 +182,32 @@ export function PlanetPathsTab(): JSX.Element {
   const stepHours = rangeOk ? stepHoursFor(toJd - fromJd) : 24;
   const key = JSON.stringify([fromJd, toJd, stepHours, moment.settings.zodiac, moment.settings.nodeType]);
 
+  // The plot's width follows its container; nothing is drawn while the tab is hidden (width 0).
+  const wrap = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(0);
+  useEffect(() => {
+    const el = wrap.current;
+    if (!el) return undefined;
+    const measure = (): void => setWidth(el.clientWidth);
+    measure();
+    // Without ResizeObserver (an old browser, a test page) the window's size is followed instead.
+    if (typeof ResizeObserver === 'undefined') {
+      window.addEventListener('resize', measure);
+      return () => window.removeEventListener('resize', measure);
+    }
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
   // The positions, worked out in slices so the page stays responsive.
   const [paths, setPaths] = useState<Paths | null>(null);
   const [failed, setFailed] = useState(false);
+  // Worked out only once the chart has room on screen (0.67): not in a hidden tab, and not on a page that never shows it.
+  const onScreen = width > 0;
+  const done = useRef('');
   useEffect(() => {
-    if (!rangeOk) return undefined;
+    if (!rangeOk || !onScreen || done.current === key) return undefined;
     let live = true;
     setFailed(false);
     void (async () => {
@@ -200,27 +227,16 @@ export function PlanetPathsTab(): JSX.Element {
           PLANET_IDS.forEach((id, k) => { lon[id][i] = pos[k]!.longitude; speed[id][i] = pos[k]!.longitudeSpeed; });
           if (i % 200 === 199) { await new Promise((r) => setTimeout(r, 0)); if (!live) return; }
         }
-        if (live) setPaths({ key, jds, lon, speed, stepHours });
+        if (live) { done.current = key; setPaths({ key, jds, lon, speed, stepHours }); }
       } catch (cause) {
         console.error('planet paths failed', cause);
         if (live) setFailed(true);
       }
     })();
     return () => { live = false; };
-  }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [key, onScreen]); // eslint-disable-line react-hooks/exhaustive-deps
   const data = paths?.key === key ? paths : null;
 
-  // The plot's width follows its container; nothing is drawn while the tab is hidden (width 0).
-  const wrap = useRef<HTMLDivElement>(null);
-  const [width, setWidth] = useState(0);
-  useEffect(() => {
-    const el = wrap.current;
-    if (!el) return undefined;
-    const ro = new ResizeObserver(() => setWidth(el.clientWidth));
-    ro.observe(el);
-    setWidth(el.clientWidth);
-    return () => ro.disconnect();
-  }, []);
 
   const narrow = width < 520;
   const H = narrow ? 320 : 440;
@@ -311,8 +327,8 @@ export function PlanetPathsTab(): JSX.Element {
 
   return (
     <div className="space-y-4">
-      <section className={CARD} aria-labelledby="pl-h">
-        <h2 id="pl-h" className="font-semibold">{t('fa.pl.heading')}</h2>
+      <section className={CARD} aria-labelledby={ids.h}>
+        <h2 id={ids.h} className={headingClass}>{t('fa.pl.heading')}</h2>
         <p className="max-w-prose text-sm leading-relaxed">{t('fa.pl.intro')}</p>
 
         <div className="flex flex-wrap items-end gap-3 text-sm">
@@ -321,8 +337,8 @@ export function PlanetPathsTab(): JSX.Element {
           <label className="flex flex-col gap-1"><span className="text-xs as-text-muted">{t('fa.pl.to')}</span>
             <input type="date" className={FIELD} value={to} aria-invalid={!rangeOk} onChange={(e) => setTo(e.target.value)} /></label>
           <div className="flex flex-col gap-1">
-            <span id="pl-range" className="text-xs as-text-muted">{t('fa.pl.range')}</span>
-            <div role="group" aria-labelledby="pl-range" className="flex flex-wrap gap-1">
+            <span id={ids.range} className="text-xs as-text-muted">{t('fa.pl.range')}</span>
+            <div role="group" aria-labelledby={ids.range} className="flex flex-wrap gap-1">
               {PRESETS.map(([k, half]) => (
                 <button key={k} type="button" className={BUTTON} onClick={() => setRange(half)}>{t(`fa.pl.preset.${k}` as MessageKey)}</button>
               ))}
@@ -333,14 +349,14 @@ export function PlanetPathsTab(): JSX.Element {
 
         <div className="space-y-2">
           <div className="flex flex-wrap items-center gap-2">
-            <span id="pl-planets" className="text-xs as-text-muted">{t('fa.pl.planets')}</span>
+            <span id={ids.planets} className="text-xs as-text-muted">{t('fa.pl.planets')}</span>
             <button type="button" className={`${BUTTON} text-xs`} onClick={() => setShown(PLANET_IDS)}>{t('fa.pl.all')}</button>
             <button type="button" className={`${BUTTON} text-xs`} onClick={() => setShown(GRAHAS)}>{t('fa.pl.grahas')}</button>
             <button type="button" className={`${BUTTON} text-xs`} onClick={() => setShown(SLOW)}>{t('fa.pl.slow')}</button>
             <button type="button" className={`${BUTTON} text-xs`} onClick={() => setShown([])}>{t('fa.pl.none')}</button>
           </div>
           {/* The legend is also the switch: each chip shows its line's colour and pattern, and lights its line up on hover. */}
-          <div role="group" aria-labelledby="pl-planets" className="flex flex-wrap gap-1.5">
+          <div role="group" aria-labelledby={ids.planets} className="flex flex-wrap gap-1.5">
             {PLANET_IDS.map((id) => {
               const on = shown.includes(id);
               return (
@@ -359,8 +375,8 @@ export function PlanetPathsTab(): JSX.Element {
         </div>
       </section>
 
-      <section className={CARD} aria-labelledby="pl-chart-h">
-        <h3 id="pl-chart-h" className="sr-only">{t('fa.pl.heading')}</h3>
+      <section className={CARD} aria-labelledby={ids.chart}>
+        <h3 id={ids.chart} className="sr-only">{t('fa.pl.heading')}</h3>
         {rangeOk && data ? (
           <p className="text-xs as-text-muted">{t('fa.pl.sampled', { step: stepText, time: moment.time, zone, zodiac: zodiacText, node: t(`nodeType.${moment.settings.nodeType}` as MessageKey) })}</p>
         ) : null}

@@ -200,6 +200,7 @@ if (bundle) {
     ['open, high and low in the diary (0.64)', 'fa.day.range'],
     ['the square read downward (0.65)', 'the centre of the square must be 0 or more'],
     ['planet degrees over time (0.66)', 'fa.pl.tooFast'],
+    ['planet degrees in Gann Lab (0.67)', 'headingClass'],
     // AGPL §13: the source offer must reach the served bundle, not just the repo.
     ['licence notice', 'Affero'],
   ]) {
