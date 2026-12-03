@@ -2,6 +2,15 @@
 
 Newest first.
 
+## 0.59.0 — 2026-12-03
+- FIX: **Today showed "No session" while the market was open.** The daily prices stop at yesterday until the close, so the card ignored today's 5-minute prices. It now shows the latest price and its time ("Latest, 12:02") with the change from yesterday's close, and says "No prices for this day yet" for a day still to come instead of calling it a holiday.
+- IMPROVED: **The market diary, laid out properly** (a UI/UX pass on desktop and phone):
+  - each day opens with SENSEX and NIFTY 50 tiles: the close (or latest) in large figures, the change and percentage from the previous close, and the price at 15:15 under it;
+  - the aspects are grouped "Before the open", "Market hours · 09:15–15:30" and "After the close", the market-hours rows shaded, the NIFTY prices right-aligned with their change and percentage;
+  - the pañcāṅga has a heading, the chart is a little larger, and the long rules text folds away under "How the diary is worked out";
+  - One day / Several days is a two-button switch; every control is at least 44 px tall for touch; on a phone the fields sit in a tidy two-column grid;
+  - rises and falls are coloured as well as signed, readable in light and dark (contrast checked), and a placeholder holds the card's space while it is worked out.
+
 ## 0.58.0 — 2026-12-03
 - NEW: **The market diary shows one day at a time.** Pick the date, or step a trading day back or forward with ‹ and ›. "Several days" brings back the range.
 - NEW: **Any divisional chart in the diary**, D1 to D60, North or South Indian, drawn at the chart time.

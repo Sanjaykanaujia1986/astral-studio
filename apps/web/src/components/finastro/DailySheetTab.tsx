@@ -57,6 +57,12 @@ interface DayView {
 
 const addDays = (date: string, k: number): string => new Date(Date.parse(`${date}T00:00:00Z`) + k * 86_400_000).toISOString().slice(0, 10);
 const weekday = (date: string): number => new Date(`${date}T00:00:00Z`).getUTCDay();
+/** Before the open, in market hours, or after the close, for a clock time HH:MM. */
+const phaseOf = (time: string): 'before' | 'session' | 'after' => {
+  const [h, m] = time.split(':').map(Number);
+  const minutes = h! * 60 + m!;
+  return minutes < SESSION.open ? 'before' : minutes <= SESSION.close ? 'session' : 'after';
+};
 const weekend = (date: string): boolean => weekday(date) === 0 || weekday(date) === 6;
 /** The next (or previous) weekday. */
 export function stepWeekday(date: string, k: 1 | -1): string {
@@ -196,15 +202,26 @@ export function DailySheetTab(): JSX.Element {
     const i = bars.findIndex((b) => b.date === date);
     const symbol = instrumentById(id)!.symbol;
     const five: IntradayBars | undefined = intraday.bars[symbol];
-    let prevClose = i > 0 ? bars[i - 1]!.close : undefined;
+    const todays = five ? [...five.keys()].filter((k) => k.startsWith(`${date} `)).sort() : [];
+    // The previous close: the daily bar before this day, even when this day is not in the daily series yet.
+    let prevClose = i > 0 ? bars[i - 1]!.close : i < 0 ? bars.filter((b) => b.date < date).pop()?.close : undefined;
     if (prevClose === undefined && five) {
       // Without the daily series, the previous session's last five-minute close.
       const before = [...five.keys()].filter((k) => k < `${date} 00:00`).sort().pop();
       prevClose = before ? five.get(before)!.close : undefined;
     }
+    const close = i >= 0 ? bars[i]!.close : undefined;
+    // While the market is open the daily series stops at yesterday: today's price is the last 5-minute bar so far.
+    const lastKey = todays[todays.length - 1];
+    const latest = close === undefined && lastKey && five ? { value: five.get(lastKey)!.close, time: lastKey.slice(11) } : undefined;
     const at = five && validTime(priceTime) ? priceAt(five, date, priceTime) : null;
-    return { loaded: bars.length > 0, close: i >= 0 ? bars[i]!.close : undefined, prevClose, at, five };
+    return { loaded: bars.length > 0, close, latest, prevClose, at, five, traded: close !== undefined || todays.length > 0 };
   };
+  /** The last day any loaded price reaches. */
+  const knownUntil = useMemo(() => {
+    const ends = [...INDEX_IDS.map((id) => datasets[id]?.lastDate), fiveSpan?.last].filter((x): x is string => typeof x === 'string');
+    return ends.length === 0 ? null : ends.sort()[ends.length - 1]!;
+  }, [datasets, fiveSpan]);
   const signed = (v: number): string => `${v > 0 ? '+' : v < 0 ? '−' : ''}${n(Math.abs(v), { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   const price = (v: number): string => n(v, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
@@ -233,69 +250,89 @@ export function DailySheetTab(): JSX.Element {
     <div className="space-y-4">
       <section className={CARD} aria-labelledby="day-about">
         <h3 id="day-about" className="font-semibold">{t('fa.tab.daily')}</h3>
-        <p className="text-sm">{t('fa.day.intro')}</p>
-        <p className="text-xs as-text-muted">{t('fa.day.rules')}</p>
+        <p className="max-w-3xl text-sm">{t('fa.day.intro')}</p>
         {tropical ? <p role="status" className="text-xs as-text-muted">{t('fa.day.tropicalNote')}</p> : null}
+        <details className="text-xs">
+          <summary className="cursor-pointer py-3 font-medium">{t('fa.day.rulesTitle')}</summary>
+          <p className="max-w-3xl as-text-muted">{t('fa.day.rules')}</p>
+        </details>
       </section>
 
       <section className={CARD} aria-labelledby="day-settings">
         <h3 id="day-settings" className="sr-only">{t('fa.settings')}</h3>
-        <div role="radiogroup" aria-label={t('fa.day.mode.label')} className="flex flex-wrap gap-2 text-sm">
-          {(['single', 'range'] as const).map((m) => (
-            <label key={m} className="flex min-h-[40px] items-center gap-2"><input type="radio" name="day-mode" checked={mode === m} onChange={() => setMode(m)} />{t(`fa.day.mode.${m}` as MessageKey)}</label>
-          ))}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div role="group" aria-label={t('fa.day.mode.label')} className="inline-flex rounded-md border as-border-strong text-sm">
+            {(['single', 'range'] as const).map((m) => (
+              <button key={m} type="button" aria-pressed={mode === m} onClick={() => setMode(m)}
+                className={`min-h-[44px] cursor-pointer px-4 transition-colors duration-150 first:rounded-l-md last:rounded-r-md ${mode === m ? 'font-semibold' : 'as-hover-inset as-text-muted'}`}
+                style={mode === m ? { background: 'var(--as-accent)', color: 'var(--as-on-accent)' } : undefined}>
+                {t(`fa.day.mode.${m}` as MessageKey)}
+              </button>
+            ))}
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <span role="status" className="text-xs as-text-muted">
+              {loadingPrices ? t('fa.day.loadingPrices') : fiveSpan ? t('fa.day.intradayUpTo', { from: fiveSpan.first, to: fiveSpan.last }) : ''}
+            </span>
+            <button type="button" className={`${BUTTON} min-h-[44px] cursor-pointer`} disabled={loadingPrices} aria-busy={loadingPrices} onClick={() => loadPrices(true)}>
+              {loadingPrices ? t('fa.day.fetchingIntraday') : t('fa.day.refresh')}
+            </button>
+          </div>
         </div>
-        <div className="flex flex-wrap items-end gap-3 text-sm">
+
+        <div className="grid grid-cols-2 gap-3 text-sm sm:flex sm:flex-wrap sm:items-end">
           {mode === 'single' ? (
-            <div className="flex items-end gap-1">
-              <button type="button" className={BUTTON} aria-label={t('fa.day.prevDay')} title={t('fa.day.prevDay')} onClick={() => setDate(stepWeekday(date, -1))}>‹</button>
-              <label className="flex flex-col gap-1"><span className="text-xs as-text-muted">{t('fa.day.date')}</span>
-                <input type="date" className={FIELD} value={date} onChange={(e) => e.target.value && setDate(e.target.value)} /></label>
-              <button type="button" className={BUTTON} aria-label={t('fa.day.nextDay')} title={t('fa.day.nextDay')} onClick={() => setDate(stepWeekday(date, 1))}>›</button>
+            <div className="col-span-2 flex flex-col gap-1">
+              <label htmlFor="day-date" className="text-xs as-text-muted">{t('fa.day.date')}</label>
+              <div className="flex items-stretch gap-1">
+                <button type="button" className={`${BUTTON} min-h-[44px] min-w-[44px] cursor-pointer`} aria-label={t('fa.day.prevDay')} title={t('fa.day.prevDay')} onClick={() => setDate(stepWeekday(date, -1))}>‹</button>
+                <input id="day-date" type="date" className={`${FIELD} min-h-[44px] flex-1 sm:flex-none`} value={date} onChange={(e) => e.target.value && setDate(e.target.value)} />
+                <button type="button" className={`${BUTTON} min-h-[44px] min-w-[44px] cursor-pointer`} aria-label={t('fa.day.nextDay')} title={t('fa.day.nextDay')} onClick={() => setDate(stepWeekday(date, 1))}>›</button>
+              </div>
             </div>
           ) : (
             <>
               <label className="flex flex-col gap-1"><span className="text-xs as-text-muted">{t('fa.day.from')}</span>
-                <input type="date" className={FIELD} value={from} onChange={(e) => e.target.value && setFrom(e.target.value)} /></label>
+                <input type="date" className={`${FIELD} min-h-[44px] w-full`} value={from} onChange={(e) => e.target.value && setFrom(e.target.value)} /></label>
               <label className="flex flex-col gap-1"><span className="text-xs as-text-muted">{t('fa.day.to')}</span>
-                <input type="date" className={FIELD} value={to} onChange={(e) => e.target.value && setTo(e.target.value)} /></label>
+                <input type="date" className={`${FIELD} min-h-[44px] w-full`} value={to} onChange={(e) => e.target.value && setTo(e.target.value)} /></label>
             </>
           )}
-          <label className="flex min-w-0 max-w-full flex-col gap-1"><span className="text-xs as-text-muted">{t('vedic.varga.label')}</span>
+          <label className="col-span-2 flex min-w-0 max-w-full flex-col gap-1 sm:col-span-1"><span className="text-xs as-text-muted">{t('vedic.varga.label')}</span>
             {/* The options' long names would otherwise widen the select past a phone's screen. */}
-            <select className={`${FIELD} max-w-full`} value={varga} onChange={(e) => setVarga(e.target.value as Varga)}>
+            <select className={`${FIELD} min-h-[44px] w-full max-w-full cursor-pointer sm:w-auto`} value={varga} onChange={(e) => setVarga(e.target.value as Varga)}>
               {VARGAS.map((v) => <option key={v} value={v}>{v} · {t(`varga.sig.${v}` as MessageKey)}</option>)}
             </select></label>
           <label className="flex flex-col gap-1"><span className="text-xs as-text-muted">{t('vedic.layout.label')}</span>
-            <select className={FIELD} value={style} onChange={(e) => setStyle(e.target.value as VedicLayoutStyle)}>
+            <select className={`${FIELD} min-h-[44px] w-full cursor-pointer`} value={style} onChange={(e) => setStyle(e.target.value as VedicLayoutStyle)}>
               <option value="north">{t('vedic.layout.north')}</option>
               <option value="south">{t('vedic.layout.south')}</option>
             </select></label>
           <label className="flex flex-col gap-1"><span className="text-xs as-text-muted">{t('fa.day.chartTime')}</span>
-            <input type="time" className={FIELD} value={chartTime} onChange={(e) => validTime(e.target.value) && setChartTime(e.target.value)} /></label>
+            <input type="time" className={`${FIELD} min-h-[44px] w-full`} value={chartTime} onChange={(e) => validTime(e.target.value) && setChartTime(e.target.value)} /></label>
           <label className="flex flex-col gap-1"><span className="text-xs as-text-muted">{t('fa.day.priceTime')}</span>
-            <input type="time" className={FIELD} value={priceTime} onChange={(e) => validTime(e.target.value) && setPriceTime(e.target.value)} /></label>
-          {mode === 'range' ? <label className="flex min-h-[40px] items-center gap-2"><input type="checkbox" checked={weekends} onChange={(e) => setWeekends(e.target.checked)} />{t('fa.day.weekends')}</label> : null}
+            <input type="time" className={`${FIELD} min-h-[44px] w-full`} value={priceTime} onChange={(e) => validTime(e.target.value) && setPriceTime(e.target.value)} /></label>
+          {mode === 'range' ? <label className="col-span-2 flex min-h-[44px] cursor-pointer items-center gap-2"><input type="checkbox" checked={weekends} onChange={(e) => setWeekends(e.target.checked)} />{t('fa.day.weekends')}</label> : null}
         </div>
         <p className="text-xs as-text-muted">{t('fa.day.placeNote', { place: place.label })} {t('fa.day.after24')}</p>
-        {mode === 'range' && from > to ? <p role="alert" className="text-sm text-red-700 dark:text-red-400">{t('fa.day.badRange')}</p> : null}
+        {mode === 'range' && from > to ? <p role="alert" className="text-sm" style={{ color: 'var(--as-danger-ink)' }}>{t('fa.day.badRange')}</p> : null}
         {dates.cut ? <p role="status" className="text-sm">{t('fa.day.cut', { n: n(MAX_DAYS) })}</p> : null}
-        <div className="flex flex-wrap items-center gap-2">
-          <button type="button" className={BUTTON} disabled={loadingPrices} onClick={() => loadPrices(true)}>
-            {loadingPrices ? t('fa.day.fetchingIntraday') : t('fa.day.refresh')}
-          </button>
-          <span role="status" className="text-xs as-text-muted">
-            {loadingPrices ? t('fa.day.loadingPrices') : fiveSpan ? t('fa.day.intradayUpTo', { from: fiveSpan.first, to: fiveSpan.last }) : ''}
-          </span>
-        </div>
         {Object.entries(intraday.errors).map(([symbol, code]) => (
-          <p key={symbol} role="alert" className="text-xs text-red-700 dark:text-red-400">{t('fa.day.intradayFailed', { symbol, code })}</p>
+          <p key={symbol} role="alert" className="text-xs" style={{ color: 'var(--as-danger-ink)' }}>{t('fa.day.intradayFailed', { symbol, code })}</p>
         ))}
-        <ExportBar baseName={mode === 'single' ? `market-diary-${date}` : `market-diary-${from}-${to}`} sheets={sheets} title={t('fa.tab.daily')} sections={[]} disabled={!days || days.length === 0} />
+        <div className="border-t as-border-hair pt-3">
+          <ExportBar baseName={mode === 'single' ? `market-diary-${date}` : `market-diary-${from}-${to}`} sheets={sheets} title={t('fa.tab.daily')} sections={[]} disabled={!days || days.length === 0} />
+        </div>
       </section>
 
-      {failed ? <p role="alert" className="text-sm text-red-700 dark:text-red-400">{t('fa.day.failed')}</p> : null}
-      {days === null ? <p role="status" className="text-sm as-text-muted">{progress ? t('fa.day.computing', { done: n(progress.done), total: n(progress.total) }) : t('fa.status.running')}</p> : null}
+      {failed ? <p role="alert" className="text-sm" style={{ color: 'var(--as-danger-ink)' }}>{t('fa.day.failed')}</p> : null}
+      {days === null ? (
+        // Space held for the card that is coming, so the page does not jump when it arrives.
+        <div className={CARD} aria-busy="true">
+          <p role="status" className="text-sm as-text-muted">{progress ? t('fa.day.computing', { done: n(progress.done), total: n(progress.total) }) : t('fa.status.running')}</p>
+          <div className="h-72 animate-pulse rounded-lg motion-reduce:animate-none" style={{ background: 'var(--as-raised)' }} />
+        </div>
+      ) : null}
 
       {(days ?? []).map((day) => {
         const s = day.sheet;
@@ -304,27 +341,65 @@ export function DailySheetTab(): JSX.Element {
         const limbLine = (name: string, next: number | undefined, at: number | undefined, nextName: (i: number) => string): string =>
           (next === undefined || at === undefined ? name : t('fa.day.until', { name, time: clockAfter(at, day.midnightJd), next: nextName(next) }));
         const rows = INDEX_IDS.map((id) => ({ id, ...prices(id, day.date) }));
-        const anyDaily = rows.some((r) => r.loaded);
-        const noSession = anyDaily && rows.every((r) => r.loaded && r.close === undefined);
+        const traded = rows.some((r) => r.traded);
+        // Past the last day any price reaches: nothing is known yet, which is not the same as no session.
+        const notYet = !traded && knownUntil !== null && day.date > knownUntil;
+        const noSession = !traded && !notYet && knownUntil !== null;
         // Older than the provider's 5-minute history: say so, rather than a bare dash.
         const tooOld = fiveSpan !== null && day.date < fiveSpan.first;
         const placements = {
           lagnaSignIndex: vargaSignIndex(day.lagnaLon, varga),
           bodies: day.bodies.map((b) => ({ body: b.body, signIndex: vargaSignIndex(b.longitude, varga), retrograde: b.retrograde })),
         };
+        const nifty = rows.find((r) => r.id === 'nifty50')!;
+        const phases = (['before', 'session', 'after'] as const).map((phase) => ({
+          phase,
+          events: s.events.filter((e) => phaseOf(clockAfter(e.jd, day.midnightJd)) === phase),
+        })).filter((p) => p.events.length > 0);
         return (
-          <section key={day.date} className={CARD} aria-label={d(`${day.date}T00:00:00Z`, { dateStyle: 'full', timeZone: 'UTC' })}>
-            <h3 className="font-semibold">{d(`${day.date}T00:00:00Z`, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })}</h3>
-            <div className="grid gap-4 md:grid-cols-[minmax(0,280px)_minmax(0,1fr)]">
-              <figure className="space-y-1">
-                <VedicChartFigure chart={NO_CHART} style={style} varga={varga} size={280} theme={chartTheme} tinted className="w-full max-w-[280px]"
+          <section key={day.date} className={`${CARD} space-y-4`} aria-label={d(`${day.date}T00:00:00Z`, { dateStyle: 'full', timeZone: 'UTC' })}>
+            <h3 className="text-base font-semibold">{d(`${day.date}T00:00:00Z`, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })}</h3>
+
+            <div>
+              <h4 className="sr-only">{t('fa.day.prices')}</h4>
+              {!traded && !rows.some((r) => r.loaded || r.five) ? <p className="text-sm as-text-muted">{loadingPrices ? t('fa.day.loadingPrices') : t('fa.day.noData')}</p>
+                : notYet ? <p className="text-sm as-text-muted">{t('fa.day.notYet')}</p>
+                  : noSession ? <p className="text-sm">{t('fa.day.noSession')}</p> : (
+                    <div className="grid grid-cols-1 gap-2 min-[400px]:grid-cols-2">
+                      {rows.map((r) => {
+                        const main = r.close ?? r.latest?.value;
+                        return (
+                          <div key={r.id} className="min-w-0 rounded-lg border as-border-hair p-3" style={{ background: 'var(--as-raised)' }}>
+                            <div className="flex flex-wrap items-baseline justify-between gap-x-2 text-xs as-text-muted">
+                              <span className="font-semibold tracking-wide">{instrumentById(r.id)!.name.replace('S&P BSE ', '')}</span>
+                              <span>{r.close !== undefined ? t('fa.day.close') : r.latest ? t('fa.day.latest', { time: r.latest.time }) : t('fa.day.close')}</span>
+                            </div>
+                            <p className="mt-1 text-2xl font-semibold tabular-nums" style={{ fontFamily: 'var(--as-font-numeric)' }}>{main === undefined ? '—' : price(main)}</p>
+                            {main !== undefined && r.prevClose !== undefined ? <Change value={main - r.prevClose} base={r.prevClose} signed={signed} n={n} /> : null}
+                            <div className="mt-2 flex flex-wrap items-baseline gap-x-2 border-t as-border-hair pt-2 text-sm">
+                              <span className="text-xs as-text-muted">{t('fa.day.at', { time: priceTime })}</span>
+                              <span className="font-medium tabular-nums">{r.at === null ? '—' : price(r.at)}</span>
+                              {r.at !== null && r.prevClose !== undefined ? <Change value={r.at - r.prevClose} base={r.prevClose} signed={signed} n={n} small /> : null}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+              {tooOld && traded ? <p className="mt-1 text-xs as-text-muted">{t('fa.day.tooOld')}</p> : null}
+            </div>
+
+            <div className="grid gap-4 md:grid-cols-[minmax(0,300px)_minmax(0,1fr)] md:items-start">
+              <figure className="mx-auto w-full max-w-[300px] space-y-1 md:mx-0">
+                <VedicChartFigure chart={NO_CHART} style={style} varga={varga} size={300} theme={chartTheme} tinted className="w-full"
                   label={`${varga} · ${t('fa.day.chartAt', { time: chartTime })}`}
                   placements={placements} />
                 <figcaption className="text-xs as-text-muted">{varga} · {t(`varga.sig.${varga}` as MessageKey)} · {t('fa.day.chartAt', { time: chartTime })} · {t('fa.day.lagna')}: {rn(placements.lagnaSignIndex)}</figcaption>
               </figure>
 
-              <div className="space-y-3 text-sm">
-                <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
+              <div className="min-w-0">
+                <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide as-text-muted">{t('fa.day.panchang')}</h4>
+                <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 text-sm">
                   <dt className="as-text-muted">{t('fa.day.month')}</dt>
                   <dd>{t(`fa.day.masa.${s.masa}` as MessageKey)}{s.adhika ? ` (${t('fa.day.adhika')})` : ''} {t(`fa.day.paksha.${paksha}` as MessageKey)} {n((s.tithi.index % 15) + 1)}</dd>
                   <dt className="as-text-muted">{t('fa.day.tithi')}</dt>
@@ -338,65 +413,65 @@ export function DailySheetTab(): JSX.Element {
                   <dt className="as-text-muted">{t('fa.day.sunrise')}</dt>
                   <dd className="tabular-nums">{clockAfter(s.sunriseJd, day.midnightJd)}</dd>
                 </dl>
-
-                <div>
-                  <h4 className="text-xs font-medium as-text-muted">{t('fa.day.prices')}</h4>
-                  {!anyDaily && !rows.some((r) => r.five) ? <p className="text-xs as-text-muted">{loadingPrices ? t('fa.day.loadingPrices') : t('fa.day.noData')}</p>
-                    : noSession ? <p className="text-xs">{t('fa.day.noSession')}</p> : (
-                      <table className="text-sm">
-                        <thead><tr><th className={TH} /><th className={TH}>{t('fa.day.close')}</th><th className={TH}>{t('fa.day.at', { time: priceTime })}</th></tr></thead>
-                        <tbody>
-                          {rows.map((r) => (
-                            <tr key={r.id}>
-                              <th scope="row" className={`${TD} text-left font-normal`}>{instrumentById(r.id)!.name.replace('S&P BSE ', '')}</th>
-                              <td className={TD}>{r.close === undefined ? '—' : price(r.close)}
-                                {r.close !== undefined && r.prevClose !== undefined ? <span className="block text-xs as-text-muted">{signed(r.close - r.prevClose)}</span> : null}</td>
-                              <td className={TD}>{r.at === null ? '—' : price(r.at)}
-                                {r.at !== null && r.prevClose !== undefined ? <span className="block text-xs as-text-muted">{signed(r.at - r.prevClose)}</span> : null}</td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    )}
-                  {tooOld && !noSession ? <p className="text-xs as-text-muted">{t('fa.day.tooOld')}</p> : null}
-                </div>
               </div>
+            </div>
 
-              <div className="overflow-x-auto md:col-span-2">
-                <table className="w-full text-sm">
-                  <caption className="text-left text-xs font-medium as-text-muted">{t('fa.day.events')}</caption>
-                  <thead><tr><th className={TH}>{t('fa.day.time')}</th><th className={TH}>{t('fa.day.event')}</th><th className={TH}>NIFTY · {t('fa.day.then')}</th></tr></thead>
-                  <tbody>
-                    {s.events.length === 0 ? <tr><td className={TD} colSpan={3}>{t('fa.day.noEvents')}</td></tr> : s.events.map((e) => {
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <caption className="mb-1 text-left text-xs font-semibold uppercase tracking-wide as-text-muted">{t('fa.day.events')}</caption>
+                <thead><tr className="border-b as-border-hair">
+                  <th scope="col" className={`${TH} w-16`}>{t('fa.day.time')}</th>
+                  <th scope="col" className={TH}>{t('fa.day.event')}</th>
+                  <th scope="col" className={`${TH} text-right`}>NIFTY · {t('fa.day.then')}</th>
+                </tr></thead>
+                {phases.length === 0 ? <tbody><tr><td className={TD} colSpan={3}>{t('fa.day.noEvents')}</td></tr></tbody> : phases.map(({ phase, events }) => (
+                  <tbody key={phase}>
+                    <tr><th scope="colgroup" colSpan={3} className="px-2 pb-1 pt-3 text-left text-xs font-medium as-text-muted">{t(`fa.day.phase.${phase}` as MessageKey)}</th></tr>
+                    {events.map((e) => {
                       const time = clockAfter(e.jd, day.midnightJd);
-                      const [h, m] = time.split(':').map(Number);
-                      const inSession = h! * 60 + m! >= SESSION.open && h! * 60 + m! <= SESSION.close;
-                      const nf = intraday.bars['^NSEI'];
-                      const then = nf && inSession ? priceAt(nf, day.date, time) : null;
-                      const prev = rows.find((r) => r.id === 'nifty50')?.prevClose;
+                      const inSession = phase === 'session';
+                      const then = nifty.five && inSession ? priceAt(nifty.five, day.date, time) : null;
                       const text = eventText(e);
                       return (
-                        <tr key={`${e.jd}-${e.a}-${e.b}-${e.kind}`} className={inSession ? 'font-semibold' : undefined}>
+                        <tr key={`${e.jd}-${e.a}-${e.b}-${e.kind}`} data-session={inSession ? 'true' : undefined}
+                          className={`border-t as-border-hair ${inSession ? 'font-medium' : ''}`}
+                          style={inSession ? { background: 'color-mix(in srgb, var(--as-accent) 10%, transparent)' } : undefined}>
                           <td className={TD}>{time}</td>
                           <td className="px-2 py-1.5 align-top">{text.main} <span className="text-xs font-normal as-text-muted">· {text.kind}</span></td>
-                          <td className={TD}>{then === null ? '' : <>{price(then)}{prev !== undefined ? <span className="block text-xs font-normal as-text-muted">{signed(then - prev)}</span> : null}</>}</td>
+                          <td className={`${TD} text-right`}>{then === null ? (inSession ? <span className="as-text-muted">—</span> : '') : (
+                            <>{price(then)}{nifty.prevClose !== undefined ? <span className="block"><Change value={then - nifty.prevClose} base={nifty.prevClose} signed={signed} n={n} small /></span> : null}</>
+                          )}</td>
                         </tr>
                       );
                     })}
                   </tbody>
-                </table>
-                <p className="text-xs as-text-muted">{t('fa.day.boldNote')}</p>
-              </div>
+                ))}
+              </table>
+              <p className="mt-2 text-xs as-text-muted">{t('fa.day.boldNote')}</p>
             </div>
           </section>
         );
       })}
 
       <details className={CARD}>
-        <summary className="cursor-pointer font-semibold">{t('fa.day.prices')}</summary>
+        <summary className="cursor-pointer py-3 font-semibold">{t('fa.day.prices')}</summary>
         <p className="text-xs as-text-muted">{t('fa.day.intradayNote')}</p>
         <div className="grid gap-2 md:grid-cols-2">{INDEX_IDS.map((id) => <DatasetCard key={id} instrumentId={id} compact />)}</div>
       </details>
     </div>
+  );
+}
+
+/** A change from the previous close: its sign and percentage carry the meaning; the colour only repeats it. */
+function Change({ value, base, signed, n, small }: {
+  value: number; base: number; signed: (v: number) => string;
+  n: (v: number, o?: Intl.NumberFormatOptions) => string; small?: boolean;
+}): JSX.Element {
+  const pct = base === 0 ? 0 : (value / base) * 100;
+  const color = value > 0 ? 'var(--as-success-ink)' : value < 0 ? 'var(--as-danger-ink)' : undefined;
+  return (
+    <span className={`tabular-nums ${small ? 'text-xs' : 'text-sm font-medium'}`} style={color ? { color } : undefined}>
+      {signed(value)} ({value > 0 ? '+' : value < 0 ? '−' : ''}{n(Math.abs(pct), { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%)
+    </span>
   );
 }
