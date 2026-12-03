@@ -1,0 +1,472 @@
+/**
+ * Planet degrees over time (0.66): each planet's longitude, 0° to 360°, as a
+ * line across the dates the reader chooses, one colour per planet.
+ *
+ * - The sky follows the Calculation moment: its zodiac, its Rahu/Ketu and its
+ *   clock time at its place. A sample is taken every step from the From date's
+ *   clock time to the To date's.
+ * - About 1,200 samples a line whatever the range, so a long range has a long
+ *   step. A planet that would move more than 45° between two samples is not
+ *   drawn (joining such points would invent its path), and the page says so.
+ * - A line reaching 360° goes on from 0°, cut where it crosses rather than
+ *   joined across the plot; a line running downward is retrograde.
+ * - Colour is never the only cue (dataviz rules): the eight validated chart
+ *   hues go to the Sun to Uranus, the four further planets have their own
+ *   colours AND a dotted or dashed line, every line is named at its end, and
+ *   the hover readout, the table and the export give every value in text.
+ */
+import { useEffect, useMemo, useRef, useState, type JSX, type PointerEvent as ReactPointerEvent, type KeyboardEvent as ReactKeyboardEvent } from 'react';
+import { NODE_BODIES, type Body } from '@astro/engine';
+import { useTranslator, type MessageKey } from '@astro/i18n';
+import { getProvider } from '../../lib/engine.js';
+import { usePageMode } from '../../lib/chart-theme.js';
+import type { Sheet } from '../../lib/exporter.js';
+import { momentJd, momentJdOn, useMoment, validDate, type MomentPlace } from '../../state/moment.js';
+import { useSticky, isDate } from '../../state/sticky.js';
+import { useJy } from '../vedic/shared.js';
+import { ExportBar, FIELD, BUTTON, TH, TD, CARD, daysBefore, msOfJd } from './shared.js';
+
+export const PLANET_IDS = ['sun', 'moon', 'mercury', 'venus', 'mars', 'jupiter', 'saturn', 'rahu', 'ketu', 'uranus', 'neptune', 'pluto'] as const;
+export type PlanetId = (typeof PLANET_IDS)[number];
+const GRAHAS: readonly PlanetId[] = ['sun', 'moon', 'mercury', 'venus', 'mars', 'jupiter', 'saturn', 'rahu', 'ketu'];
+const SLOW: readonly PlanetId[] = ['jupiter', 'saturn', 'rahu', 'ketu', 'uranus', 'neptune', 'pluto'];
+
+/**
+ * Line colours by planet, never by rank: a planet keeps its colour whatever else is shown.
+ * The first eight are the dataviz skill's validated categorical hues (light / dark steps), given
+ * by tradition where one exists (Sun orange, Moon blue, Mercury green, Jupiter yellow). The last
+ * four sit outside that set and so always carry a dotted or dashed line as well.
+ */
+export const LINE: Readonly<Record<PlanetId, { readonly light: string; readonly dark: string; readonly dash?: string }>> = {
+  sun: { light: '#f47230', dark: '#e76624' },
+  moon: { light: '#257de0', dark: '#338ced' },
+  mercury: { light: '#008a17', dark: '#0aac23' },
+  venus: { light: '#ee7fac', dark: '#e24d8b' },
+  mars: { light: '#ec4647', dark: '#eb6263' },
+  jupiter: { light: '#f2a600', dark: '#d28e05' },
+  saturn: { light: '#6a4ce2', dark: '#9887ef' },
+  uranus: { light: '#00b894', dark: '#00a888', dash: '7 4' },
+  rahu: { light: '#5c677d', dark: '#a5b4c8', dash: '0.5 4.5' },
+  ketu: { light: '#9c6644', dark: '#d0a17a', dash: '0.5 4.5' },
+  neptune: { light: '#3b5bdb', dark: '#7b8cff', dash: '7 4' },
+  pluto: { light: '#862e9c', dark: '#cc5de8', dash: '7 4' },
+};
+
+/** The most a planet moves in a day, about; used only to decide whether a range is too coarse to draw it. */
+const MAX_SPEED: Readonly<Record<PlanetId, number>> = {
+  sun: 1.02, moon: 15.4, mercury: 2.2, venus: 1.26, mars: 0.8, jupiter: 0.25, saturn: 0.13,
+  uranus: 0.07, neptune: 0.04, pluto: 0.04, rahu: 0.3, ketu: 0.3,
+};
+const MAX_STEP_DEGREES = 45;
+const TARGET_SAMPLES = 1200;
+const STEP_HOURS = [1, 2, 3, 4, 6, 8, 12, 24, 48, 72, 96, 120, 168, 240, 336, 480, 720] as const;
+
+/** The sampling step in hours for a span: the smallest that keeps a line near 1,200 points. */
+export function stepHoursFor(spanDays: number): number {
+  const hours = spanDays * 24;
+  return STEP_HOURS.find((h) => hours / h <= TARGET_SAMPLES) ?? Math.ceil(hours / TARGET_SAMPLES / 24) * 24;
+}
+
+/** Whether a planet moves too far between two samples to be drawn as a line. */
+export const tooFast = (id: PlanetId, stepHours: number): boolean => MAX_SPEED[id] * (stepHours / 24) > MAX_STEP_DEGREES;
+
+/**
+ * One line as SVG path data. A step across 0°/360° is cut at the edge it crosses, where the
+ * line is interpolated to meet it, and goes on from the other edge.
+ */
+export function linePath(lons: ArrayLike<number>, x: (i: number) => number, y: (deg: number) => number): string {
+  const r = (v: number): string => (Math.round(v * 10) / 10).toString();
+  let d = '';
+  for (let i = 0; i < lons.length; i++) {
+    const l = lons[i]!;
+    if (i === 0) { d += `M${r(x(0))},${r(y(l))}`; continue; }
+    const p = lons[i - 1]!;
+    const delta = l - p;
+    if (delta < -180) {
+      // Forward through 360°.
+      const xm = x(i - 1) + (x(i) - x(i - 1)) * ((360 - p) / (l + 360 - p));
+      d += `L${r(xm)},${r(y(360))}M${r(xm)},${r(y(0))}L${r(x(i))},${r(y(l))}`;
+    } else if (delta > 180) {
+      // Backward (retrograde) through 0°.
+      const xm = x(i - 1) + (x(i) - x(i - 1)) * (p / (p + 360 - l));
+      d += `L${r(xm)},${r(y(0))}M${r(xm)},${r(y(360))}L${r(x(i))},${r(y(l))}`;
+    } else {
+      d += `L${r(x(i))},${r(y(l))}`;
+    }
+  }
+  return d;
+}
+
+interface Paths {
+  readonly key: string;
+  readonly jds: Float64Array;
+  readonly lon: Readonly<Record<PlanetId, Float64Array>>;
+  readonly speed: Readonly<Record<PlanetId, Float64Array>>;
+  readonly stepHours: number;
+}
+
+/** A Julian day as a time to the whole minute: a sample built by adding steps is a hair off the minute, and must not read 01:59 for 02:00. */
+const msAt = (jd: number): number => Math.round(msOfJd(jd) / 60_000) * 60_000;
+/** A local calendar date (YYYY-MM-DD) for a Julian day at a time zone. */
+function dateIn(jd: number, zone: string): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(msAt(jd)));
+}
+/** `YYYY-MM-DD HH:MM` on the place's clock, for the export. */
+function stampIn(jd: number, zone: string): string {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+    .formatToParts(new Date(msAt(jd))).map((x) => [x.type, x.value]));
+  return `${p.year}-${p.month}-${p.day} ${p.hour}:${p.minute}`;
+}
+function addDays(date: string, n: number): string {
+  const [y, m, d] = date.split('-').map(Number);
+  return new Date(Date.UTC(y!, m! - 1, d! + n)).toISOString().slice(0, 10);
+}
+
+type TickKind = 'hour' | 'day' | 'month' | 'year';
+/** Time-axis ticks on the place's calendar: at most about eight, on round hours, days, months or years. */
+export function timeTicks(fromJd: number, toJd: number, place: Pick<MomentPlace, 'timezone' | 'label' | 'latitude' | 'longitude'>): { readonly jd: number; readonly kind: TickKind }[] {
+  const span = toJd - fromJd;
+  const zone = place.timezone;
+  const start = dateIn(fromJd, zone);
+  const midnight = (date: string): number => momentJdOn({ time: '00:00', place: place as MomentPlace }, date);
+  const out: { jd: number; kind: TickKind }[] = [];
+  const keep = (jd: number, kind: TickKind): void => { if (jd >= fromJd - 1e-9 && jd <= toJd + 1e-9) out.push({ jd, kind }); };
+  if (span <= 3) {
+    const h = [3, 6, 12].find((x) => (span * 24) / x <= 8) ?? 12;
+    const base = midnight(start);
+    for (let k = 0; base + (k * h) / 24 <= toJd + 1e-9 && k < 100; k++) keep(base + (k * h) / 24, 'hour');
+  } else if (span <= 120) {
+    const step = [1, 2, 7, 14].find((x) => span / x <= 8) ?? 14;
+    for (let k = 0; k * step <= span + 1 && k < 100; k++) keep(midnight(addDays(start, k * step)), 'day');
+  } else {
+    const months = [1, 2, 3, 6, 12, 24, 60, 120, 240, 600].find((m) => span / 30.44 / m <= 8) ?? 600;
+    const [y0, m0] = start.split('-').map(Number);
+    let index = y0! * 12 + (m0! - 1);
+    index += (months - (index % months)) % months;
+    for (let k = 0; k < 100; k++, index += months) {
+      const y = Math.floor(index / 12); const m = (index % 12) + 1;
+      const jd = midnight(`${String(y).padStart(4, '0')}-${String(m).padStart(2, '0')}-01`);
+      if (jd > toJd + 1e-9) break;
+      keep(jd, months >= 12 ? 'year' : 'month');
+    }
+  }
+  return out;
+}
+
+const PRESETS = [['1m', 15], ['6m', 91], ['1y', 183], ['5y', 913], ['20y', 3652]] as const;
+
+export function PlanetPathsTab(): JSX.Element {
+  const { t, n, d } = useTranslator();
+  const { gn, gshort, rshort, signDms } = useJy();
+  const moment = useMoment((s) => s.moment);
+  const mode = usePageMode();
+  const zone = moment.place.timezone;
+
+  // What was last entered here is kept in this browser (0.63).
+  const [from, setFrom] = useSticky('planets.from', () => daysBefore(moment.date, 183), isDate);
+  const [to, setTo] = useSticky('planets.to', () => addDays(moment.date, 183), isDate);
+  const [shown, setShown] = useSticky<readonly PlanetId[]>('planets.shown', PLANET_IDS,
+    (v) => Array.isArray(v) && v.every((x) => (PLANET_IDS as readonly unknown[]).includes(x)));
+  const [focus, setFocus] = useState<PlanetId | null>(null);
+
+  const name = (id: PlanetId): string => (id === 'rahu' || id === 'ketu' ? gn(id) : t(`body.${id}` as MessageKey));
+  const rangeOk = validDate(from) && validDate(to) && from < to;
+  const fromJd = rangeOk ? momentJdOn(moment, from) : 0;
+  const toJd = rangeOk ? momentJdOn(moment, to) : 0;
+  const stepHours = rangeOk ? stepHoursFor(toJd - fromJd) : 24;
+  const key = JSON.stringify([fromJd, toJd, stepHours, moment.settings.zodiac, moment.settings.nodeType]);
+
+  // The positions, worked out in slices so the page stays responsive.
+  const [paths, setPaths] = useState<Paths | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    if (!rangeOk) return undefined;
+    let live = true;
+    setFailed(false);
+    void (async () => {
+      try {
+        const provider = await getProvider();
+        const [north, south] = NODE_BODIES[moment.settings.nodeType];
+        const bodies: Body[] = PLANET_IDS.map((id) => (id === 'rahu' ? north : id === 'ketu' ? south : id));
+        const stepDays = stepHours / 24;
+        const count = Math.floor((toJd - fromJd) / stepDays + 1e-9) + 1;
+        const jds = new Float64Array(count);
+        const lon = Object.fromEntries(PLANET_IDS.map((id) => [id, new Float64Array(count)])) as Record<PlanetId, Float64Array>;
+        const speed = Object.fromEntries(PLANET_IDS.map((id) => [id, new Float64Array(count)])) as Record<PlanetId, Float64Array>;
+        for (let i = 0; i < count; i++) {
+          const jd = fromJd + i * stepDays;
+          jds[i] = jd;
+          const pos = provider.calcMany(jd, bodies, { zodiac: moment.settings.zodiac });
+          PLANET_IDS.forEach((id, k) => { lon[id][i] = pos[k]!.longitude; speed[id][i] = pos[k]!.longitudeSpeed; });
+          if (i % 200 === 199) { await new Promise((r) => setTimeout(r, 0)); if (!live) return; }
+        }
+        if (live) setPaths({ key, jds, lon, speed, stepHours });
+      } catch (cause) {
+        console.error('planet paths failed', cause);
+        if (live) setFailed(true);
+      }
+    })();
+    return () => { live = false; };
+  }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
+  const data = paths?.key === key ? paths : null;
+
+  // The plot's width follows its container; nothing is drawn while the tab is hidden (width 0).
+  const wrap = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(0);
+  useEffect(() => {
+    const el = wrap.current;
+    if (!el) return undefined;
+    const ro = new ResizeObserver(() => setWidth(el.clientWidth));
+    ro.observe(el);
+    setWidth(el.clientWidth);
+    return () => ro.disconnect();
+  }, []);
+
+  const narrow = width < 520;
+  const H = narrow ? 320 : 440;
+  const M = { left: narrow ? 36 : 44, right: narrow ? 34 : 44, top: 10, bottom: 26 };
+  const plotW = Math.max(0, width - M.left - M.right);
+  const plotH = H - M.top - M.bottom;
+  const count = data?.jds.length ?? 0;
+  const x = (i: number): number => M.left + (count <= 1 ? 0 : (i / (count - 1)) * plotW);
+  const xOfJd = (jd: number): number => M.left + ((jd - fromJd) / (toJd - fromJd)) * plotW;
+  const y = (deg: number): number => M.top + plotH * (1 - deg / 360);
+  const color = (id: PlanetId): string => LINE[id][mode];
+
+  const visible = PLANET_IDS.filter((id) => shown.includes(id));
+  const fast = data ? visible.filter((id) => tooFast(id, data.stepHours)) : [];
+  const drawn = visible.filter((id) => !fast.includes(id));
+
+  const lines = useMemo(() => {
+    if (!data || plotW <= 0) return [];
+    return PLANET_IDS.filter((id) => !tooFast(id, data.stepHours)).map((id) => ({ id, d: linePath(data.lon[id], x, y) }));
+  }, [data, plotW, H]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const ticks = useMemo(() => (rangeOk ? timeTicks(fromJd, toJd, moment.place) : []), [fromJd, toJd, moment.place, rangeOk]);
+  const tickLabel = (jd: number, kind: TickKind): string => {
+    const iso = new Date(msAt(jd)).toISOString();
+    if (kind === 'hour') return d(iso, { timeZone: zone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+    if (kind === 'day') return d(iso, { timeZone: zone, day: 'numeric', month: 'short' });
+    if (kind === 'month') return d(iso, { timeZone: zone, month: 'short', year: '2-digit' });
+    return d(iso, { timeZone: zone, year: 'numeric' });
+  };
+
+  // Names at the line ends, nudged apart so none overlaps.
+  const endLabels = useMemo(() => {
+    if (!data || count === 0) return [];
+    const items = drawn.map((id) => ({ id, y: y(data.lon[id][count - 1]!) })).sort((a, b) => a.y - b.y);
+    const gap = 13;
+    for (let i = 1; i < items.length; i++) if (items[i]!.y - items[i - 1]!.y < gap) items[i]!.y = items[i - 1]!.y + gap;
+    const over = items.length ? items[items.length - 1]!.y - (M.top + plotH) : 0;
+    if (over > 0) for (const it of items) it.y -= over;
+    return items;
+  }, [data, drawn.join(), count, H]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // The reading cursor: the pointer, or the arrow keys.
+  const [rawCursor, setCursor] = useState<number | null>(null);
+  const [spoken, setSpoken] = useState('');
+  // A new range has other points: a cursor from the last one is dropped, never read past the end.
+  useEffect(() => { setCursor(null); setSpoken(''); }, [key]);
+  const cursor = rawCursor !== null && rawCursor < count ? rawCursor : null;
+  const fromPointer = (e: ReactPointerEvent<SVGSVGElement>): void => {
+    if (!data || count === 0) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const i = Math.round(((e.clientX - rect.left - M.left) / Math.max(1, plotW)) * (count - 1));
+    setCursor(Math.max(0, Math.min(count - 1, i)));
+  };
+  const readout = (i: number): string => `${d(new Date(msAt(data!.jds[i]!)).toISOString(), { timeZone: zone, dateStyle: 'medium', timeStyle: 'short' })}: `
+    + drawn.map((id) => `${name(id)} ${signDms(data!.lon[id][i]!)}${data!.speed[id][i]! < 0 ? ' ℞' : ''}`).join('; ');
+  const onKey = (e: ReactKeyboardEvent<HTMLDivElement>): void => {
+    if (!data || count === 0) return;
+    const jump = e.shiftKey ? 10 : 1;
+    let next: number | null = cursor ?? 0;
+    if (e.key === 'ArrowRight') next = Math.min(count - 1, (cursor ?? -1) + jump);
+    else if (e.key === 'ArrowLeft') next = Math.max(0, (cursor ?? count) - jump);
+    else if (e.key === 'Home') next = 0;
+    else if (e.key === 'End') next = count - 1;
+    else if (e.key === 'Escape') next = null;
+    else return;
+    e.preventDefault();
+    setCursor(next);
+    setSpoken(next === null ? '' : readout(next));
+  };
+
+  const calcJd = momentJd(moment);
+  const stepText = stepHours < 24 ? t('fa.pl.step.hours', { n: stepHours }) : stepHours === 24 ? t('fa.pl.step.day') : t('fa.pl.step.days', { n: stepHours / 24 });
+  const zodiacText = moment.settings.zodiac.kind === 'tropical' ? t('zodiac.tropical') : `${t('zodiac.sidereal')} · ${t(`ayanamsha.${moment.settings.zodiac.ayanamsha}` as MessageKey)}`;
+
+  const setRange = (half: number): void => { setFrom(daysBefore(moment.date, half)); setTo(addDays(moment.date, half)); };
+  const toggle = (id: PlanetId): void => setShown((s) => (s.includes(id) ? s.filter((x) => x !== id) : PLANET_IDS.filter((x) => x === id || s.includes(x))));
+
+  // The table and the export: every sample, every planet.
+  const tableEvery = Math.max(1, Math.ceil(count / 300));
+  const sheets: readonly Sheet[] = useMemo(() => (!data ? [] : [{
+    name: t('fa.pl.sheet'),
+    columns: [
+      { key: 'time', label: `${t('fa.pl.time')} (${zone})`, layer: 'input' as const },
+      ...PLANET_IDS.map((id) => ({ key: id, label: `${id === 'rahu' || id === 'ketu' ? gn(id) : t(`body.${id}` as MessageKey)} (°)`, layer: 'measurement' as const })),
+    ],
+    rows: Array.from(data.jds, (jd, i) => ({ time: stampIn(jd, zone), ...Object.fromEntries(PLANET_IDS.map((id) => [id, Number(data.lon[id][i]!.toFixed(4))])) })),
+  }]), [data, t, gn, zone]);
+
+  return (
+    <div className="space-y-4">
+      <section className={CARD} aria-labelledby="pl-h">
+        <h2 id="pl-h" className="font-semibold">{t('fa.pl.heading')}</h2>
+        <p className="max-w-prose text-sm leading-relaxed">{t('fa.pl.intro')}</p>
+
+        <div className="flex flex-wrap items-end gap-3 text-sm">
+          <label className="flex flex-col gap-1"><span className="text-xs as-text-muted">{t('fa.pl.from')}</span>
+            <input type="date" className={FIELD} value={from} aria-invalid={!rangeOk} onChange={(e) => setFrom(e.target.value)} /></label>
+          <label className="flex flex-col gap-1"><span className="text-xs as-text-muted">{t('fa.pl.to')}</span>
+            <input type="date" className={FIELD} value={to} aria-invalid={!rangeOk} onChange={(e) => setTo(e.target.value)} /></label>
+          <div className="flex flex-col gap-1">
+            <span id="pl-range" className="text-xs as-text-muted">{t('fa.pl.range')}</span>
+            <div role="group" aria-labelledby="pl-range" className="flex flex-wrap gap-1">
+              {PRESETS.map(([k, half]) => (
+                <button key={k} type="button" className={BUTTON} onClick={() => setRange(half)}>{t(`fa.pl.preset.${k}` as MessageKey)}</button>
+              ))}
+            </div>
+          </div>
+        </div>
+        {!rangeOk ? <p role="alert" className="text-xs text-red-700 dark:text-red-400">{t('fa.pl.badRange')}</p> : null}
+
+        <div className="space-y-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <span id="pl-planets" className="text-xs as-text-muted">{t('fa.pl.planets')}</span>
+            <button type="button" className={`${BUTTON} text-xs`} onClick={() => setShown(PLANET_IDS)}>{t('fa.pl.all')}</button>
+            <button type="button" className={`${BUTTON} text-xs`} onClick={() => setShown(GRAHAS)}>{t('fa.pl.grahas')}</button>
+            <button type="button" className={`${BUTTON} text-xs`} onClick={() => setShown(SLOW)}>{t('fa.pl.slow')}</button>
+            <button type="button" className={`${BUTTON} text-xs`} onClick={() => setShown([])}>{t('fa.pl.none')}</button>
+          </div>
+          {/* The legend is also the switch: each chip shows its line's colour and pattern, and lights its line up on hover. */}
+          <div role="group" aria-labelledby="pl-planets" className="flex flex-wrap gap-1.5">
+            {PLANET_IDS.map((id) => {
+              const on = shown.includes(id);
+              return (
+                <button key={id} type="button" aria-pressed={on} onClick={() => toggle(id)}
+                  onPointerEnter={() => setFocus(id)} onPointerLeave={() => setFocus(null)} onFocus={() => setFocus(id)} onBlur={() => setFocus(null)}
+                  className={`inline-flex min-h-[40px] items-center gap-2 rounded-full border px-3 text-sm transition-colors duration-150 ${on ? 'as-border-strong font-medium' : 'as-border-hair as-text-muted'}`}
+                  style={on ? { background: 'var(--as-raised)' } : undefined}>
+                  <svg width="22" height="10" aria-hidden="true" className="shrink-0" style={{ opacity: on ? 1 : 0.45 }}>
+                    <line x1="1" y1="5" x2="21" y2="5" stroke={color(id)} strokeWidth="2.5" strokeLinecap="round" strokeDasharray={LINE[id].dash} />
+                  </svg>
+                  {name(id)}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+
+      <section className={CARD} aria-labelledby="pl-chart-h">
+        <h3 id="pl-chart-h" className="sr-only">{t('fa.pl.heading')}</h3>
+        {rangeOk && data ? (
+          <p className="text-xs as-text-muted">{t('fa.pl.sampled', { step: stepText, time: moment.time, zone, zodiac: zodiacText, node: t(`nodeType.${moment.settings.nodeType}` as MessageKey) })}</p>
+        ) : null}
+        {fast.length > 0 ? <p className="text-xs" role="status">{t('fa.pl.tooFast', { list: fast.map(name).join(', ') })}</p> : null}
+        {failed ? <p role="alert" className="text-xs text-red-700 dark:text-red-400">{t('fa.pl.failed')}</p> : null}
+        {visible.length === 0 ? <p className="text-sm as-text-muted">{t('fa.pl.noneChosen')}</p> : null}
+
+        <div ref={wrap} className="relative w-full" style={{ height: H }}>
+          {!data && rangeOk && !failed ? (
+            <div className="absolute inset-0 animate-pulse rounded-md" style={{ background: 'var(--as-raised)' }} aria-hidden="true" />
+          ) : null}
+          {!data && rangeOk && !failed ? <p className="absolute left-3 top-3 text-sm as-text-muted" role="status">{t('fa.pl.working')}</p> : null}
+          {data && width > 0 ? (
+            <div tabIndex={0} role="group" aria-label={t('fa.pl.chartLabel', { from, to })} onKeyDown={onKey}
+              className="rounded-md focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--as-accent)]">
+              <svg width={width} height={H} className="block touch-pan-y select-none" onPointerMove={fromPointer} onPointerDown={fromPointer}
+                onPointerLeave={(e) => { if (e.pointerType === 'mouse') setCursor(null); }} aria-hidden="true">
+                {/* Sign bands: a hairline every 30°, the sign named at the left of its band. */}
+                {Array.from({ length: 13 }, (_, k) => (
+                  <g key={k}>
+                    <line x1={M.left} x2={M.left + plotW} y1={y(k * 30)} y2={y(k * 30)} stroke="var(--as-border)" strokeWidth={k % 3 === 0 ? 1 : 0.75} />
+                    <text x={M.left - 6} y={y(k * 30)} dy="0.32em" textAnchor="end" fontSize="11" fill="var(--as-ink-muted)" style={{ fontVariantNumeric: 'tabular-nums' }}>{k * 30}°</text>
+                    {k < 12 && plotH / 12 >= 14 ? (
+                      <text x={M.left + 4} y={y(k * 30 + 15)} dy="0.32em" fontSize="10" fill="var(--as-ink-muted)" opacity="0.8">{rshort(k)}</text>
+                    ) : null}
+                  </g>
+                ))}
+                {ticks.map((tk) => (
+                  <g key={tk.jd}>
+                    <line x1={xOfJd(tk.jd)} x2={xOfJd(tk.jd)} y1={M.top} y2={M.top + plotH} stroke="var(--as-border)" strokeWidth="0.75" />
+                    <text x={xOfJd(tk.jd)} y={H - 8} textAnchor="middle" fontSize="11" fill="var(--as-ink-muted)">{tickLabel(tk.jd, tk.kind)}</text>
+                  </g>
+                ))}
+                {calcJd >= fromJd && calcJd <= toJd ? (
+                  <g>
+                    <line x1={xOfJd(calcJd)} x2={xOfJd(calcJd)} y1={M.top} y2={M.top + plotH} stroke="var(--as-ink-muted)" strokeWidth="1" strokeDasharray="3 3" />
+                    <text x={xOfJd(calcJd) + 4} y={M.top + 10} fontSize="10" fill="var(--as-ink-muted)">{t('fa.pl.calcDate')}</text>
+                  </g>
+                ) : null}
+                {lines.filter((l) => drawn.includes(l.id)).map((l) => (
+                  <path key={l.id} d={l.d} fill="none" stroke={color(l.id)} strokeWidth={focus === l.id ? 3 : 2} strokeLinejoin="round"
+                    strokeLinecap="round" strokeDasharray={LINE[l.id].dash} opacity={focus && focus !== l.id ? 0.18 : 1}
+                    style={{ transition: 'opacity 150ms ease-out' }} />
+                ))}
+                {endLabels.map((it) => (
+                  <g key={it.id} opacity={focus && focus !== it.id ? 0.3 : 1}>
+                    <circle cx={M.left + plotW + 6} cy={it.y} r="3" fill={color(it.id)} />
+                    <text x={M.left + plotW + 12} y={it.y} dy="0.32em" fontSize="11" fontWeight="600" fill="var(--as-ink)">{gshort(it.id)}</text>
+                  </g>
+                ))}
+                {cursor !== null ? (
+                  <g>
+                    <line x1={x(cursor)} x2={x(cursor)} y1={M.top} y2={M.top + plotH} stroke="var(--as-ink)" strokeWidth="1" opacity="0.5" />
+                    {drawn.map((id) => (
+                      <circle key={id} cx={x(cursor)} cy={y(data.lon[id][cursor]!)} r="4" fill={color(id)} stroke="var(--as-raised)" strokeWidth="2" />
+                    ))}
+                  </g>
+                ) : null}
+              </svg>
+              {cursor !== null && drawn.length > 0 ? (
+                <div className="pointer-events-none absolute top-2 z-10 min-w-[12rem] rounded-md border as-border-strong p-2 text-xs shadow-lg"
+                  style={{ background: 'var(--as-raised)', ...(x(cursor) > width / 2 ? { right: width - x(cursor) + 12 } : { left: x(cursor) + 12 }) }}>
+                  <p className="mb-1 font-semibold tabular-nums">{d(new Date(msAt(data.jds[cursor]!)).toISOString(), { timeZone: zone, dateStyle: 'medium', timeStyle: 'short' })}</p>
+                  <table className="tabular-nums"><tbody>
+                    {drawn.map((id) => (
+                      <tr key={id}>
+                        <td className="pr-1.5"><svg width="16" height="8" aria-hidden="true"><line x1="1" y1="4" x2="15" y2="4" stroke={color(id)} strokeWidth="2.5" strokeLinecap="round" strokeDasharray={LINE[id].dash} /></svg></td>
+                        <td className="pr-2">{name(id)}</td>
+                        <td className="whitespace-nowrap">{signDms(data.lon[id][cursor]!)}{data.speed[id][cursor]! < 0 ? ' ℞' : ''}</td>
+                      </tr>
+                    ))}
+                  </tbody></table>
+                </div>
+              ) : null}
+            </div>
+          ) : null}
+        </div>
+        <p className="sr-only" aria-live="polite">{spoken}</p>
+        <p className="text-xs as-text-muted">{t('fa.pl.read')}</p>
+
+        {data ? (
+          <>
+            <ExportBar baseName={`planet-degrees-${from}-${to}`} sheets={sheets} title={t('fa.pl.heading')} sections={[]} />
+            <details className="text-sm">
+              <summary className="min-h-[40px] cursor-pointer py-2">{t('fa.pl.table')}</summary>
+              {tableEvery > 1 ? <p className="text-xs as-text-muted">{t('fa.pl.tableCut', { k: tableEvery, n: count })}</p> : null}
+              <div className="max-h-[28rem] overflow-auto">
+                <table className="min-w-full text-sm">
+                  <thead className="sticky top-0" style={{ background: 'var(--as-raised)' }}><tr>
+                    <th className={TH}>{t('fa.pl.time')}</th>
+                    {drawn.map((id) => <th key={id} className={TH}>{gshort(id)}</th>)}
+                  </tr></thead>
+                  <tbody>
+                    {Array.from({ length: Math.ceil(count / tableEvery) }, (_, r) => r * tableEvery).map((i) => (
+                      <tr key={i} className="border-t as-border-hair">
+                        <th scope="row" className={`${TD} text-left font-normal`}>{stampIn(data.jds[i]!, zone)}</th>
+                        {drawn.map((id) => <td key={id} className={TD}>{n(data.lon[id][i]!, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}°{data.speed[id][i]! < 0 ? ' ℞' : ''}</td>)}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </details>
+          </>
+        ) : null}
+      </section>
+    </div>
+  );
+}

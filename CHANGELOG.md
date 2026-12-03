@@ -2,6 +2,11 @@
 
 Newest first.
 
+## 0.66.0 — 2026-12-03
+- NEW: **Planet degrees**, a Financial astrology tab: a line chart of each planet's longitude (0° to 360°) against time, for any dates from 1800 to 2399, or for 1 month, 6 months, 1 year, 5 years or 20 years around the calculation date. Twelve planets (Sun to Saturn, Rahu, Ketu, Uranus, Neptune, Pluto), each in its own colour, chosen by tapping their names; All, Nine grahas, Slow planets and None set several at once, and the choice is remembered. A line reaching 360° goes on from 0°; a line running down is retrograde. The zodiac, Rahu/Ketu and the clock time come from the Calculation moment, and the calculation date is marked.
+- Point at the chart (or focus it and use ← →, Shift for ten points) to read every planet's sign and degree at that time, ℞ when retrograde. Hovering a planet's name picks its line out. Names sit at the end of each line, the outer planets and the nodes are dashed, and every value is in a table and the CSV, Excel and printable exports, so the lines are never told apart by colour alone.
+- One point is worked out every few hours or days, about 1,200 per line. The Moon moves over 45° between points on ranges of several years, so there it is left out with a note saying so.
+
 ## 0.65.0 — 2026-12-03
 - FIX: **Gann Lab, Planetary projection: "−" now changes the prices.** It used to change only the step per turn, so at Turn 0 (where that step is multiplied by 0) every price stayed the same. Now − reads the Square of Nine downward from the centre: the planet's degrees and the turns are both taken from its square root, (√centre − longitude/180° − step × turn)², giving prices below the centre where + gives prices above it. With a centre of 1,349.1, the Sun at 226.77° gives 1,443.24 with + and 1,258.14 with −. The line of arithmetic shows the minus, and the jump to the nearest turn reads the same way. A − that would pass below the centre of the square gives no projection, and says so.
 - Projected prices always show two decimals (1,237.50, not 1,237.5).

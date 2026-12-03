@@ -37,6 +37,21 @@ export function resolvePageMode(): 'light' | 'dark' {
   return globalThis.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
 }
 
+/** The page's light or dark appearance, followed as it changes (0.66: the planet-degree lines take their steps from it). */
+export function usePageMode(): 'light' | 'dark' {
+  const [mode, setMode] = useState<'light' | 'dark'>(resolvePageMode);
+  useEffect(() => {
+    const update = () => setMode(resolvePageMode());
+    update();
+    const query = globalThis.matchMedia?.('(prefers-color-scheme: dark)');
+    query?.addEventListener('change', update);
+    const observer = new MutationObserver(update);
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+    return () => { query?.removeEventListener('change', update); observer.disconnect(); };
+  }, []);
+  return mode;
+}
+
 /**
  * The resolved chart palette, re-resolved when the page appearance changes.
  *

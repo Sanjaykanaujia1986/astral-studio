@@ -14,9 +14,10 @@ const ResearchPanel = lazy(() => import('../ResearchPanel.js').then((m) => ({ de
 const VenusCombustionTab = lazy(() => import('./VenusCombustionTab.js').then((m) => ({ default: m.VenusCombustionTab })));
 const VedhaTab = lazy(() => import('./VedhaTab.js').then((m) => ({ default: m.VedhaTab })));
 const DailySheetTab = lazy(() => import('./DailySheetTab.js').then((m) => ({ default: m.DailySheetTab })));
+const PlanetPathsTab = lazy(() => import('./PlanetPathsTab.js').then((m) => ({ default: m.PlanetPathsTab })));
 const InstrumentsTab = lazy(() => import('./InstrumentsTab.js').then((m) => ({ default: m.InstrumentsTab })));
 
-const TABS = ['signals', 'venus', 'vedha', 'daily', 'instruments'] as const;
+const TABS = ['signals', 'venus', 'vedha', 'daily', 'planets', 'instruments'] as const;
 type Tab = (typeof TABS)[number];
 
 export function FinancialAstrologyPanel(): JSX.Element {
@@ -50,7 +51,7 @@ export function FinancialAstrologyPanel(): JSX.Element {
       {TABS.filter((x) => opened.has(x)).map((x) => (
         <div key={x} role="tabpanel" id={`fa-panel-${x}`} aria-labelledby={`fa-tab-${x}`} hidden={tab !== x}>
           <Suspense fallback={<p className="text-sm as-text-muted">{t('app.loadingWorkspace')}</p>}>
-            {x === 'signals' ? <ResearchPanel /> : x === 'venus' ? <VenusCombustionTab /> : x === 'vedha' ? <VedhaTab /> : x === 'daily' ? <DailySheetTab /> : <InstrumentsTab />}
+            {x === 'signals' ? <ResearchPanel /> : x === 'venus' ? <VenusCombustionTab /> : x === 'vedha' ? <VedhaTab /> : x === 'daily' ? <DailySheetTab /> : x === 'planets' ? <PlanetPathsTab /> : <InstrumentsTab />}
           </Suspense>
         </div>
       ))}
