@@ -23,6 +23,7 @@ import { searchCombustion, cancelSearches, SearchError } from '../../lib/search.
 import { runCombustionJob, type CombustionJobResult } from '../../lib/search-worker-jobs.js';
 import { getProvider } from '../../lib/engine.js';
 import { asMoment, momentJd, momentJdOn, useMoment, type CalcMoment, type CalcSettingsValue } from '../../state/moment.js';
+import { useStickyForm, isDate } from '../../state/sticky.js';
 import { useInstrumentData } from '../../state/instrumentData.js';
 import { saveStudy, listStudies, removeStudy, datasetMismatches, RunCache, type RunStatus, type SavedStudy } from '../../state/studies.js';
 import type { Sheet } from '../../lib/exporter.js';
@@ -75,7 +76,12 @@ export function VenusCombustionTab(): JSX.Element {
   const instant = useInstant();
   const datasets = useInstrumentData((s) => s.datasets);
   const moment = useMoment((s) => s.moment);
-  const [form, setForm] = useState<Form>(DEFAULT_FORM);
+  // The last settings entered here, kept in this browser (0.63); the rule set always comes from the code.
+  const [form, setForm] = useStickyForm<Form>('venus.form', DEFAULT_FORM, (f) => instrumentById(f.instrumentId) !== undefined
+    && ['episode', 'daily'].includes(f.mode) && ['entry', 'exact', 'exit'].includes(f.choice)
+    && ['highest-bearish-hit-rate', 'lowest-mean', 'highest-mean', 'highest-positive-rate'].includes(f.objective)
+    && DEFAULT_HORIZONS.includes(f.sweepHorizon) && isDate(f.splitDate) && f.minTrain > 0
+    && (f.from === null || isDate(f.from)) && (f.to === null || isDate(f.to)));
   const config: Config = useMemo(() => ({
     ...form, from: form.from ?? defaultFrom(moment.date), to: form.to ?? moment.date, settings: moment.settings, moment,
   }), [form, moment]);

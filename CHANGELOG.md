@@ -2,6 +2,10 @@
 
 Newest first.
 
+## 0.63.0 — 2026-12-03
+- FIX: **Financial astrology tabs keep what you entered.** Moving to another tab and back no longer resets a tab to its defaults. A tab once opened stays as you left it, results included, until you leave the page.
+- NEW: The settings you last entered are also kept in this browser, so they are still there after another page or a reload. This covers the market diary (one day or several, date, dates of the range, divisional chart, chart style, chart and price times, weekends), the signal study (symbol, signals, hold-out share, significance), Venus combustion (instrument, dates, study type, event, split date, sweep) and the daily vedha (date or range, dates, tradition, chart, name syllables). A field you never changed keeps following its default, today's date for instance. Signing in, registering or signing out forgets them all.
+
 ## 0.62.0 — 2026-12-03
 - UI: **Calculation moment** (top of Gann Lab and Financial astrology) tidied. Date, time, location, zodiac, Rahu/Ketu and house system now sit in one row on a wide screen and wrap neatly on a narrow one, all the same 44 px height with the same small label. "Location" no longer uses the larger, bold label of the birth form, and the chosen place is one line (name, then its coordinates on a wide screen) with a light, accent-coloured Change, in place of a two-line box with a bright border. The note above is held to a readable line length, and the line that confirms the moment (with its UTC time) is set smaller, as a status under the fields.
 - FIX: Table rows and dividers in Financial astrology (Positions at this moment, the tab bar, Instruments and charts, Daily vedha, Venus combustion, the signal tables) and in Aspect windows used a style name that does not exist, so they took the text colour and showed as bright lines. They are hairlines now, as in the market diary.

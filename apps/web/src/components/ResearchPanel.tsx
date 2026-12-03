@@ -31,6 +31,7 @@ import { getProvider } from '../lib/engine.js';
 import { useSeriesStore } from '../state/series.js';
 import { useStocks } from '../state/stocks.js';
 import { momentJdOn, useMoment } from '../state/moment.js';
+import { useSticky, isNum, isText } from '../state/sticky.js';
 import { apiProvider } from '../lib/prices.js';
 
 /** Plain names for the Moon-phase windows; the degrees follow in brackets. */
@@ -117,7 +118,7 @@ export function ResearchPanel(): JSX.Element {
     busy: fetching, setChoices, importCsv: ingest, fetchSymbol,
     descriptor, remember, setRemember, tooLargeToRemember,
   } = useSeriesStore();
-  const [symbol, setSymbol] = useState('');
+  const [symbol, setSymbol] = useSticky('signals.symbol', '', isText);
   const nseList = useStocks((st) => st.list);
   const addedStocks = useStocks((st) => st.added);
   const symbolChoices = useMemo(() => {
@@ -127,11 +128,13 @@ export function ResearchPanel(): JSX.Element {
     return [...seen].map(([sym, name]) => ({ symbol: sym, name }));
   }, [nseList, addedStocks]);
   const { dayFirst, decimalComma } = choices;
-  const [selected, setSelected] = useState<readonly string[]>(['mercury-rx', 'full-moon']);
-  const [holdoutPercent, setHoldoutPercent] = useState(30);
+  // What was last entered here is kept in this browser (0.63).
+  const [selected, setSelected] = useSticky<readonly string[]>('signals.selected', ['mercury-rx', 'full-moon'],
+    (v) => Array.isArray(v) && v.every((x) => AVAILABLE_SIGNALS.some((s) => s.id === x)));
+  const [holdoutPercent, setHoldoutPercent] = useSticky('signals.holdout', 30, (v) => isNum(v) && (v as number) >= 0 && (v as number) < 100);
   // The box keeps what is typed, so clearing it to type a new number does not snap to 0; the value in use is shown again on leaving (0.48).
-  const [holdoutText, setHoldoutText] = useState('30');
-  const [alpha, setAlpha] = useState(0.05);
+  const [holdoutText, setHoldoutText] = useState(() => String(holdoutPercent));
+  const [alpha, setAlpha] = useSticky('signals.alpha', 0.05, (v) => isNum(v) && (v as number) > 0 && (v as number) < 1);
   /*
    * Every day is sampled at the calculation moment's clock time at its place
    * (0.50), and the signals are also read at the moment itself.

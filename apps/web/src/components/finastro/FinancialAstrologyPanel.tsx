@@ -25,8 +25,11 @@ export function FinancialAstrologyPanel(): JSX.Element {
   const [params, setParams] = useSearchParams();
   const fromUrl = params.get('tab');
   const [tab, setTab] = useState<Tab>(TABS.includes(fromUrl as Tab) ? (fromUrl as Tab) : 'signals');
+  // 0.63: a tab once opened stays mounted (hidden when another is chosen), so what was entered and worked out in it is still there.
+  const [opened, setOpened] = useState<ReadonlySet<Tab>>(() => new Set([tab]));
   const choose = (x: Tab): void => {
     setTab(x);
+    setOpened((s) => (s.has(x) ? s : new Set([...s, x])));
     const next = new URLSearchParams(params); next.set('tab', x); setParams(next, { replace: true });
   };
   return (
@@ -44,11 +47,13 @@ export function FinancialAstrologyPanel(): JSX.Element {
           </button>
         ))}
       </div>
-      <div role="tabpanel" id={`fa-panel-${tab}`} aria-labelledby={`fa-tab-${tab}`}>
-        <Suspense fallback={<p className="text-sm as-text-muted">{t('app.loadingWorkspace')}</p>}>
-          {tab === 'signals' ? <ResearchPanel /> : tab === 'venus' ? <VenusCombustionTab /> : tab === 'vedha' ? <VedhaTab /> : tab === 'daily' ? <DailySheetTab /> : <InstrumentsTab />}
-        </Suspense>
-      </div>
+      {TABS.filter((x) => opened.has(x)).map((x) => (
+        <div key={x} role="tabpanel" id={`fa-panel-${x}`} aria-labelledby={`fa-tab-${x}`} hidden={tab !== x}>
+          <Suspense fallback={<p className="text-sm as-text-muted">{t('app.loadingWorkspace')}</p>}>
+            {x === 'signals' ? <ResearchPanel /> : x === 'venus' ? <VenusCombustionTab /> : x === 'vedha' ? <VedhaTab /> : x === 'daily' ? <DailySheetTab /> : <InstrumentsTab />}
+          </Suspense>
+        </div>
+      ))}
     </div>
   );
 }

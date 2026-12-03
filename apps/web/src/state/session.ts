@@ -10,6 +10,7 @@ import { create } from 'zustand';
 import { accountApi, type Account, type Details } from '../lib/account.js';
 import { CloudError } from '../lib/cloud.js';
 import { useChartStore } from './chart.js';
+import { clearSticky } from './sticky.js';
 
 type Status = 'loading' | 'signedOut' | 'signedIn' | 'unavailable';
 
@@ -40,12 +41,14 @@ export const useSession = create<SessionState>((set) => ({
   async signIn(email, password) {
     // Whatever chart this device last showed belongs to whoever used it last.
     useChartStore.getState().clear();
+    clearSticky();
     const user = await accountApi.login(email, password);
     set({ user, status: 'signedIn' });
   },
 
   async register(input) {
     useChartStore.getState().clear();
+    clearSticky();
     const user = await accountApi.register(input);
     set({ user, status: 'signedIn' });
   },
@@ -53,6 +56,7 @@ export const useSession = create<SessionState>((set) => ({
   async signOut() {
     try { await accountApi.logout(); } catch { /* signed out locally either way */ }
     useChartStore.getState().clear();
+    clearSticky();
     set({ user: null, status: 'signedOut' });
   },
 

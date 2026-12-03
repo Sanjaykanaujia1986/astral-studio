@@ -14,6 +14,7 @@ import { useIntraday } from '../src/state/intraday.js';
 import { useInstrumentData } from '../src/state/instrumentData.js';
 import { useStocks } from '../src/state/stocks.js';
 import { resetQuotes } from '../src/state/quotes.js';
+import { clearSticky } from '../src/state/sticky.js';
 import { rankRows, type PickerRow } from '../src/components/finastro/InstrumentPicker.js';
 
 let provider: SwissEphWasmProvider;
@@ -62,6 +63,7 @@ beforeEach(() => {
   useInstrumentData.setState({ datasets: {}, errors: {}, busy: {} });
   useStocks.setState({ list: LIST, loading: false, error: null });
   localStorage.removeItem('astro.fa.diaryPick');
+  clearSticky();
   resetQuotes();
   vi.stubGlobal('fetch', async (url: string) => {
     seen.push(url);

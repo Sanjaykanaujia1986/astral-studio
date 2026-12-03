@@ -26,6 +26,7 @@ import { searchVedha, cancelSearches, SearchError } from '../../lib/search.js';
 import { useInstrumentData } from '../../state/instrumentData.js';
 import { useStocks } from '../../state/stocks.js';
 import { momentJdOn, useMoment, type CalcMoment, type CalcSettingsValue } from '../../state/moment.js';
+import { useStickyForm, isDate } from '../../state/sticky.js';
 import { saveStudy, stableKey, RunCache, type RunStatus } from '../../state/studies.js';
 import type { Sheet } from '../../lib/exporter.js';
 import { useJy } from '../vedic/shared.js';
@@ -122,7 +123,9 @@ export function VedhaTab(): JSX.Element {
   const { gn, rn, nak, sc } = useJy();
   const datasets = useInstrumentData((s) => s.datasets);
   const moment = useMoment((s) => s.moment);
-  const [form, setForm] = useState<Form>(DEFAULT);
+  // The last settings entered here, kept in this browser (0.63). An unknown tradition or record falls back below.
+  const [form, setForm] = useStickyForm<Form>('vedha.form', DEFAULT, (f) => ['date', 'range'].includes(f.scope)
+    && (f.from === null || isDate(f.from)) && (f.to === null || isDate(f.to)));
   const config: Config = useMemo(() => ({
     ...form,
     from: form.scope === 'date' ? moment.date : form.from ?? daysBefore(moment.date, 42),

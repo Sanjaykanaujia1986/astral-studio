@@ -35,6 +35,7 @@ import { useChartTheme } from '../../lib/chart-theme.js';
 import { useInstrumentData } from '../../state/instrumentData.js';
 import { useIntraday, priceAt, type IntradayBars } from '../../state/intraday.js';
 import { momentJdOn, useMoment, validTime } from '../../state/moment.js';
+import { useSticky, isBool, isDate, isTime, oneOf } from '../../state/sticky.js';
 import type { Sheet } from '../../lib/exporter.js';
 import { useJy } from '../vedic/shared.js';
 import { DatasetCard, ExportBar, FIELD, BUTTON, TD, TH, CARD, daysBefore } from './shared.js';
@@ -103,10 +104,11 @@ export function DailySheetTab(): JSX.Element {
   const fetchDaily = useInstrumentData((s) => s.fetchFromProvider);
   const dailyBusy = useInstrumentData((s) => s.busy);
 
-  const [mode, setMode] = useState<'single' | 'range'>('single');
-  const [date, setDate] = useState(moment.date);
-  const [varga, setVarga] = useState<Varga>('D1');
-  const [style, setStyle] = useState<VedicLayoutStyle>('north');
+  // What was last entered here is kept in this browser (0.63).
+  const [mode, setMode] = useSticky<'single' | 'range'>('diary.mode', 'single', oneOf(['single', 'range']));
+  const [date, setDate] = useSticky('diary.date', moment.date, isDate);
+  const [varga, setVarga] = useSticky<Varga>('diary.varga', 'D1', oneOf(VARGAS));
+  const [style, setStyle] = useSticky<VedicLayoutStyle>('diary.style', 'north', oneOf(['north', 'south']));
   const [pick, setPickState] = useState(readPick);
   const setPick = (id: string): void => {
     setPickState(id);
@@ -114,11 +116,11 @@ export function DailySheetTab(): JSX.Element {
   };
   const tiles = useMemo(() => tilesFor(pick), [pick]);
   const tileSymbols = useMemo(() => tiles.map((id) => instrumentById(id)!.symbol), [tiles]);
-  const [from, setFrom] = useState(() => daysBefore(moment.date, 6));
-  const [to, setTo] = useState(moment.date);
-  const [chartTime, setChartTime] = useState('15:15');
-  const [priceTime, setPriceTime] = useState('15:15');
-  const [weekends, setWeekends] = useState(false);
+  const [from, setFrom] = useSticky('diary.from', () => daysBefore(moment.date, 6), isDate);
+  const [to, setTo] = useSticky('diary.to', moment.date, isDate);
+  const [chartTime, setChartTime] = useSticky('diary.chartTime', '15:15', isTime);
+  const [priceTime, setPriceTime] = useSticky('diary.priceTime', '15:15', isTime);
+  const [weekends, setWeekends] = useSticky('diary.weekends', false, isBool);
   const [days, setDays] = useState<readonly DayView[] | null>(null);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [failed, setFailed] = useState(false);

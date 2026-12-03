@@ -196,6 +196,7 @@ if (bundle) {
     ['the index or stock picker (0.60)', 'fa.pick.label'],
     ['NIFTY BANK (0.61)', '^NSEBANK'],
     ['the calculation moment layout (0.62)', 'min-h-[44px] bg-transparent px-2 py-1.5'],
+    ['remembered tab settings (0.63)', 'astro.sticky.'],
     // AGPL §13: the source offer must reach the served bundle, not just the repo.
     ['licence notice', 'Affero'],
   ]) {
