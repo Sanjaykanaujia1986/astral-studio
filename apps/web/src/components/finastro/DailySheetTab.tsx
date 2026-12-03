@@ -33,7 +33,7 @@ import { useTranslator, type MessageKey } from '@astro/i18n';
 import { getProvider } from '../../lib/engine.js';
 import { useChartTheme } from '../../lib/chart-theme.js';
 import { useInstrumentData } from '../../state/instrumentData.js';
-import { useIntraday, priceAt, type IntradayBars } from '../../state/intraday.js';
+import { useIntraday, priceAt, dayRange, type IntradayBars } from '../../state/intraday.js';
 import { momentJdOn, useMoment, validTime } from '../../state/moment.js';
 import { useSticky, isBool, isDate, isTime, oneOf } from '../../state/sticky.js';
 import type { Sheet } from '../../lib/exporter.js';
@@ -150,7 +150,8 @@ export function DailySheetTab(): JSX.Element {
     }
     const five = useIntraday.getState();
     const missing = force ? tileSymbols : tileSymbols.filter((s) => !five.bars[s]);
-    if (missing.length > 0 && !five.busy) void five.fetch(missing);
+    // A request while another is running is no longer dropped (0.64); one already on its way is not repeated.
+    if (missing.length > 0) void five.fetch(missing);
   };
   // The prices this page needs load without a button press: on opening, and for each new choice.
   const loadedFor = useRef('');
@@ -236,11 +237,16 @@ export function DailySheetTab(): JSX.Element {
       prevClose = before ? five.get(before)!.close : undefined;
     }
     const close = i >= 0 ? bars[i]!.close : undefined;
+    // The day's open, high and low (0.64): the exchange's, from the daily bar, or else from the day's five-minute bars.
+    const day = i >= 0 ? bars[i]! : undefined;
+    const range = day && day.open !== undefined && day.high !== undefined && day.low !== undefined
+      ? { open: day.open, high: day.high, low: day.low }
+      : five ? dayRange(five, date) : null;
     // While the market is open the daily series stops at yesterday: today's price is the last 5-minute bar so far.
     const lastKey = todays[todays.length - 1];
     const latest = close === undefined && lastKey && five ? { value: five.get(lastKey)!.close, time: lastKey.slice(11) } : undefined;
     const at = five && validTime(priceTime) ? priceAt(five, date, priceTime) : null;
-    return { loaded: bars.length > 0, close, latest, prevClose, at, five, traded: close !== undefined || todays.length > 0 };
+    return { loaded: bars.length > 0, close, latest, prevClose, at, five, range, traded: close !== undefined || todays.length > 0 };
   };
   /** The last day any loaded price reaches. */
   const knownUntil = useMemo(() => {
@@ -398,13 +404,14 @@ export function DailySheetTab(): JSX.Element {
                       {rows.map((r) => {
                         const main = r.close ?? r.latest?.value;
                         return (
-                          <div key={r.id} className="min-w-0 rounded-lg border as-border-hair p-3" style={{ background: 'var(--as-raised)' }}>
+                          <div key={r.id} className="@container min-w-0 rounded-lg border as-border-hair p-3" style={{ background: 'var(--as-raised)' }}>
                             <div className="flex flex-wrap items-baseline justify-between gap-x-2 text-xs as-text-muted">
                               <span className="font-semibold tracking-wide" title={instrumentById(r.id)!.name}>{pickerCode(r.id)}</span>
                               <span>{r.close !== undefined ? t('fa.day.close') : r.latest ? (r.latest.time >= '15:25' ? t('fa.day.closeFive') : t('fa.day.latest', { time: r.latest.time })) : t('fa.day.close')}</span>
                             </div>
                             <p className="mt-1 text-2xl font-semibold tabular-nums" style={{ fontFamily: 'var(--as-font-numeric)' }}>{main === undefined ? '—' : price(main)}</p>
                             {main !== undefined && r.prevClose !== undefined ? <Change value={main - r.prevClose} base={r.prevClose} signed={signed} n={n} /> : null}
+                            {main !== undefined && r.range ? <DayRange range={r.range} close={main} price={price} t={t} /> : null}
                             <div className="mt-2 flex flex-wrap items-baseline gap-x-2 border-t as-border-hair pt-2 text-sm">
                               <span className="text-xs as-text-muted">{t('fa.day.at', { time: priceTime })}</span>
                               <span className="font-medium tabular-nums">{r.at === null ? '—' : price(r.at)}</span>
@@ -492,6 +499,43 @@ export function DailySheetTab(): JSX.Element {
 }
 
 /** A change from the previous close: its sign and percentage carry the meaning; the colour only repeats it. */
+/**
+ * The day's open, high and low under the close (0.64): three columns in a wide
+ * tile, label-and-value rows in a narrow one, and a bar from low to high with
+ * the move from open to close drawn on it. The bar repeats the numbers above
+ * it, so it is hidden from screen readers.
+ */
+function DayRange({ range, close, price, t }: {
+  range: { readonly open: number; readonly high: number; readonly low: number }; close: number;
+  price: (v: number) => string; t: ReturnType<typeof useTranslator>['t'];
+}): JSX.Element {
+  const high = Math.max(range.high, close, range.open);
+  const low = Math.min(range.low, close, range.open);
+  const span = high - low;
+  const at = (v: number): number => (span > 0 ? ((v - low) / span) * 100 : 50);
+  const up = close >= range.open;
+  const cells = [['open', range.open], ['high', high], ['low', low]] as const;
+  return (
+    <div className="mt-2" role="group" aria-label={t('fa.day.range')}>
+      <dl className="grid grid-cols-1 gap-x-3 gap-y-0.5 @[15rem]:grid-cols-3">
+        {cells.map(([k, v]) => (
+          <div key={k} className="flex min-w-0 items-baseline justify-between gap-2 @[15rem]:block">
+            <dt className="text-xs as-text-muted">{t(`fa.day.${k}` as MessageKey)}</dt>
+            <dd className="text-sm font-medium tabular-nums" style={{ fontFamily: 'var(--as-font-numeric)' }}>{price(v)}</dd>
+          </div>
+        ))}
+      </dl>
+      <div aria-hidden="true" className="relative mt-2 h-1.5 rounded-full" style={{ background: 'var(--as-border-strong)' }}>
+        <div className="absolute inset-y-0 rounded-full" style={{
+          left: `${Math.min(at(range.open), at(close))}%`, width: `max(2px, ${Math.abs(at(close) - at(range.open))}%)`,
+          background: up ? 'var(--as-success-ink)' : 'var(--as-danger-ink)',
+        }} />
+        <div className="absolute -top-1 h-3.5 w-0.5 rounded-full" style={{ left: `calc(${at(close)}% - 1px)`, background: 'var(--as-ink)' }} />
+      </div>
+    </div>
+  );
+}
+
 function Change({ value, base, signed, n, small }: {
   value: number; base: number; signed: (v: number) => string;
   n: (v: number, o?: Intl.NumberFormatOptions) => string; small?: boolean;

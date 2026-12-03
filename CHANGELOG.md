@@ -2,6 +2,10 @@
 
 Newest first.
 
+## 0.64.0 — 2026-12-03
+- NEW: **Open, high and low on every price tile** of the market diary, under the close. They come from the exchange's daily bar, or from the day's 5-minute prices while the daily series has not reached that day. They sit three across in a wide tile and as label and value rows in a narrow one. Under them, a thin bar runs from the day's low to its high, with the move from open to close drawn in green (up) or red (down) and a mark at the close. The bar repeats the numbers, so screen readers read the numbers only.
+- FIX: **A stock's "At 15:15" showed "—"** when it was chosen while the indices' 5-minute prices were still loading. That request was dropped and never made again until Refresh prices. Now it waits its turn, a symbol already on its way is not asked for twice, and each symbol's prices are kept as they arrive.
+
 ## 0.63.0 — 2026-12-03
 - FIX: **Financial astrology tabs keep what you entered.** Moving to another tab and back no longer resets a tab to its defaults. A tab once opened stays as you left it, results included, until you leave the page.
 - NEW: The settings you last entered are also kept in this browser, so they are still there after another page or a reload. This covers the market diary (one day or several, date, dates of the range, divisional chart, chart style, chart and price times, weekends), the signal study (symbol, signals, hold-out share, significance), Venus combustion (instrument, dates, study type, event, split date, sweep) and the daily vedha (date or range, dates, tradition, chart, name syllables). A field you never changed keeps following its default, today's date for instance. Signing in, registering or signing out forgets them all.

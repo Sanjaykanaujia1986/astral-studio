@@ -3,8 +3,8 @@
  * five-minute bar that starts then (how the diary reads SENSEX at 15:15).
  * The bars are synthetic.
  */
-import { describe, expect, it } from 'vitest';
-import { parseIntradayCsv, priceAt } from '../src/state/intraday.js';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { dayRange, parseIntradayCsv, priceAt, useIntraday } from '../src/state/intraday.js';
 import { clockAfter } from '../src/components/finastro/DailySheetTab.js';
 
 const CSV = [
@@ -29,5 +29,42 @@ describe('the price at a clock time', () => {
     const midnight = 2461320.5;
     expect(clockAfter(midnight + (27 + 20 / 60) / 24, midnight)).toBe('27:20');
     expect(clockAfter(midnight + 0.25 / 24, midnight)).toBe('00:15');
+  });
+});
+
+describe('the day\'s open, high and low (0.64)', () => {
+  const bars = parseIntradayCsv(CSV);
+  it('keeps a bar\'s high and low only when they bracket its open and close', () => {
+    expect(bars.get('2026-10-08 15:10')).toEqual({ open: 1001, close: 1000.2, high: 1002, low: 999.9 });
+    // 15:15's high, 1000.2, is below its open: that range is not trusted.
+    expect(bars.get('2026-10-08 15:15')).toEqual({ open: 1000.2171875, close: 999.4 });
+  });
+  it('is the first bar\'s open and the extremes of every bar that day', () => {
+    expect(dayRange(bars, '2026-10-08')).toEqual({ open: 1001, high: 1002, low: 999 });
+    expect(dayRange(bars, '2026-10-09')).toBeNull();
+  });
+});
+
+describe('fetching five-minute prices (0.64)', () => {
+  afterEach(() => { vi.unstubAllGlobals(); useIntraday.setState({ bars: {}, busy: false, errors: {} }); });
+  it('does not drop a symbol asked for while another is loading, nor ask twice for one on its way', async () => {
+    const asked: string[] = [];
+    let release!: () => void;
+    const gate = new Promise<void>((r) => { release = r; });
+    vi.stubGlobal('fetch', async (url: string) => {
+      const symbol = new URL(url, 'http://localhost').searchParams.get('symbol')!;
+      asked.push(symbol);
+      if (symbol === '^NSEI') await gate;
+      return new Response(JSON.stringify({ csv: CSV }), { status: 200 });
+    });
+    const first = useIntraday.getState().fetch(['^NSEI']);
+    await useIntraday.getState().fetch(['^NSEI', 'AAAX.NS']);
+    expect(useIntraday.getState().bars['AAAX.NS']?.size).toBe(3);
+    expect(useIntraday.getState().busy).toBe(true);
+    release();
+    await first;
+    expect(asked).toEqual(['^NSEI', 'AAAX.NS']);
+    expect(Object.keys(useIntraday.getState().bars).sort()).toEqual(['AAAX.NS', '^NSEI']);
+    expect(useIntraday.getState().busy).toBe(false);
   });
 });

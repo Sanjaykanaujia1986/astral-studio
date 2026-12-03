@@ -126,6 +126,12 @@ describe('market diary: one day, any chart, prices on their own (0.58)', () => {
     expect(within(card).getAllByText('Close (5-minute prices)')).toHaveLength(2);
     expect(within(card).getByText('−12.75 (−0.06%)')).toBeTruthy();
     expect(within(card).queryByText(/No session/)).toBeNull();
+    // The day's open, high and low from its 5-minute bars (0.64): 09:15 opens at 20,000, the highest high is 20,038, the lowest low 19,999.
+    const ranges = within(card).getAllByRole('group', { name: 'Open, high and low of the day' });
+    expect(ranges).toHaveLength(2);
+    const values = ranges.map((r) => within(r).getAllByRole('definition').map((d) => d.textContent));
+    expect(values).toEqual(expect.arrayContaining([['20,000.00', '20,038.00', '19,999.00'], ['70,000.00', '70,038.00', '69,999.00']]));
+    expect(within(ranges[0]!).getAllByRole('term').map((d) => d.textContent)).toEqual(['Open', 'High', 'Low']);
   }, 60_000);
 
   it('draws any divisional chart, and the previous-day button moves the day', async () => {
