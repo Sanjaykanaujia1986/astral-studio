@@ -2,6 +2,12 @@
 
 Newest first.
 
+## 0.68.0 — 2026-12-03
+- NEW: **Planet degrees in a 5-minute time frame**, in Financial astrology and in Gann Lab. A new "Point every" box offers Automatic (as before), 5 minutes, 15 minutes, 1 hour or 1 day. Points less than a day apart fill whole days on the place's clock, 00:00 to 24:00, so 5-minute points fall on 09:15, 09:20 and so on, as 5-minute price bars do; From and To can then be the same date for a single day. Points a day apart are still taken at the calculation moment's time.
+- New ranges around the calculation date: 1 day and 1 week.
+- A line has at most 12,000 points, which is 5-minute points for about 41 days. A longer range at a short step says how many points it would need and what to choose instead, rather than freezing the page.
+- One-hour points now read "every hour", not "every 1 hours".
+
 ## 0.67.0 — 2026-12-03
 - NEW: **Planet degrees in Gann Lab.** The chart of each planet's longitude against time now also sits in Gann Lab, under Planetary projection, so the longitudes in that table can be followed back and forward in time. It uses the same calculation moment (zodiac, Rahu/Ketu, clock time) as the table above it, and the planets and dates you choose are the same as on the Financial astrology tab.
 - The chart is worked out only once it is on screen, so a hidden tab or a page you leave early no longer spends time on it.

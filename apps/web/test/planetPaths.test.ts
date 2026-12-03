@@ -4,7 +4,7 @@
  * ticks and the colours. No planet positions are needed here.
  */
 import { describe, expect, it } from 'vitest';
-import { LINE, PLANET_IDS, linePath, stepHoursFor, timeTicks, tooFast } from '../src/components/finastro/PlanetPathsTab.js';
+import { LINE, MAX_POINTS, PLANET_IDS, linePath, rangeFor, stepHoursFor, timeTicks, tooFast } from '../src/components/finastro/PlanetPathsTab.js';
 
 const x = (i: number): number => i * 10;
 const y = (deg: number): number => deg;
@@ -83,5 +83,39 @@ describe('line colours (0.66)', () => {
   });
   it('mark the outer planets and the nodes with dashes as well, so colour is not the only cue', () => {
     expect(['uranus', 'neptune', 'pluto', 'rahu', 'ketu'].every((id) => LINE[id as keyof typeof LINE].dash)).toBe(true);
+  });
+});
+
+describe('five-minute points (0.68)', () => {
+  const moment = { time: '10:00', place: { timezone: 'UTC', label: 'Test', latitude: 0, longitude: 0 } } as Parameters<typeof rangeFor>[0];
+  const jan2026 = 2461041.5; // 2026-01-01 00:00 UTC
+
+  it('fill a whole day from 00:00 to 24:00, so they land on 09:15, 09:20 and so on', () => {
+    const r = rangeFor(moment, '2026-01-01', '2026-01-01', '5m');
+    expect(r.ok).toBe(true);
+    expect(r.subDay).toBe(true);
+    expect(r.fromJd).toBeCloseTo(jan2026, 9);
+    expect(r.toJd).toBeCloseTo(jan2026 + 1, 9);
+    expect(r.points).toBe(24 * 12 + 1);
+    // 09:15 is point 111.
+    expect(r.fromJd + (111 * r.stepHours) / 24).toBeCloseTo(jan2026 + 9.25 / 24, 9);
+  });
+  it('cover a week in 2,017 points and stop at the cap past about 41 days', () => {
+    expect(rangeFor(moment, '2026-01-01', '2026-01-07', '5m').points).toBe(7 * 288 + 1);
+    expect(rangeFor(moment, '2026-01-01', '2026-02-10', '5m').points).toBeLessThanOrEqual(MAX_POINTS);
+    expect(rangeFor(moment, '2026-01-01', '2026-02-11', '5m').points).toBeGreaterThan(MAX_POINTS);
+  });
+  it('keep the moment’s clock time for points a day or more apart, where one date alone is not a range', () => {
+    const daily = rangeFor(moment, '2026-01-01', '2026-01-31', '1d');
+    expect(daily.subDay).toBe(false);
+    expect(daily.fromJd).toBeCloseTo(jan2026 + 10 / 24, 9);
+    expect(daily.points).toBe(31);
+    expect(rangeFor(moment, '2026-01-01', '2026-01-01', '1d').ok).toBe(false);
+    expect(rangeFor(moment, '2026-01-02', '2026-01-01', '5m').ok).toBe(false);
+  });
+  it('choose hourly points for one day when left automatic', () => {
+    const r = rangeFor(moment, '2026-01-01', '2026-01-01', 'auto');
+    expect(r.stepHours).toBe(1);
+    expect(r.points).toBe(25);
   });
 });

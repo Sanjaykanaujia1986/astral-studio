@@ -21,7 +21,7 @@ import { useTranslator, type MessageKey } from '@astro/i18n';
 import { getProvider } from '../../lib/engine.js';
 import { usePageMode } from '../../lib/chart-theme.js';
 import type { Sheet } from '../../lib/exporter.js';
-import { momentJd, momentJdOn, useMoment, validDate, type MomentPlace } from '../../state/moment.js';
+import { momentJd, momentJdOn, useMoment, validDate, type CalcMoment, type MomentPlace } from '../../state/moment.js';
 import { useSticky, isDate } from '../../state/sticky.js';
 import { useJy } from '../vedic/shared.js';
 import { ExportBar, FIELD, BUTTON, TH, TD, CARD, daysBefore, msOfJd } from './shared.js';
@@ -153,7 +153,36 @@ export function timeTicks(fromJd: number, toJd: number, place: Pick<MomentPlace,
   return out;
 }
 
-const PRESETS = [['1m', 15], ['6m', 91], ['1y', 183], ['5y', 913], ['20y', 3652]] as const;
+const PRESETS = [['1d', 0], ['1w', 3], ['1m', 15], ['6m', 91], ['1y', 183], ['5y', 913], ['20y', 3652]] as const;
+
+/** The step between points (0.68): chosen to suit the range, or fixed, down to five minutes. */
+export const STEPS = ['auto', '5m', '15m', '1h', '1d'] as const;
+export type StepChoice = (typeof STEPS)[number];
+const FIXED_HOURS: Readonly<Record<Exclude<StepChoice, 'auto'>, number>> = { '5m': 5 / 60, '15m': 15 / 60, '1h': 1, '1d': 24 };
+/** The most points one line may have: 5-minute points for about 41 days. */
+export const MAX_POINTS = 12_000;
+
+/**
+ * Where the points fall (0.68). Points a day or more apart are taken at the
+ * calculation moment's clock time on each date from From to To. Points closer
+ * than a day fill whole days on the place's clock, 00:00 on From to 24:00 on
+ * To, so five-minute points land on 09:15, 09:20 and so on; From and To may
+ * then be the same date.
+ */
+export function rangeFor(moment: Pick<CalcMoment, 'time' | 'place'>, from: string, to: string, step: StepChoice): {
+  readonly ok: boolean; readonly fromJd: number; readonly toJd: number; readonly stepHours: number; readonly subDay: boolean; readonly points: number;
+} {
+  const datesOk = validDate(from) && validDate(to) && from <= to;
+  const days = datesOk ? Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000) : 0;
+  const stepHours = step === 'auto' ? stepHoursFor(Math.max(1, days)) : FIXED_HOURS[step];
+  const subDay = stepHours < 24;
+  const ok = datesOk && (subDay || from < to);
+  if (!ok) return { ok, fromJd: 0, toJd: 0, stepHours, subDay, points: 0 };
+  const midnight = { time: '00:00', place: moment.place };
+  const fromJd = subDay ? momentJdOn(midnight, from) : momentJdOn(moment, from);
+  const toJd = subDay ? momentJdOn(midnight, addDays(to, 1)) : momentJdOn(moment, to);
+  return { ok, fromJd, toJd, stepHours, subDay, points: Math.floor((toJd - fromJd) / (stepHours / 24) + 1e-9) + 1 };
+}
 
 /**
  * Also shown in Gann Lab under the planetary projection (0.67), where its heading takes that page's style.
@@ -175,11 +204,14 @@ export function PlanetPathsTab({ headingClass = 'font-semibold' }: { readonly he
     (v) => Array.isArray(v) && v.every((x) => (PLANET_IDS as readonly unknown[]).includes(x)));
   const [focus, setFocus] = useState<PlanetId | null>(null);
 
+  const [step, setStep] = useSticky<StepChoice>('planets.step', 'auto', (v) => (STEPS as readonly unknown[]).includes(v));
+
   const name = (id: PlanetId): string => (id === 'rahu' || id === 'ketu' ? gn(id) : t(`body.${id}` as MessageKey));
-  const rangeOk = validDate(from) && validDate(to) && from < to;
-  const fromJd = rangeOk ? momentJdOn(moment, from) : 0;
-  const toJd = rangeOk ? momentJdOn(moment, to) : 0;
-  const stepHours = rangeOk ? stepHoursFor(toJd - fromJd) : 24;
+  const range = rangeFor(moment, from, to, step);
+  const { fromJd, toJd, stepHours, subDay } = range;
+  const tooMany = range.ok && range.points > MAX_POINTS;
+  // Below, "rangeOk" means there is something to work out.
+  const rangeOk = range.ok && !tooMany;
   const key = JSON.stringify([fromJd, toJd, stepHours, moment.settings.zodiac, moment.settings.nodeType]);
 
   // The plot's width follows its container; nothing is drawn while the tab is hidden (width 0).
@@ -308,7 +340,10 @@ export function PlanetPathsTab({ headingClass = 'font-semibold' }: { readonly he
   };
 
   const calcJd = momentJd(moment);
-  const stepText = stepHours < 24 ? t('fa.pl.step.hours', { n: stepHours }) : stepHours === 24 ? t('fa.pl.step.day') : t('fa.pl.step.days', { n: stepHours / 24 });
+  const stepText = stepHours < 1 ? t('fa.pl.step.minutes', { n: Math.round(stepHours * 60) })
+    : stepHours === 1 ? t('fa.pl.step.hour')
+      : stepHours < 24 ? t('fa.pl.step.hours', { n: stepHours })
+        : stepHours === 24 ? t('fa.pl.step.day') : t('fa.pl.step.days', { n: stepHours / 24 });
   const zodiacText = moment.settings.zodiac.kind === 'tropical' ? t('zodiac.tropical') : `${t('zodiac.sidereal')} · ${t(`ayanamsha.${moment.settings.zodiac.ayanamsha}` as MessageKey)}`;
 
   const setRange = (half: number): void => { setFrom(daysBefore(moment.date, half)); setTo(addDays(moment.date, half)); };
@@ -333,9 +368,13 @@ export function PlanetPathsTab({ headingClass = 'font-semibold' }: { readonly he
 
         <div className="flex flex-wrap items-end gap-3 text-sm">
           <label className="flex flex-col gap-1"><span className="text-xs as-text-muted">{t('fa.pl.from')}</span>
-            <input type="date" className={FIELD} value={from} aria-invalid={!rangeOk} onChange={(e) => setFrom(e.target.value)} /></label>
+            <input type="date" className={FIELD} value={from} aria-invalid={!range.ok} onChange={(e) => setFrom(e.target.value)} /></label>
           <label className="flex flex-col gap-1"><span className="text-xs as-text-muted">{t('fa.pl.to')}</span>
-            <input type="date" className={FIELD} value={to} aria-invalid={!rangeOk} onChange={(e) => setTo(e.target.value)} /></label>
+            <input type="date" className={FIELD} value={to} aria-invalid={!range.ok} onChange={(e) => setTo(e.target.value)} /></label>
+          <label className="flex flex-col gap-1"><span className="text-xs as-text-muted">{t('fa.pl.step')}</span>
+            <select className={FIELD} value={step} aria-invalid={tooMany} onChange={(e) => setStep(e.target.value as StepChoice)}>
+              {STEPS.map((s) => <option key={s} value={s}>{t(`fa.pl.step.${s}` as MessageKey)}</option>)}
+            </select></label>
           <div className="flex flex-col gap-1">
             <span id={ids.range} className="text-xs as-text-muted">{t('fa.pl.range')}</span>
             <div role="group" aria-labelledby={ids.range} className="flex flex-wrap gap-1">
@@ -345,7 +384,12 @@ export function PlanetPathsTab({ headingClass = 'font-semibold' }: { readonly he
             </div>
           </div>
         </div>
-        {!rangeOk ? <p role="alert" className="text-xs text-red-700 dark:text-red-400">{t('fa.pl.badRange')}</p> : null}
+        {!range.ok ? <p role="alert" className="text-xs text-red-700 dark:text-red-400">{t('fa.pl.badRange')}</p> : null}
+        {tooMany ? (
+          <p role="alert" className="text-xs text-red-700 dark:text-red-400">
+            {t('fa.pl.tooMany', { step: stepText, n: n(range.points), max: n(MAX_POINTS), days: n(Math.floor(((MAX_POINTS - 1) * stepHours) / 24)) })}
+          </p>
+        ) : null}
 
         <div className="space-y-2">
           <div className="flex flex-wrap items-center gap-2">
@@ -378,7 +422,7 @@ export function PlanetPathsTab({ headingClass = 'font-semibold' }: { readonly he
       <section className={CARD} aria-labelledby={ids.chart}>
         <h3 id={ids.chart} className="sr-only">{t('fa.pl.heading')}</h3>
         {rangeOk && data ? (
-          <p className="text-xs as-text-muted">{t('fa.pl.sampled', { step: stepText, time: moment.time, zone, zodiac: zodiacText, node: t(`nodeType.${moment.settings.nodeType}` as MessageKey) })}</p>
+          <p className="text-xs as-text-muted">{t(subDay ? 'fa.pl.sampledDay' : 'fa.pl.sampled', { step: stepText, time: moment.time, zone, zodiac: zodiacText, node: t(`nodeType.${moment.settings.nodeType}` as MessageKey) })}</p>
         ) : null}
         {fast.length > 0 ? <p className="text-xs" role="status">{t('fa.pl.tooFast', { list: fast.map(name).join(', ') })}</p> : null}
         {failed ? <p role="alert" className="text-xs text-red-700 dark:text-red-400">{t('fa.pl.failed')}</p> : null}
