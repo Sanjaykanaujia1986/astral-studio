@@ -2,6 +2,13 @@
 
 Newest first.
 
+## 0.71.0 — 2026-12-04
+- NEW: **Planet degrees on the price chart.** The Price chart can now draw each planet's longitude over the candles, one line per planet in the same colours as the Planet degrees chart, on its own scale on the left from 0° to 360°; the prices keep their scale on the right. Choose the planets by tapping their names under the chart (All, Nine grahas, Slow planets or None); the choice is remembered. A second row above the chart gives each drawn planet's sign and degree at the candle you point at, ℞ when retrograde.
+- Each candle's planets are worked out at its start on the exchange's clock for 5-minute, 15-minute and hourly candles, and at 15:30 IST, the close, on the first day of a daily, weekly or monthly candle. The zodiac and Rahu/Ketu come from the Calculation moment.
+- A line passing 360° goes on from 0° with no stroke drawn across the chart. The Moon is left out on weekly and monthly candles, and Mercury on monthly ones, as they move over 45° from one candle to the next; a note says so.
+- The two scales are independent: where a line meets a candle depends only on how the scales happen to sit, and the chart says so.
+- FIX: The price scale no longer shows negative prices where it runs on below the candles.
+
 ## 0.70.0 — 2026-12-04
 - NEW: **Light and dark theme switch.** A sun or moon button at the foot of the side menu (and in More on a phone) switches the whole app between the light and dark theme; it shows and names what a press gives. The choice is kept in this browser. Settings has the same choice as **Page theme**, with a third option, **Follow this device**, which is the default and is what the app did before: light or dark as the computer or phone is set. The price chart, the planet degrees chart and every chart set to follow the page change with it.
 

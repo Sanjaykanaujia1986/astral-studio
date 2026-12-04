@@ -9,15 +9,20 @@
  */
 import { useEffect, useId, useMemo, useRef, useState, type JSX } from 'react';
 import {
-  createChart, CandlestickSeries, HistogramSeries, ColorType, CrosshairMode,
+  createChart, CandlestickSeries, HistogramSeries, LineSeries, LineStyle, ColorType, CrosshairMode,
   type IChartApi, type ISeriesApi, type Time, type UTCTimestamp,
 } from 'lightweight-charts';
 import { instrumentById } from '@astro/research';
+import { NODE_BODIES, type Body } from '@astro/engine';
 import { useTranslator, type MessageKey } from '@astro/i18n';
 import { usePageMode } from '../../lib/chart-theme.js';
+import { getProvider } from '../../lib/engine.js';
 import { useInstrumentData } from '../../state/instrumentData.js';
+import { useMoment } from '../../state/moment.js';
 import { useSticky } from '../../state/sticky.js';
-import { candlesFor, clockSeconds, dailyCandles, SOURCE, TIMEFRAMES, useCandles, type Candle, type Timeframe } from '../../state/candles.js';
+import { candleJd, candlesFor, clockSeconds, dailyCandles, SOURCE, STEP_HOURS, TIMEFRAMES, useCandles, type Candle, type Timeframe } from '../../state/candles.js';
+import { useJy } from '../vedic/shared.js';
+import { GRAHAS, LINE, PLANET_IDS, SLOW, degreeLabel, degreeLineData, tooFast, type PlanetId } from './planetLines.js';
 import { InstrumentPicker, pickerCode } from './InstrumentPicker.js';
 import { BUTTON, CARD, TD, TH } from './shared.js';
 
@@ -37,10 +42,19 @@ function cssColour(name: string, fallback: string): string {
 
 const chartTime = (c: Candle, intraday: boolean): Time => (intraday ? (clockSeconds(c.time) as UTCTimestamp) : (c.time as Time));
 
+type Lines = Readonly<Record<PlanetId, ISeriesApi<'Line'>>>;
+/** Each planet's longitude and speed at every candle, for one set of candles and one zodiac. */
+interface Positions { readonly key: string; readonly lon: Readonly<Record<PlanetId, Float64Array>>; readonly speed: Readonly<Record<PlanetId, Float64Array>> }
+
 export function ChartTab(): JSX.Element {
   const { t, n, d } = useTranslator();
+  const { gn, gshort, signDms } = useJy();
   const uid = useId();
   const mode = usePageMode();
+  const moment = useMoment((s) => s.moment);
+  // The planets drawn over the candles (0.71); the nine grahas until the reader chooses.
+  const [planets, setPlanets] = useSticky<readonly PlanetId[]>('chart.planets', GRAHAS,
+    (v) => Array.isArray(v) && v.every((x) => (PLANET_IDS as readonly unknown[]).includes(x)));
   const [pick, setPick] = useSticky('chart.pick', 'nifty50', (v) => typeof v === 'string' && instrumentById(v) !== undefined);
   const [tf, setTf] = useSticky<Timeframe>('chart.tf', '1D', (v) => (TIMEFRAMES as readonly unknown[]).includes(v));
   const symbol = instrumentById(pick)?.symbol ?? '^NSEI';
@@ -72,9 +86,42 @@ export function ChartTab(): JSX.Element {
   );
   const hasVolume = candles.some((c) => (c.volume ?? 0) > 0);
 
+  // The planets at every candle (0.71), worked out in slices so the page stays responsive.
+  const posKey = JSON.stringify([key, tf, candles.length, candles[0]?.time, candles[candles.length - 1]?.time, moment.settings.zodiac, moment.settings.nodeType]);
+  const [positions, setPositions] = useState<Positions | null>(null);
+  const [posFailed, setPosFailed] = useState(false);
+  const wantPlanets = planets.length > 0;
+  useEffect(() => {
+    if (!wantPlanets || candles.length === 0) return undefined;
+    let live = true;
+    setPosFailed(false);
+    void (async () => {
+      try {
+        const provider = await getProvider();
+        const [north, south] = NODE_BODIES[moment.settings.nodeType];
+        const bodies: Body[] = PLANET_IDS.map((id) => (id === 'rahu' ? north : id === 'ketu' ? south : id));
+        const lon = Object.fromEntries(PLANET_IDS.map((id) => [id, new Float64Array(candles.length)])) as Record<PlanetId, Float64Array>;
+        const speed = Object.fromEntries(PLANET_IDS.map((id) => [id, new Float64Array(candles.length)])) as Record<PlanetId, Float64Array>;
+        for (let i = 0; i < candles.length; i++) {
+          const pos = provider.calcMany(candleJd(candles[i]!), bodies, { zodiac: moment.settings.zodiac });
+          PLANET_IDS.forEach((id, k) => { lon[id][i] = pos[k]!.longitude; speed[id][i] = pos[k]!.longitudeSpeed; });
+          if (i % 300 === 299) { await new Promise((r) => setTimeout(r, 0)); if (!live) return; }
+        }
+        if (live) setPositions({ key: posKey, lon, speed });
+      } catch (cause) {
+        console.error('chart planets failed', cause);
+        if (live) setPosFailed(true);
+      }
+    })();
+    return () => { live = false; };
+  }, [posKey, wantPlanets]); // eslint-disable-line react-hooks/exhaustive-deps
+  const pos = positions?.key === posKey ? positions : null;
+  const fast = planets.filter((id) => tooFast(id, STEP_HOURS[tf]));
+  const drawn = PLANET_IDS.filter((id) => planets.includes(id) && !fast.includes(id));
+
   // The chart: made once, given new colours with the theme and new candles with the choice.
   const host = useRef<HTMLDivElement>(null);
-  const chartRef = useRef<{ chart: IChartApi; price: ISeriesApi<'Candlestick'>; volume: ISeriesApi<'Histogram'> } | null>(null);
+  const chartRef = useRef<{ chart: IChartApi; price: ISeriesApi<'Candlestick'>; volume: ISeriesApi<'Histogram'>; lines: Lines } | null>(null);
   const [hover, setHover] = useState<number | null>(null);
   const candlesRef = useRef<readonly Candle[]>([]);
   candlesRef.current = candles;
@@ -86,17 +133,26 @@ export function ChartTab(): JSX.Element {
       crosshair: { mode: CrosshairMode.Normal },
       layout: { background: { type: ColorType.Solid, color: 'rgba(0,0,0,0)' }, fontSize: 12 },
       timeScale: { rightOffset: 4, secondsVisible: false },
-      localization: { priceFormatter: (p: number) => n(p, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) },
     });
-    const price = chart.addSeries(CandlestickSeries, { priceLineVisible: true });
+    // Each series formats its own scale: a chart-wide price formatter would print the degrees as prices too.
+    // No price is below zero, so the scale shows nothing where it runs on under the candles into the volume.
+    const price = chart.addSeries(CandlestickSeries, { priceLineVisible: true, priceFormat: { type: 'custom', minMove: 0.01, formatter: (p: number) => (p < 0 ? '' : n(p, { minimumFractionDigits: 2, maximumFractionDigits: 2 })) } });
     price.priceScale().applyOptions({ scaleMargins: { top: 0.08, bottom: 0.24 } });
     const volume = chart.addSeries(HistogramSeries, { priceFormat: { type: 'volume' }, priceScaleId: 'volume', lastValueVisible: false, priceLineVisible: false });
     chart.priceScale('volume').applyOptions({ scaleMargins: { top: 0.82, bottom: 0 } });
+    // The planets' degrees on their own scale, on the left, held at 0° to 360° whatever is in view.
+    const lines = Object.fromEntries(PLANET_IDS.map((id) => [id, chart.addSeries(LineSeries, {
+      priceScaleId: 'left', lineWidth: 2, priceLineVisible: false, lastValueVisible: true, crosshairMarkerVisible: false, visible: false,
+      lineStyle: LINE[id].dash === '0.5 4.5' ? LineStyle.Dotted : LINE[id].dash ? LineStyle.Dashed : LineStyle.Solid,
+      autoscaleInfoProvider: () => ({ priceRange: { minValue: 0, maxValue: 360 } }),
+      priceFormat: { type: 'custom', minMove: 0.01, formatter: degreeLabel },
+    })])) as unknown as Lines;
+    chart.priceScale('left').applyOptions({ visible: false, scaleMargins: { top: 0.08, bottom: 0.24 } });
     chart.subscribeCrosshairMove((param) => {
       const i = param.logical === undefined || param.point === undefined ? null : Math.round(param.logical);
       setHover(i !== null && i >= 0 && i < candlesRef.current.length ? i : null);
     });
-    chartRef.current = { chart, price, volume };
+    chartRef.current = { chart, price, volume, lines };
     return () => { chart.remove(); chartRef.current = null; };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -112,12 +168,28 @@ export function ChartTab(): JSX.Element {
       layout: { textColor: muted },
       grid: { vertLines: { color: grid }, horzLines: { color: grid } },
       rightPriceScale: { borderColor: grid },
+      leftPriceScale: { borderColor: grid },
       timeScale: { borderColor: grid },
       crosshair: { vertLine: { color: muted, labelBackgroundColor: ink }, horzLine: { color: muted, labelBackgroundColor: ink } },
     });
     c.price.applyOptions({ upColor: up, downColor: down, borderUpColor: up, borderDownColor: down, wickUpColor: up, wickDownColor: down });
     c.volume.applyOptions({ color: muted });
-  }, [mode]);
+    for (const id of PLANET_IDS) c.lines[id].applyOptions({ color: LINE[id][mode], title: gshort(id) });
+  }, [mode, gshort]);
+
+  // The planet lines: cut where a planet passes 0°/360°, so no line runs up or down across the chart.
+  useEffect(() => {
+    const c = chartRef.current;
+    if (!c) return;
+    for (const id of PLANET_IDS) {
+      const on = pos !== null && drawn.includes(id);
+      c.lines[id].applyOptions({ visible: on });
+      if (!on) { c.lines[id].setData([]); continue; }
+      const lon = pos.lon[id];
+      c.lines[id].setData(degreeLineData(candles.map((x) => chartTime(x, intraday)), lon));
+    }
+    c.chart.priceScale('left').applyOptions({ visible: pos !== null && drawn.length > 0 });
+  }, [pos, drawn.join(), candles, intraday]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     const c = chartRef.current;
@@ -147,6 +219,9 @@ export function ChartTab(): JSX.Element {
     ? t('fa.ch.summary', { code, tf: t(`fa.ch.tf.${tf}` as MessageKey), from: when(first), to: when(last), close: price(last.close) })
     : t('fa.ch.empty', { code });
   const recent = candles.slice(-100).reverse();
+  const planetName = (id: PlanetId): string => (id === 'rahu' || id === 'ketu' ? gn(id) : t(`body.${id}` as MessageKey));
+  const toggle = (id: PlanetId): void => setPlanets((s) => (s.includes(id) ? s.filter((x) => x !== id) : PLANET_IDS.filter((x) => x === id || s.includes(x))));
+  const zodiacText = moment.settings.zodiac.kind === 'tropical' ? t('zodiac.tropical') : `${t('zodiac.sidereal')} · ${t(`ayanamsha.${moment.settings.zodiac.ayanamsha}` as MessageKey)}`;
 
   return (
     <div className="space-y-4">
@@ -172,6 +247,32 @@ export function ChartTab(): JSX.Element {
           </div>
           <button type="button" className={BUTTON} onClick={refresh} disabled={busy}>{t('fa.ch.refresh')}</button>
         </div>
+
+        {/* The planets over the candles (0.71): the same colours and patterns as the Planet degrees tab. */}
+        <div className="space-y-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <span id={`${uid}pl`} className="text-xs as-text-muted">{t('fa.ch.planets')}</span>
+            <button type="button" className={`${BUTTON} text-xs`} onClick={() => setPlanets(PLANET_IDS)}>{t('fa.pl.all')}</button>
+            <button type="button" className={`${BUTTON} text-xs`} onClick={() => setPlanets(GRAHAS)}>{t('fa.pl.grahas')}</button>
+            <button type="button" className={`${BUTTON} text-xs`} onClick={() => setPlanets(SLOW)}>{t('fa.pl.slow')}</button>
+            <button type="button" className={`${BUTTON} text-xs`} onClick={() => setPlanets([])}>{t('fa.pl.none')}</button>
+          </div>
+          <div role="group" aria-labelledby={`${uid}pl`} className="flex flex-wrap gap-1.5">
+            {PLANET_IDS.map((id) => {
+              const on = planets.includes(id);
+              return (
+                <button key={id} type="button" aria-pressed={on} onClick={() => toggle(id)}
+                  className={`inline-flex min-h-[40px] items-center gap-2 rounded-full border px-3 text-sm transition-colors duration-150 ${on ? 'as-border-strong font-medium' : 'as-border-hair as-text-muted'}`}
+                  style={on ? { background: 'var(--as-raised)' } : undefined}>
+                  <svg width="22" height="10" aria-hidden="true" className="shrink-0" style={{ opacity: on ? 1 : 0.45 }}>
+                    <line x1="1" y1="5" x2="21" y2="5" stroke={LINE[id][mode]} strokeWidth="2.5" strokeLinecap="round" strokeDasharray={LINE[id].dash} />
+                  </svg>
+                  {planetName(id)}
+                </button>
+              );
+            })}
+          </div>
+        </div>
       </section>
 
       <section className={CARD} aria-labelledby={`${uid}c`}>
@@ -194,6 +295,16 @@ export function ChartTab(): JSX.Element {
             </>
           ) : null}
         </div>
+        {pos && drawn.length > 0 && shownAt !== null ? (
+          <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs tabular-nums" style={{ fontFamily: 'var(--as-font-numeric)' }}>
+            {drawn.map((id) => (
+              <span key={id} className="inline-flex items-center gap-1">
+                <svg width="14" height="6" aria-hidden="true"><line x1="1" y1="3" x2="13" y2="3" stroke={LINE[id][mode]} strokeWidth="2.5" strokeDasharray={LINE[id].dash} /></svg>
+                <span className="as-text-muted">{gshort(id)}</span> {signDms(pos.lon[id][shownAt]!)}{pos.speed[id][shownAt]! < 0 ? ' ℞' : ''}
+              </span>
+            ))}
+          </div>
+        ) : null}
         {error ? <p role="alert" className="text-sm text-red-700 dark:text-red-400">{t(`provider.error.${error}` as MessageKey)}</p> : null}
         <div className="relative">
           <div ref={host} role="img" aria-label={summary} className="h-[380px] w-full sm:h-[520px]" />
@@ -201,6 +312,15 @@ export function ChartTab(): JSX.Element {
           {!busy && !error && candles.length === 0 ? <p className="absolute left-3 top-3 text-sm as-text-muted">{t('fa.ch.empty', { code })}</p> : null}
         </div>
         <p className="text-xs as-text-muted">{t(`fa.ch.source.${source}` as MessageKey)} {t('fa.ch.how')}</p>
+        {drawn.length > 0 ? (
+          <p className="text-xs as-text-muted">
+            {t(intraday ? 'fa.ch.planetsWhen.intraday' : 'fa.ch.planetsWhen.daily', { zodiac: zodiacText, node: t(`nodeType.${moment.settings.nodeType}` as MessageKey) })}{' '}
+            {t('fa.ch.planetsScale')}
+          </p>
+        ) : null}
+        {wantPlanets && !pos && !posFailed && candles.length > 0 ? <p role="status" className="text-xs as-text-muted">{t('fa.pl.working')}</p> : null}
+        {posFailed ? <p role="alert" className="text-xs text-red-700 dark:text-red-400">{t('fa.pl.failed')}</p> : null}
+        {fast.length > 0 ? <p role="status" className="text-xs">{t('fa.ch.tooFast', { list: fast.map(planetName).join(', ') })}</p> : null}
         {recent.length > 0 ? (
           <details className="text-sm">
             <summary className="min-h-[40px] cursor-pointer py-2">{t('fa.ch.table', { k: n(recent.length) })}</summary>

@@ -128,6 +128,20 @@ export function clockSeconds(time: string): number {
   return Date.UTC(Number(time.slice(0, 4)), Number(time.slice(5, 7)) - 1, Number(time.slice(8, 10)), Number(time.slice(11, 13)), Number(time.slice(14, 16))) / 1000;
 }
 
+/** Hours between candles of a timeframe, about (a month as 30 days): how far a planet moves from one to the next. */
+export const STEP_HOURS: Readonly<Record<Timeframe, number>> = { '5m': 5 / 60, '15m': 0.25, '1h': 1, '1D': 24, '1W': 168, '1M': 720 };
+
+/**
+ * The Julian day (UT) a candle's planets are read at (0.71). An intraday
+ * candle at its start on the exchange's clock; a day or longer at 15:30 on its
+ * first day, the NSE and BSE close. Both exchanges keep India Standard Time,
+ * UTC+5:30 with no summer time, so the offset is fixed.
+ */
+export function candleJd(c: Candle): number {
+  const clock = c.time.length > 10 ? c.time : `${c.time} 15:30`;
+  return clockSeconds(clock) / 86_400 + 2_440_587.5 - 5.5 / 24;
+}
+
 interface State {
   /** Keyed `${symbol}|${interval}`. */
   readonly data: Readonly<Record<string, { readonly candles: readonly Candle[]; readonly at: number }>>;

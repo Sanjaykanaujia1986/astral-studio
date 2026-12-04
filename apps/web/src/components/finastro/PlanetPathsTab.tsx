@@ -25,39 +25,10 @@ import { momentJd, momentJdOn, useMoment, validDate, type CalcMoment, type Momen
 import { useSticky, isDate } from '../../state/sticky.js';
 import { useJy } from '../vedic/shared.js';
 import { ExportBar, FIELD, BUTTON, TH, TD, CARD, daysBefore, msOfJd } from './shared.js';
+import { GRAHAS, LINE, PLANET_IDS, SLOW, tooFast, type PlanetId } from './planetLines.js';
 
-export const PLANET_IDS = ['sun', 'moon', 'mercury', 'venus', 'mars', 'jupiter', 'saturn', 'rahu', 'ketu', 'uranus', 'neptune', 'pluto'] as const;
-export type PlanetId = (typeof PLANET_IDS)[number];
-const GRAHAS: readonly PlanetId[] = ['sun', 'moon', 'mercury', 'venus', 'mars', 'jupiter', 'saturn', 'rahu', 'ketu'];
-const SLOW: readonly PlanetId[] = ['jupiter', 'saturn', 'rahu', 'ketu', 'uranus', 'neptune', 'pluto'];
+export { LINE, PLANET_IDS, tooFast, type PlanetId };
 
-/**
- * Line colours by planet, never by rank: a planet keeps its colour whatever else is shown.
- * The first eight are the dataviz skill's validated categorical hues (light / dark steps), given
- * by tradition where one exists (Sun orange, Moon blue, Mercury green, Jupiter yellow). The last
- * four sit outside that set and so always carry a dotted or dashed line as well.
- */
-export const LINE: Readonly<Record<PlanetId, { readonly light: string; readonly dark: string; readonly dash?: string }>> = {
-  sun: { light: '#f47230', dark: '#e76624' },
-  moon: { light: '#257de0', dark: '#338ced' },
-  mercury: { light: '#008a17', dark: '#0aac23' },
-  venus: { light: '#ee7fac', dark: '#e24d8b' },
-  mars: { light: '#ec4647', dark: '#eb6263' },
-  jupiter: { light: '#f2a600', dark: '#d28e05' },
-  saturn: { light: '#6a4ce2', dark: '#9887ef' },
-  uranus: { light: '#00b894', dark: '#00a888', dash: '7 4' },
-  rahu: { light: '#5c677d', dark: '#a5b4c8', dash: '0.5 4.5' },
-  ketu: { light: '#9c6644', dark: '#d0a17a', dash: '0.5 4.5' },
-  neptune: { light: '#3b5bdb', dark: '#7b8cff', dash: '7 4' },
-  pluto: { light: '#862e9c', dark: '#cc5de8', dash: '7 4' },
-};
-
-/** The most a planet moves in a day, about; used only to decide whether a range is too coarse to draw it. */
-const MAX_SPEED: Readonly<Record<PlanetId, number>> = {
-  sun: 1.02, moon: 15.4, mercury: 2.2, venus: 1.26, mars: 0.8, jupiter: 0.25, saturn: 0.13,
-  uranus: 0.07, neptune: 0.04, pluto: 0.04, rahu: 0.3, ketu: 0.3,
-};
-const MAX_STEP_DEGREES = 45;
 const TARGET_SAMPLES = 1200;
 const STEP_HOURS = [1, 2, 3, 4, 6, 8, 12, 24, 48, 72, 96, 120, 168, 240, 336, 480, 720] as const;
 
@@ -67,8 +38,6 @@ export function stepHoursFor(spanDays: number): number {
   return STEP_HOURS.find((h) => hours / h <= TARGET_SAMPLES) ?? Math.ceil(hours / TARGET_SAMPLES / 24) * 24;
 }
 
-/** Whether a planet moves too far between two samples to be drawn as a line. */
-export const tooFast = (id: PlanetId, stepHours: number): boolean => MAX_SPEED[id] * (stepHours / 24) > MAX_STEP_DEGREES;
 
 /**
  * One line as SVG path data. A step across 0°/360° is cut at the edge it crosses, where the
