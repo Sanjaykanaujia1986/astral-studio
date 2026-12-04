@@ -24,6 +24,8 @@ import { BRAND } from '../brand.js';
 import { primaryFor, workspacesFor, workspaceByPath, type Role, type Workspace } from './workspaces.js';
 import { WorkspaceBoundary } from './WorkspaceBoundary.js';
 import { useChartStore } from '../state/chart.js';
+import { useSettings } from '../lib/settings.js';
+import { usePageMode } from '../lib/chart-theme.js';
 import { useSeriesStore } from '../state/series.js';
 
 const RAIL_STORAGE = 'astral.rail.collapsed';
@@ -199,16 +201,17 @@ export function AppShell({ children, role = 'admin', account }: AppShellProps): 
           ))}
         </ul>
 
-        {account ? (
-          <div className="as-rail-account">
+        <div className="as-rail-account">
+          <ThemeButton collapsed={collapsed} className="as-rail-signout" />
+          {account ? (<>
             {!collapsed ? <span className="as-rail-account-name" title={account.name}>{account.name}</span> : null}
             <button type="button" onClick={account.onSignOut} className="as-rail-signout"
               aria-label={t('account.signOut')} title={t('account.signOut')}>
               <Icon path="M10 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h5v-2H5V5h5V3Zm5.6 4.6L14.2 9l2 2H8v2h8.2l-2 2 1.4 1.4L20 12l-4.4-4.4Z" />
               {!collapsed ? <span>{t('account.signOut')}</span> : null}
             </button>
-          </div>
-        ) : null}
+          </>) : null}
+        </div>
       </nav>
 
       {/* ---------------- workspace ---------------- */}
@@ -257,6 +260,7 @@ export function AppShell({ children, role = 'admin', account }: AppShellProps): 
                 </NavLink>
               </li>
             ))}
+            <li><ThemeButton collapsed={false} className="as-sheet-item w-full" /></li>
             {account ? (
               <li>
                 <button type="button" onClick={account.onSignOut} className="as-sheet-item w-full">
@@ -270,5 +274,27 @@ export function AppShell({ children, role = 'admin', account }: AppShellProps): 
       ) : null}
       </div>
     </>
+  );
+}
+
+const SUN = 'M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10Zm0-5 1 3h-2l1-3Zm0 20-1-3h2l-1 3ZM2 12l3-1v2l-3-1Zm20 0-3 1v-2l3 1ZM4.9 4.9l2.8 1.4-1.4 1.4-1.4-2.8Zm14.2 14.2-2.8-1.4 1.4-1.4 1.4 2.8ZM4.9 19.1l1.4-2.8 1.4 1.4-2.8 1.4ZM19.1 4.9l-1.4 2.8-1.4-1.4 2.8-1.4Z';
+const MOON = 'M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11Z';
+
+/**
+ * Switches the page between light and dark (0.70). It names and shows what a
+ * press gives, not what is on screen, so the label is an action. The choice is
+ * kept in this browser; Settings can hand it back to the device.
+ */
+function ThemeButton({ collapsed, className }: { collapsed: boolean; className: string }): JSX.Element {
+  const { t } = useTranslator();
+  const mode = usePageMode();
+  const setSetting = useSettings((s) => s.set);
+  const next = mode === 'dark' ? 'light' : 'dark';
+  const label = t(next === 'light' ? 'nav.toLight' : 'nav.toDark');
+  return (
+    <button type="button" className={className} onClick={() => setSetting('appearance', next)} aria-label={label} title={label}>
+      <Icon path={next === 'light' ? SUN : MOON} />
+      {!collapsed ? <span>{label}</span> : null}
+    </button>
   );
 }

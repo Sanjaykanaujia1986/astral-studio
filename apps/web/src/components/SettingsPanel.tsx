@@ -10,7 +10,7 @@
  */
 import type { JSX } from 'react';
 import { LOCALE_LIST, useI18n } from '@astro/i18n';
-import { useSettings, type ChartThemeName, type GlyphStyle, type OrbProfileId } from '../lib/settings.js';
+import { type Appearance, useSettings, type ChartThemeName, type GlyphStyle, type OrbProfileId } from '../lib/settings.js';
 import type { DegreePrecision } from '@astro/ui';
 
 const LABEL = 'block text-sm font-medium as-text';
@@ -70,6 +70,20 @@ export function SettingsPanel(): JSX.Element {
         >
           <option value="symbol">{t('settings.glyphStyle.symbol')}</option>
           <option value="abbreviation">{t('settings.glyphStyle.abbreviation')}</option>
+        </select>
+      </div>
+
+      <div>
+        <label htmlFor="appearance" className={LABEL}>{t('settings.appearance')}</label>
+        <select
+          id="appearance"
+          value={settings.appearance}
+          onChange={(e) => settings.set('appearance', e.target.value as Appearance)}
+          className={FIELD}
+        >
+          <option value="auto">{t('settings.appearance.auto')}</option>
+          <option value="light">{t('settings.appearance.light')}</option>
+          <option value="dark">{t('settings.appearance.dark')}</option>
         </select>
       </div>
 

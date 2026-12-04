@@ -203,6 +203,7 @@ if (bundle) {
     ['planet degrees in Gann Lab (0.67)', 'headingClass'],
     ['five-minute planet degrees (0.68)', 'fa.pl.sampledDay'],
     ['the price chart (0.69)', 'fa.ch.summary'],
+    ['the light and dark switch (0.70)', 'nav.toLight'],
     // AGPL §13: the source offer must reach the served bundle, not just the repo.
     ['licence notice', 'Affero'],
   ]) {

@@ -20,6 +20,8 @@ export type GlyphStyle = 'symbol' | 'abbreviation';
  */
 export type ChartThemeName = 'auto' | 'light' | 'dark' | 'print';
 export type OrbProfileId = 'standard' | 'tight' | 'wide';
+/** The page's own light or dark theme (0.70): this device's choice, or one the reader sets. */
+export type Appearance = 'auto' | 'light' | 'dark';
 /**
  * How large the wheel is drawn. Named rather than a pixel count, because the
  * figure is an SVG that scales freely — the number only decides how much room
@@ -38,6 +40,8 @@ export interface DisplaySettings {
   readonly precision: DegreePrecision;
   readonly glyphStyle: GlyphStyle;
   readonly theme: ChartThemeName;
+  /** Light or dark pages (0.70). Every chart set to follow the page follows this too. */
+  readonly appearance: Appearance;
   readonly orbProfile: OrbProfileId;
   /*
    * How the wheel is DRAWN. None of these change a number: the aspects are
@@ -53,6 +57,7 @@ export const DEFAULT_DISPLAY_SETTINGS: DisplaySettings = {
   precision: 'minute',
   glyphStyle: 'symbol',
   theme: 'auto',
+  appearance: 'auto',
   orbProfile: 'standard',
   // Aspects on by default: a wheel without them is a position diagram, and
   // the relationships are most of what the figure is read for.
@@ -84,20 +89,39 @@ function persist(settings: DisplaySettings): void {
   }
 }
 
+/**
+ * Sets the page theme on the root element (0.70). The theme stylesheet already
+ * reads `data-theme` before the device's preference, so `light` or `dark`
+ * here wins and `auto` hands the choice back to the device.
+ */
+export function applyAppearance(appearance: Appearance): void {
+  const root = globalThis.document?.documentElement;
+  if (!root) return;
+  if (appearance === 'auto') root.removeAttribute('data-theme');
+  else root.setAttribute('data-theme', appearance);
+}
+
 interface SettingsStore extends DisplaySettings {
   set: <K extends keyof DisplaySettings>(key: K, value: DisplaySettings[K]) => void;
   reset: () => void;
 }
 
+const initial = load();
+if (!['auto', 'light', 'dark'].includes(initial.appearance)) (initial as { appearance: Appearance }).appearance = 'auto';
+// Applied as this module loads, before the first paint of the app, so a light page never flashes dark.
+applyAppearance(initial.appearance);
+
 export const useSettings = create<SettingsStore>((setState, getState) => ({
-  ...load(),
+  ...initial,
   set(key, value) {
     setState({ [key]: value } as Partial<SettingsStore>);
     const { set: _s, reset: _r, ...rest } = getState();
     persist({ ...rest, [key]: value } as DisplaySettings);
+    if (key === 'appearance') applyAppearance(value as Appearance);
   },
   reset() {
     setState({ ...DEFAULT_DISPLAY_SETTINGS });
     persist(DEFAULT_DISPLAY_SETTINGS);
+    applyAppearance(DEFAULT_DISPLAY_SETTINGS.appearance);
   },
 }));

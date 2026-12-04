@@ -2,6 +2,9 @@
 
 Newest first.
 
+## 0.70.0 — 2026-12-04
+- NEW: **Light and dark theme switch.** A sun or moon button at the foot of the side menu (and in More on a phone) switches the whole app between the light and dark theme; it shows and names what a press gives. The choice is kept in this browser. Settings has the same choice as **Page theme**, with a third option, **Follow this device**, which is the default and is what the app did before: light or dark as the computer or phone is set. The price chart, the planet degrees chart and every chart set to follow the page change with it.
+
 ## 0.69.0 — 2026-12-04
 - NEW: **Price chart**, a Financial astrology tab: a candlestick chart in the style of TradingView for any index or stock in the list (NIFTY 50, NIFTY BANK, SENSEX and every NIFTY 500 stock, plus any you have added), drawn with TradingView's open-source Lightweight Charts. Each candle can be 5 minutes, 15 minutes, 1 hour, 1 day, 1 week or 1 month. Drag to go back in time, scroll or pinch to zoom, and point at a candle to read its open, high, low, close, change and volume above the chart. Volume is drawn under the candles where the exchange reports it. The chart follows the light or dark theme, remembers the last symbol and candle size, and has a table of the latest 100 candles.
 - Where the prices come from: Yahoo Finance, unofficial and delayed. 5-minute candles reach back about 60 days, hourly candles about two years, and daily, weekly and monthly candles to the start of the series. Intraday candles are on the exchange's clock (09:15 for NSE's first). The day still trading appears in the intraday candles; daily, weekly and monthly candles include it once it has closed.
