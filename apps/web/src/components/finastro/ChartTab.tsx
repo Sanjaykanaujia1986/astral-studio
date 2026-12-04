@@ -30,6 +30,9 @@ import { BUTTON, CARD, TD, TH } from './shared.js';
 const IN_VIEW: Readonly<Record<Timeframe, number>> = { '5m': 150, '15m': 130, '1h': 140, '1D': 250, '1W': 160, '1M': 240 };
 
 /** A CSS colour (a theme variable's value) as the rgb() or hex form the chart library reads. */
+/** No planets: the overlay switched off. */
+const NO_PLANETS: readonly PlanetId[] = [];
+
 function cssColour(name: string, fallback: string): string {
   const raw = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
   if (!raw) return fallback;
@@ -53,8 +56,11 @@ export function ChartTab(): JSX.Element {
   const mode = usePageMode();
   const moment = useMoment((s) => s.moment);
   // The planets drawn over the candles (0.71); the nine grahas until the reader chooses.
-  const [planets, setPlanets] = useSticky<readonly PlanetId[]>('chart.planets', GRAHAS,
+  const [chosen, setPlanets] = useSticky<readonly PlanetId[]>('chart.planets', GRAHAS,
     (v) => Array.isArray(v) && v.every((x) => (PLANET_IDS as readonly unknown[]).includes(x)));
+  // The switch for the whole overlay (0.72): off draws and works out nothing, and keeps the choice for later.
+  const [overlay, setOverlay] = useSticky('chart.overlay', true, (v) => typeof v === 'boolean');
+  const planets = overlay ? chosen : NO_PLANETS;
   const [pick, setPick] = useSticky('chart.pick', 'nifty50', (v) => typeof v === 'string' && instrumentById(v) !== undefined);
   const [tf, setTf] = useSticky<Timeframe>('chart.tf', '1D', (v) => (TIMEFRAMES as readonly unknown[]).includes(v));
   const symbol = instrumentById(pick)?.symbol ?? '^NSEI';
@@ -251,15 +257,30 @@ export function ChartTab(): JSX.Element {
         {/* The planets over the candles (0.71): the same colours and patterns as the Planet degrees tab. */}
         <div className="space-y-2">
           <div className="flex flex-wrap items-center gap-2">
-            <span id={`${uid}pl`} className="text-xs as-text-muted">{t('fa.ch.planets')}</span>
-            <button type="button" className={`${BUTTON} text-xs`} onClick={() => setPlanets(PLANET_IDS)}>{t('fa.pl.all')}</button>
-            <button type="button" className={`${BUTTON} text-xs`} onClick={() => setPlanets(GRAHAS)}>{t('fa.pl.grahas')}</button>
-            <button type="button" className={`${BUTTON} text-xs`} onClick={() => setPlanets(SLOW)}>{t('fa.pl.slow')}</button>
-            <button type="button" className={`${BUTTON} text-xs`} onClick={() => setPlanets([])}>{t('fa.pl.none')}</button>
+            {/* On/off for the overlay: a switch that names its state in words, not by colour alone. */}
+            <button type="button" role="switch" aria-checked={overlay} aria-labelledby={`${uid}pl`} onClick={() => setOverlay(!overlay)}
+              className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-full pr-2 text-sm font-medium">
+              <span id={`${uid}pl`}>{t('fa.ch.planets')}</span>
+              <span aria-hidden="true" className="relative inline-block h-6 w-11 shrink-0 rounded-full border transition-colors duration-150"
+                style={{ background: overlay ? 'var(--as-accent)' : 'var(--as-raised)', borderColor: overlay ? 'var(--as-accent)' : 'var(--as-border-strong)' }}>
+                <span className="absolute top-[2px] h-[18px] w-[18px] rounded-full shadow transition-[left] duration-150"
+                  style={{ left: overlay ? 'calc(100% - 20px)' : '2px', background: overlay ? 'var(--as-surface)' : 'var(--as-ink-muted)' }} />
+              </span>
+              <span className={`min-w-[2.5em] text-left ${overlay ? '' : 'as-text-muted'}`}>{t(overlay ? 'fa.ch.overlayOn' : 'fa.ch.overlayOff')}</span>
+            </button>
+            {overlay ? (
+              <>
+                <button type="button" className={`${BUTTON} text-xs`} onClick={() => setPlanets(PLANET_IDS)}>{t('fa.pl.all')}</button>
+                <button type="button" className={`${BUTTON} text-xs`} onClick={() => setPlanets(GRAHAS)}>{t('fa.pl.grahas')}</button>
+                <button type="button" className={`${BUTTON} text-xs`} onClick={() => setPlanets(SLOW)}>{t('fa.pl.slow')}</button>
+                <button type="button" className={`${BUTTON} text-xs`} onClick={() => setPlanets([])}>{t('fa.pl.none')}</button>
+              </>
+            ) : null}
           </div>
+          {overlay ? (
           <div role="group" aria-labelledby={`${uid}pl`} className="flex flex-wrap gap-1.5">
             {PLANET_IDS.map((id) => {
-              const on = planets.includes(id);
+              const on = chosen.includes(id);
               return (
                 <button key={id} type="button" aria-pressed={on} onClick={() => toggle(id)}
                   className={`inline-flex min-h-[40px] items-center gap-2 rounded-full border px-3 text-sm transition-colors duration-150 ${on ? 'as-border-strong font-medium' : 'as-border-hair as-text-muted'}`}
@@ -272,6 +293,7 @@ export function ChartTab(): JSX.Element {
               );
             })}
           </div>
+          ) : null}
         </div>
       </section>
 

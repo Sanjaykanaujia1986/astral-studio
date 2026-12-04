@@ -205,6 +205,7 @@ if (bundle) {
     ['the price chart (0.69)', 'fa.ch.summary'],
     ['the light and dark switch (0.70)', 'nav.toLight'],
     ['planets on the price chart (0.71)', 'fa.ch.planetsScale'],
+    ['planet lines on/off switch (0.72)', 'fa.ch.overlayOff'],
     // AGPL §13: the source offer must reach the served bundle, not just the repo.
     ['licence notice', 'Affero'],
   ]) {

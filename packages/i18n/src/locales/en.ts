@@ -2055,6 +2055,8 @@ export const en = {
   'fa.ch.how': 'Drawn with TradingView Lightweight Charts.',
   'fa.ch.table': 'The latest {k} candles as a table',
   'fa.ch.planets': 'Planets on the chart',
+  'fa.ch.overlayOn': 'On',
+  'fa.ch.overlayOff': 'Off',
   'fa.ch.planetsWhen.intraday': 'Planet degrees at the start of each candle, on the exchange’s clock (IST) · {zodiac} · Rahu/Ketu: {node}, as set in the Calculation moment above.',
   'fa.ch.planetsWhen.daily': 'Planet degrees at 15:30 IST, the close, on each candle’s first day · {zodiac} · Rahu/Ketu: {node}, as set in the Calculation moment above.',
   'fa.ch.planetsScale': 'The degrees have their own fixed scale on the left, 0° to 360°; the prices keep theirs on the right. Where a line meets a candle depends only on how the two scales happen to sit, so read each against its own scale.',

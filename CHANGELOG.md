@@ -2,6 +2,9 @@
 
 Newest first.
 
+## 0.72.0 — 2026-12-04
+- NEW: **On/off switch for the planet lines on the Price chart.** "Planets on the chart" is now a switch. Off takes every planet line, the 0° to 360° scale, the planet positions above the chart and the planet notes away, and no planet positions are worked out, so the chart is plain candles again. On brings back the planets you had chosen. The switch is remembered, and says On or Off in words.
+
 ## 0.71.0 — 2026-12-04
 - NEW: **Planet degrees on the price chart.** The Price chart can now draw each planet's longitude over the candles, one line per planet in the same colours as the Planet degrees chart, on its own scale on the left from 0° to 360°; the prices keep their scale on the right. Choose the planets by tapping their names under the chart (All, Nine grahas, Slow planets or None); the choice is remembered. A second row above the chart gives each drawn planet's sign and degree at the candle you point at, ℞ when retrograde.
 - Each candle's planets are worked out at its start on the exchange's clock for 5-minute, 15-minute and hourly candles, and at 15:30 IST, the close, on the first day of a daily, weekly or monthly candle. The zodiac and Rahu/Ketu come from the Calculation moment.
