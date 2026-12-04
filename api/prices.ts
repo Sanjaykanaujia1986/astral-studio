@@ -75,9 +75,24 @@
  * the percentages beside each row of the market diary's index and stock
  * picker. `{ quotes: { "TCS.NS": { price, change, changePct } } }`; a symbol
  * Yahoo does not answer for is left out, not an error.
+ *
+ * ## INDmoney as the source (0.73)
+ *
+ *   GET /api/prices?…&source=indmoney     with header  x-indmoney-token: <token>
+ *   GET /api/prices?check=indmoney        with the same header: does the token work?
+ *
+ * The reader's own INDstocks token, pasted in the app and kept in their
+ * browser; see `_indmoney.ts` for how it is handled. Daily, 5-minute and
+ * hourly bars and quotes come from INDstocks in the same shapes as Yahoo's.
+ * Where INDmoney cannot answer (a symbol it does not carry, such as COMEX
+ * gold, a refused or missing token, an outage) the answer comes from Yahoo
+ * instead and says why in `fallback`, so a chart never goes blank over it.
+ * These answers are never cached (`no-store`): a new token must not meet an
+ * old fallback.
  */
 import { ensureSchema, requireAdmin } from './_auth.js';
 import { fail, HttpError, json, preflight } from './_lib.js';
+import * as ind from './_indmoney.js';
 
 /**
  * Symbols are letters, digits and a few separators.
@@ -410,10 +425,29 @@ export function yahooSparkToQuotes(text: string): Record<string, Quote> | null {
   return out;
 }
 
-async function quotes(request: Request, provider: string, raw: string): Promise<Response> {
+async function quotes(request: Request, provider: string, raw: string, token?: string | null): Promise<Response> {
   if (provider !== 'yahoo') throw new HttpError(400, 'QUOTES_UNSUPPORTED');
   const symbols = [...new Set(raw.split(',').map((s) => s.trim()).filter(Boolean))];
   if (symbols.length === 0 || symbols.length > 20 || !symbols.every((s) => SYMBOL.test(s))) throw new HttpError(400, 'INVALID_SYMBOL');
+  if (token !== undefined && token !== null) {
+    // INDmoney first; what it does not carry (or cannot answer) from Yahoo.
+    let got: Record<string, Quote> = {};
+    let missing = symbols;
+    let fallback: ind.IndmoneyProblem | undefined;
+    try { ({ quotes: got, missing } = await ind.quotes(symbols, token)); } catch (cause) {
+      if (!(cause instanceof ind.IndmoneyError)) throw cause;
+      fallback = cause.problem;
+    }
+    const rest = missing.length > 0 ? await yahooQuotes(missing).catch(() => ({})) : {};
+    return json(request, { provider: 'indmoney', quotes: { ...rest, ...got }, ...(fallback ? { fallback } : {}) }, 200, { 'cache-control': 'no-store' });
+  }
+  if (token === null) {
+    return json(request, { provider, quotes: await yahooQuotes(symbols), fallback: 'TOKEN_MISSING' }, 200, { 'cache-control': 'no-store' });
+  }
+  return json(request, { provider, quotes: await yahooQuotes(symbols) }, 200, { 'cache-control': 'private, max-age=60' });
+}
+
+async function yahooQuotes(symbols: readonly string[]): Promise<Record<string, Quote>> {
   const response = await fetch(
     `https://query1.finance.yahoo.com/v8/finance/spark?symbols=${symbols.map(encodeURIComponent).join(',')}&range=1d&interval=1d`,
     { signal: AbortSignal.timeout(10_000), headers: { accept: 'application/json', 'user-agent': UA } },
@@ -421,7 +455,7 @@ async function quotes(request: Request, provider: string, raw: string): Promise<
   if (!response.ok) throw new HttpError(502, 'PROVIDER_UNAVAILABLE');
   const parsed = yahooSparkToQuotes(await response.text());
   if (parsed === null) throw new HttpError(502, 'MALFORMED_RESPONSE');
-  return json(request, { provider, quotes: parsed }, 200, { 'cache-control': 'private, max-age=60' });
+  return parsed;
 }
 
 /** Intraday intervals this route serves: Yahoo's range and interval names for each. */
@@ -430,9 +464,23 @@ const INTRADAY: Readonly<Record<string, { readonly range: string; readonly yahoo
   '1h': { range: '730d', yahoo: '60m', notice: 'Hourly bars for about the last two years only.' },
 };
 
-async function intraday(request: Request, provider: string, symbol: string, interval: string): Promise<Response> {
+async function intraday(request: Request, provider: string, symbol: string, interval: string, token?: string | null): Promise<Response> {
   const spec = Object.prototype.hasOwnProperty.call(INTRADAY, interval) ? INTRADAY[interval]! : null;
   if (!spec || provider !== 'yahoo') throw new HttpError(400, 'INTERVAL_UNSUPPORTED');
+  let fallback: ind.IndmoneyProblem | undefined = token === null ? 'TOKEN_MISSING' : undefined;
+  if (token) {
+    try {
+      const csv = await ind.intradayCsv(symbol, interval as '5m' | '1h', token);
+      const span = ind.INTRADAY_SPAN[interval as '5m' | '1h'];
+      return json(request, {
+        symbol, provider: 'indmoney', interval, csv,
+        notice: `Fetched server-side from INDmoney (INDstocks). Bars for about the last ${span.days} days.`,
+      }, 200, { 'cache-control': 'no-store' });
+    } catch (cause) {
+      if (!(cause instanceof ind.IndmoneyError)) throw cause;
+      fallback = cause.problem;
+    }
+  }
   const response = await fetch(
     `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?range=${spec.range}&interval=${spec.yahoo}`,
     { signal: AbortSignal.timeout(10_000), headers: { accept: 'application/json', 'user-agent': UA } },
@@ -444,7 +492,30 @@ async function intraday(request: Request, provider: string, symbol: string, inte
   return json(request, {
     symbol, provider, interval, csv,
     notice: `Fetched server-side from ${provider}. ${spec.notice}`,
-  }, 200, { 'cache-control': 'private, max-age=300' });
+    ...(fallback ? { fallback } : {}),
+  }, 200, { 'cache-control': token === undefined ? 'private, max-age=300' : 'no-store' });
+}
+
+/**
+ * The INDmoney token for this request: undefined when Yahoo was asked for,
+ * null when INDmoney was asked for without a usable token.
+ */
+function indToken(request: Request): string | null | undefined {
+  if (new URL(request.url).searchParams.get('source') !== 'indmoney') return undefined;
+  return ind.cleanToken(request.headers.get('x-indmoney-token'));
+}
+
+/** `?check=indmoney`: whether INDstocks accepts the token. 422, not 401: a refused token is not a sign-in problem here. */
+async function checkIndmoney(request: Request): Promise<Response> {
+  const token = ind.cleanToken(request.headers.get('x-indmoney-token'));
+  if (!token) throw new HttpError(422, 'TOKEN_MISSING');
+  try {
+    await ind.checkToken(token);
+  } catch (cause) {
+    if (cause instanceof ind.IndmoneyError) throw new HttpError(cause.problem === 'TOKEN_REFUSED' ? 422 : 502, cause.problem);
+    throw cause;
+  }
+  return json(request, { ok: true }, 200);
 }
 
 export async function OPTIONS(request: Request): Promise<Response> {
@@ -458,6 +529,8 @@ export async function GET(request: Request): Promise<Response> {
 
     const list = new URL(request.url).searchParams.get('list');
     if (list !== null) return await nseList(request, list.trim().toLowerCase());
+    if (new URL(request.url).searchParams.get('check') === 'indmoney') return await checkIndmoney(request);
+    const token = indToken(request);
 
     const name = (process.env.MARKET_DATA_PROVIDER ?? '').trim().toLowerCase();
     if (!name) throw new HttpError(503, 'PROVIDER_NOT_CONFIGURED');
@@ -469,13 +542,27 @@ export async function GET(request: Request): Promise<Response> {
     if (upstream.keyed && !key) throw new HttpError(503, 'PROVIDER_KEY_MISSING');
 
     const quoteList = new URL(request.url).searchParams.get('quotes');
-    if (quoteList !== null) return await quotes(request, name, quoteList);
+    if (quoteList !== null) return await quotes(request, name, quoteList, token);
 
     const symbol = (new URL(request.url).searchParams.get('symbol') ?? '').trim();
     if (!SYMBOL.test(symbol)) throw new HttpError(400, 'INVALID_SYMBOL');
 
     const interval = new URL(request.url).searchParams.get('interval');
-    if (interval !== null) return await intraday(request, name, symbol, interval);
+    if (interval !== null) return await intraday(request, name, symbol, interval, token);
+
+    let fallback: ind.IndmoneyProblem | undefined = token === null ? 'TOKEN_MISSING' : undefined;
+    if (token) {
+      try {
+        const csv = await ind.dailyCsv(symbol, token);
+        return json(request, {
+          symbol, provider: 'indmoney', csv,
+          notice: 'Fetched server-side from INDmoney (INDstocks). Data quality and terms are the provider’s.',
+        }, 200, { 'cache-control': 'no-store' });
+      } catch (cause) {
+        if (!(cause instanceof ind.IndmoneyError)) throw cause;
+        fallback = cause.problem;
+      }
+    }
 
     const response = await fetch(upstream.url(symbol, key), {
       // A hung upstream must not hold this function open to its own timeout.
@@ -496,12 +583,13 @@ export async function GET(request: Request): Promise<Response> {
       provider: name,
       csv: normaliseHeader(text),
       ...(firstTrade ? { firstTrade } : {}),
+      ...(fallback ? { fallback } : {}),
       notice: `Fetched server-side from ${name}. Data quality and terms are the provider’s.`,
     }, 200, {
       // A daily series changes once a day. Re-fetching per keystroke would be
       // rude to the provider and, on a keyed plan, expensive. Private: the
       // answer is for a signed-in admin, never for a shared cache (0.45).
-      'cache-control': 'private, max-age=900',
+      'cache-control': token === undefined ? 'private, max-age=900' : 'no-store',
     });
   } catch (cause) {
     if (cause instanceof Error && cause.name === 'TimeoutError') {

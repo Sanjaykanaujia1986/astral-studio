@@ -9,6 +9,7 @@ import { lazy, Suspense, useState, type JSX } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useTranslator, type MessageKey } from '@astro/i18n';
 import { MomentCard, useMomentChart } from './MomentCard.js';
+import { PriceSourceBar } from './PriceSourceBar.js';
 
 const ResearchPanel = lazy(() => import('../ResearchPanel.js').then((m) => ({ default: m.ResearchPanel })));
 const VenusCombustionTab = lazy(() => import('./VenusCombustionTab.js').then((m) => ({ default: m.VenusCombustionTab })));
@@ -40,6 +41,7 @@ export function FinancialAstrologyPanel(): JSX.Element {
         <strong>{t('fa.disclaimer.heading')}</strong> {t('fa.disclaimer.body')}
       </div>
       <MomentCard {...at} />
+      <PriceSourceBar />
       <div role="tablist" aria-label={t('fa.tabs')} className="flex flex-wrap gap-1 border-b as-border-hair">
         {TABS.map((x) => (
           <button key={x} role="tab" type="button" id={`fa-tab-${x}`} aria-selected={tab === x} aria-controls={`fa-panel-${x}`}

@@ -6,6 +6,7 @@
  * of five-minute bars, so an older day has no intraday price and says so.
  */
 import { create } from 'zustand';
+import { onPriceSourceChange, pricesFetch } from './priceSource.js';
 
 export interface IntradayBar {
   readonly open: number;
@@ -88,7 +89,7 @@ export const useIntraday = create<State>((set) => ({
     };
     for (const symbol of todo) {
       try {
-        const response = await fetch(`/api/prices?symbol=${encodeURIComponent(symbol)}&interval=5m`);
+        const response = await pricesFetch(`symbol=${encodeURIComponent(symbol)}&interval=5m`);
         const body = (await response.json().catch(() => ({}))) as { csv?: unknown; error?: unknown };
         if (!response.ok || typeof body.csv !== 'string') {
           done(symbol, { error: typeof body.error === 'string' ? body.error : response.status === 401 || response.status === 403 ? 'SIGN_IN_REQUIRED' : 'PROVIDER_UNAVAILABLE' });
@@ -115,3 +116,6 @@ export function dayRange(bars: IntradayBars, date: string): { readonly open: num
   }
   return { open: bars.get(keys[0]!)!.open, high, low };
 }
+
+// A new price source or token: the next look fetches again (0.73).
+onPriceSourceChange(() => useIntraday.setState({ bars: {}, errors: {} }));

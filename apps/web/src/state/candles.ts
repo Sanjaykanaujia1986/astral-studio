@@ -9,6 +9,7 @@
  */
 import { create } from 'zustand';
 import type { Bar } from '@astro/research';
+import { onPriceSourceChange, pricesFetch } from './priceSource.js';
 
 export interface Candle {
   /** `YYYY-MM-DD` for a day or longer, `YYYY-MM-DD HH:MM` on the exchange's clock for intraday. */
@@ -161,7 +162,7 @@ export const useCandles = create<State>((set, get) => ({
     set((s) => ({ busy: { ...s.busy, [key]: true } }));
     let result: { candles: Candle[] } | { error: string };
     try {
-      const response = await fetch(`/api/prices?symbol=${encodeURIComponent(symbol)}&interval=${interval}`);
+      const response = await pricesFetch(`symbol=${encodeURIComponent(symbol)}&interval=${interval}`);
       const body = (await response.json().catch(() => ({}))) as { csv?: unknown; error?: unknown };
       if (!response.ok || typeof body.csv !== 'string') {
         result = { error: typeof body.error === 'string' ? body.error : response.status === 401 || response.status === 403 ? 'SIGN_IN_REQUIRED' : 'PROVIDER_UNAVAILABLE' };
@@ -183,3 +184,6 @@ export const useCandles = create<State>((set, get) => ({
     });
   },
 }));
+
+// A new price source or token: the next look fetches again (0.73).
+onPriceSourceChange(() => useCandles.setState({ data: {}, errors: {} }));

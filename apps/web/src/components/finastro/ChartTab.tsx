@@ -20,6 +20,7 @@ import { getProvider } from '../../lib/engine.js';
 import { useInstrumentData } from '../../state/instrumentData.js';
 import { useMoment } from '../../state/moment.js';
 import { useSticky } from '../../state/sticky.js';
+import { usePriceSource } from '../../state/priceSource.js';
 import { candleJd, candlesFor, clockSeconds, dailyCandles, SOURCE, STEP_HOURS, TIMEFRAMES, useCandles, type Candle, type Timeframe } from '../../state/candles.js';
 import { useJy } from '../vedic/shared.js';
 import { GRAHAS, LINE, PLANET_IDS, SLOW, degreeLabel, degreeLineData, tooFast, type PlanetId } from './planetLines.js';
@@ -78,10 +79,18 @@ export function ChartTab(): JSX.Element {
   const intraError = useCandles((s) => s.errors[key]);
   const fetchIntra = useCandles((s) => s.fetch);
 
+  // A new price source or token (0.73): a daily series fetched before it is fetched again from the new one.
+  const priceChangedAt = usePriceSource((s) => s.changedAt);
+  const priceSource = usePriceSource((s) => s.source);
+  const hasToken = usePriceSource((s) => s.savedAt !== null);
+  const priceFallback = usePriceSource((s) => s.fallback);
   useEffect(() => {
-    if (source === '1d') { if (!useInstrumentData.getState().datasets[pick] && !useInstrumentData.getState().busy[pick]) void fetchDaily(pick, symbol); }
-    else void fetchIntra(symbol, source);
-  }, [pick, symbol, source, fetchDaily, fetchIntra]);
+    if (source === '1d') {
+      const st = useInstrumentData.getState(); const ds = st.datasets[pick];
+      const stale = !ds || (ds.origin === 'provider' && Date.parse(ds.importedAt) < priceChangedAt);
+      if (stale && !st.busy[pick]) void fetchDaily(pick, symbol);
+    } else void fetchIntra(symbol, source);
+  }, [pick, symbol, source, fetchDaily, fetchIntra, priceChangedAt]);
   const refresh = (): void => { if (source === '1d') void fetchDaily(pick, symbol); else void fetchIntra(symbol, source, true); };
 
   const busy = intraday ? intraBusy : dailyBusy;
@@ -333,7 +342,7 @@ export function ChartTab(): JSX.Element {
           {busy && candles.length === 0 ? <p role="status" className="absolute left-3 top-3 text-sm as-text-muted">{t('fa.ch.loading')}</p> : null}
           {!busy && !error && candles.length === 0 ? <p className="absolute left-3 top-3 text-sm as-text-muted">{t('fa.ch.empty', { code })}</p> : null}
         </div>
-        <p className="text-xs as-text-muted">{t(`fa.ch.source.${source}` as MessageKey)} {t('fa.ch.how')}</p>
+        <p className="text-xs as-text-muted">{priceSource === 'indmoney' && hasToken && !priceFallback ? t('fa.ch.sourceInd') : t(`fa.ch.source.${source}` as MessageKey)} {t('fa.ch.how')}</p>
         {drawn.length > 0 ? (
           <p className="text-xs as-text-muted">
             {t(intraday ? 'fa.ch.planetsWhen.intraday' : 'fa.ch.planetsWhen.daily', { zodiac: zodiacText, node: t(`nodeType.${moment.settings.nodeType}` as MessageKey) })}{' '}

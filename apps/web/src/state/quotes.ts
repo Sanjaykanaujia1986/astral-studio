@@ -5,6 +5,7 @@
  * symbols, only for the rows on screen, and not again within a minute.
  */
 import { create } from 'zustand';
+import { onPriceSourceChange, pricesFetch } from './priceSource.js';
 
 export interface Quote {
   readonly price: number;
@@ -32,7 +33,7 @@ export const useQuotes = create<State>((set, get) => ({
       const batch = wanted.slice(i, i + BATCH);
       void (async () => {
         try {
-          const res = await fetch(`/api/prices?quotes=${batch.map(encodeURIComponent).join(',')}`);
+          const res = await pricesFetch(`quotes=${batch.map(encodeURIComponent).join(',')}`);
           const body = (await res.json().catch(() => null)) as { quotes?: Record<string, Quote> } | null;
           if (!res.ok || !body?.quotes) throw new Error('quotes');
           set({ quotes: { ...get().quotes, ...body.quotes } });
@@ -50,3 +51,6 @@ export function resetQuotes(): void {
   askedAt.clear();
   useQuotes.setState({ quotes: {} });
 }
+
+// A new price source or token: the percentages are asked for again (0.73).
+onPriceSourceChange(resetQuotes);

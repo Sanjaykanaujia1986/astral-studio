@@ -19,6 +19,7 @@ import {
   type MarketDataProvider,
   type ProviderDescription,
 } from '@astro/research';
+import { pricesFetch } from '../state/priceSource.js';
 
 /*
  * The upstream is the DEPLOYMENT's choice, set by MARKET_DATA_PROVIDER, so
@@ -53,7 +54,7 @@ export const apiProvider: MarketDataProvider = {
   describe: DESCRIPTION,
 
   async fetchDaily(symbol: string): Promise<FetchedBars> {
-    const response = await fetch(`/api/prices?symbol=${encodeURIComponent(symbol)}`);
+    const response = await pricesFetch(`symbol=${encodeURIComponent(symbol)}`);
     if (!response.ok) await readError(response, 'PROVIDER_UNAVAILABLE');
 
     let payload: { csv?: unknown; provider?: unknown; firstTrade?: unknown };

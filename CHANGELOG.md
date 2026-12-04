@@ -2,6 +2,12 @@
 
 Newest first.
 
+## 0.73.0 — 2026-12-04
+- NEW: **Prices from Yahoo or INDmoney.** A "Prices from" switch above the Financial astrology tabs chooses Yahoo (as before) or INDmoney. With INDmoney, paste your own INDstocks access token: the app checks it with INDmoney and keeps it only if it works. The price chart, the market diary, the signal study's fetched series and the index and stock percentages then come from INDmoney: daily candles as far back as INDmoney has them, 5-minute candles for about the last 84 days and hourly for about the last 180 days, on the exchange's clock.
+- The token stays in this browser. It goes only to this app's own server, in a request header (never in an address), with each price request, and from there only to INDmoney; it is not stored on the server, not logged, and not shown again on screen. INDmoney ends every token at 07:00 IST, so a token from before then is dropped by itself; Change token and Remove token are beside the switch.
+- Where INDmoney cannot answer (a symbol it does not carry, such as COMEX gold; a refused or missing token; INDmoney not answering) those prices come from Yahoo instead, and a line under the switch says so and why.
+- Changing the source or the token fetches the prices on screen again from the new source.
+
 ## 0.72.0 — 2026-12-04
 - NEW: **On/off switch for the planet lines on the Price chart.** "Planets on the chart" is now a switch. Off takes every planet line, the 0° to 360° scale, the planet positions above the chart and the planet notes away, and no planet positions are worked out, so the chart is plain candles again. On brings back the planets you had chosen. The switch is remembered, and says On or Off in words.
 

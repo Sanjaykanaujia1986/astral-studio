@@ -36,6 +36,7 @@ import { useInstrumentData } from '../../state/instrumentData.js';
 import { useIntraday, priceAt, dayRange, type IntradayBars } from '../../state/intraday.js';
 import { momentJdOn, useMoment, validTime } from '../../state/moment.js';
 import { useSticky, isBool, isDate, isTime, oneOf } from '../../state/sticky.js';
+import { usePriceSource } from '../../state/priceSource.js';
 import type { Sheet } from '../../lib/exporter.js';
 import { useJy } from '../vedic/shared.js';
 import { DatasetCard, ExportBar, FIELD, BUTTON, TD, TH, CARD, daysBefore } from './shared.js';
@@ -154,12 +155,16 @@ export function DailySheetTab(): JSX.Element {
     if (missing.length > 0) void five.fetch(missing);
   };
   // The prices this page needs load without a button press: on opening, and for each new choice.
-  const loadedFor = useRef('');
+  // A new price source or token (0.73) fetches everything again from it.
+  const generation = usePriceSource((s) => s.generation);
+  const loadedFor = useRef({ pick: '', generation: -1 });
   useEffect(() => {
-    if (loadedFor.current === pick) return;
-    loadedFor.current = pick;
-    loadPrices(false);
-  }, [pick]); // eslint-disable-line react-hooks/exhaustive-deps
+    const last = loadedFor.current;
+    if (last.pick === pick && last.generation === generation) return;
+    const fresh = last.generation !== -1 && last.generation !== generation;
+    loadedFor.current = { pick, generation };
+    loadPrices(fresh);
+  }, [pick, generation]); // eslint-disable-line react-hooks/exhaustive-deps
   const loadingPrices = intraday.busy || tiles.some((id) => dailyBusy[id]);
   /** The first and last day the 5-minute prices cover, for the status line and the too-old note. */
   const fiveSpan = useMemo(() => {

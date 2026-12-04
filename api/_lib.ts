@@ -49,7 +49,7 @@ function corsHeaders(request: Request): Record<string, string> {
   return {
     'Access-Control-Allow-Origin': origin,
     'Access-Control-Allow-Methods': 'GET, POST, DELETE, OPTIONS',
-    'Access-Control-Allow-Headers': 'content-type, x-astro-owner',
+    'Access-Control-Allow-Headers': 'content-type, x-astro-owner, x-indmoney-token',
     'Access-Control-Max-Age': '600',
     Vary: 'Origin',
   };
