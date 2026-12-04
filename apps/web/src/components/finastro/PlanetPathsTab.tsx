@@ -22,7 +22,8 @@ import { getProvider } from '../../lib/engine.js';
 import { usePageMode } from '../../lib/chart-theme.js';
 import type { Sheet } from '../../lib/exporter.js';
 import { momentJd, momentJdOn, useMoment, validDate, type CalcMoment, type MomentPlace } from '../../state/moment.js';
-import { useSticky, isDate } from '../../state/sticky.js';
+import { useSticky, isBool, isDate } from '../../state/sticky.js';
+import { useChartLink, type ChartView } from '../../state/chartLink.js';
 import { useJy } from '../vedic/shared.js';
 import { ExportBar, FIELD, BUTTON, TH, TD, CARD, daysBefore, msOfJd } from './shared.js';
 import { GRAHAS, LINE, PLANET_IDS, SLOW, tooFast, type PlanetId } from './planetLines.js';
@@ -157,7 +158,26 @@ export function rangeFor(moment: Pick<CalcMoment, 'time' | 'place'>, from: strin
  * Also shown in Gann Lab under the planetary projection (0.67), where its heading takes that page's style.
  * Both share the calculation moment and the remembered planets and dates.
  */
-export function PlanetPathsTab({ headingClass = 'font-semibold' }: { readonly headingClass?: string } = {}): JSX.Element {
+/** The finest step each candle size allows, then coarser ones should the finest pass the point cap (0.74). */
+const FOLLOW_STEPS: Readonly<Record<ChartView['tf'], readonly StepChoice[]>> = {
+  '5m': ['5m', '15m', '1h', '1d', 'auto'], '15m': ['15m', '1h', '1d', 'auto'], '1h': ['1h', '1d', 'auto'],
+  '1D': ['1d', 'auto'], '1W': ['auto'], '1M': ['auto'],
+};
+
+/**
+ * What the chart draws when it follows the Price chart (0.74): the days in
+ * view there, at the step of its candles, or the next coarser step that keeps
+ * a line within the point cap.
+ */
+export function followRange(moment: Pick<CalcMoment, 'time' | 'place'>, view: ChartView): { from: string; to: string; step: StepChoice } {
+  const step = FOLLOW_STEPS[view.tf].find((s) => {
+    const r = rangeFor(moment, view.from, view.to, s);
+    return r.ok && r.points <= MAX_POINTS;
+  }) ?? 'auto';
+  return { from: view.from, to: view.to, step };
+}
+
+export function PlanetPathsTab({ headingClass = 'font-semibold', linkable = true }: { readonly headingClass?: string; readonly linkable?: boolean } = {}): JSX.Element {
   const { t, n, d } = useTranslator();
   const uid = useId();
   const ids = { h: `${uid}h`, range: `${uid}range`, planets: `${uid}planets`, chart: `${uid}chart` };
@@ -167,13 +187,29 @@ export function PlanetPathsTab({ headingClass = 'font-semibold' }: { readonly he
   const zone = moment.place.timezone;
 
   // What was last entered here is kept in this browser (0.63).
-  const [from, setFrom] = useSticky('planets.from', () => daysBefore(moment.date, 183), isDate);
-  const [to, setTo] = useSticky('planets.to', () => addDays(moment.date, 183), isDate);
+  const [ownFrom, setOwnFrom] = useSticky('planets.from', () => daysBefore(moment.date, 183), isDate);
+  const [ownTo, setOwnTo] = useSticky('planets.to', () => addDays(moment.date, 183), isDate);
   const [shown, setShown] = useSticky<readonly PlanetId[]>('planets.shown', PLANET_IDS,
     (v) => Array.isArray(v) && v.every((x) => (PLANET_IDS as readonly unknown[]).includes(x)));
   const [focus, setFocus] = useState<PlanetId | null>(null);
 
-  const [step, setStep] = useSticky<StepChoice>('planets.step', 'auto', (v) => (STEPS as readonly unknown[]).includes(v));
+  const [ownStep, setOwnStep] = useSticky<StepChoice>('planets.step', 'auto', (v) => (STEPS as readonly unknown[]).includes(v));
+
+  // Following the Price chart (0.74): its days in view, until a date, step or range is chosen here.
+  const view = useChartLink((s) => s.view);
+  const [follow, setFollow] = useSticky('planets.follow', true, isBool);
+  const linked = linkable && follow && view ? followRange(moment, view) : null;
+  const from = linked?.from ?? ownFrom;
+  const to = linked?.to ?? ownTo;
+  const step = linked?.step ?? ownStep;
+  /** Stops following, starting from what is on screen now. */
+  const unfollow = (): void => {
+    if (linked) { setOwnFrom(linked.from); setOwnTo(linked.to); setOwnStep(linked.step); }
+    if (follow) setFollow(false);
+  };
+  const setFrom = (v: string): void => { unfollow(); setOwnFrom(v); };
+  const setTo = (v: string): void => { unfollow(); setOwnTo(v); };
+  const setStep = (v: StepChoice): void => { unfollow(); setOwnStep(v); };
 
   const name = (id: PlanetId): string => (id === 'rahu' || id === 'ketu' ? gn(id) : t(`body.${id}` as MessageKey));
   const range = rangeFor(moment, from, to, step);
@@ -315,7 +351,7 @@ export function PlanetPathsTab({ headingClass = 'font-semibold' }: { readonly he
         : stepHours === 24 ? t('fa.pl.step.day') : t('fa.pl.step.days', { n: stepHours / 24 });
   const zodiacText = moment.settings.zodiac.kind === 'tropical' ? t('zodiac.tropical') : `${t('zodiac.sidereal')} · ${t(`ayanamsha.${moment.settings.zodiac.ayanamsha}` as MessageKey)}`;
 
-  const setRange = (half: number): void => { setFrom(daysBefore(moment.date, half)); setTo(addDays(moment.date, half)); };
+  const setRange = (half: number): void => { unfollow(); setOwnFrom(daysBefore(moment.date, half)); setOwnTo(addDays(moment.date, half)); };
   const toggle = (id: PlanetId): void => setShown((s) => (s.includes(id) ? s.filter((x) => x !== id) : PLANET_IDS.filter((x) => x === id || s.includes(x))));
 
   // The table and the export: every sample, every planet.
@@ -353,6 +389,26 @@ export function PlanetPathsTab({ headingClass = 'font-semibold' }: { readonly he
             </div>
           </div>
         </div>
+        {linkable ? (
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+            {/* A switch that names its state in words; the note says what is followed. */}
+            <button type="button" role="switch" aria-checked={follow} aria-labelledby={`${uid}follow`} onClick={() => setFollow(!follow)}
+              className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-full pr-2 font-medium">
+              <span id={`${uid}follow`}>{t('fa.pl.follow')}</span>
+              <span aria-hidden="true" className="relative inline-block h-6 w-11 shrink-0 rounded-full border transition-colors duration-150"
+                style={{ background: follow ? 'var(--as-accent)' : 'var(--as-raised)', borderColor: follow ? 'var(--as-accent)' : 'var(--as-border-strong)' }}>
+                <span className="absolute top-[2px] h-[18px] w-[18px] rounded-full shadow transition-[left] duration-150"
+                  style={{ left: follow ? 'calc(100% - 20px)' : '2px', background: follow ? 'var(--as-surface)' : 'var(--as-ink-muted)' }} />
+              </span>
+              <span className={`min-w-[2.5em] text-left ${follow ? '' : 'as-text-muted'}`}>{t(follow ? 'fa.ch.overlayOn' : 'fa.ch.overlayOff')}</span>
+            </button>
+            <p className="text-xs as-text-muted" aria-live="polite">
+              {!follow ? t('fa.pl.followOff') : view
+                ? t('fa.pl.following', { chart: view.label, from: d(`${view.from}T00:00:00Z`, { timeZone: 'UTC', dateStyle: 'medium' }), to: d(`${view.to}T00:00:00Z`, { timeZone: 'UTC', dateStyle: 'medium' }) })
+                : t('fa.pl.followNone')}
+            </p>
+          </div>
+        ) : null}
         {!range.ok ? <p role="alert" className="text-xs text-red-700 dark:text-red-400">{t('fa.pl.badRange')}</p> : null}
         {tooMany ? (
           <p role="alert" className="text-xs text-red-700 dark:text-red-400">

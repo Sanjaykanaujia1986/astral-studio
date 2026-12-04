@@ -2,6 +2,10 @@
 
 Newest first.
 
+## 0.74.0 — 2026-12-04
+- NEW: **Planet degrees follows the Price chart.** A "Follow the price chart" switch on the Planet degrees tab (on by default) makes it show the same days as the candles in view on the Price chart: zoom or scroll the price chart, or change the symbol or candle size, and the planet chart shows those days next time you look. Points come at the candles' own step (5 minutes, 15 minutes, an hour or a day), or the next coarser step where the finest would pass the 12,000-point limit; weekly and monthly candles use the automatic step. A note says which chart and dates are followed.
+- Choosing a date, a step or a range on the Planet degrees tab stops following, starting from the days that were on screen; the switch turns it back on. The copy in Gann Lab keeps its own dates.
+
 ## 0.73.0 — 2026-12-04
 - NEW: **Prices from Yahoo or INDmoney.** A "Prices from" switch above the Financial astrology tabs chooses Yahoo (as before) or INDmoney. With INDmoney, paste your own INDstocks access token: the app checks it with INDmoney and keeps it only if it works. The price chart, the market diary, the signal study's fetched series and the index and stock percentages then come from INDmoney: daily candles as far back as INDmoney has them, 5-minute candles for about the last 84 days and hourly for about the last 180 days, on the exchange's clock.
 - The token stays in this browser. It goes only to this app's own server, in a request header (never in an address), with each price request, and from there only to INDmoney; it is not stored on the server, not logged, and not shown again on screen. INDmoney ends every token at 07:00 IST, so a token from before then is dropped by itself; Change token and Remove token are beside the switch.

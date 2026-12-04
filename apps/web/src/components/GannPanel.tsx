@@ -1027,7 +1027,7 @@ export function GannPanel(): JSX.Element {
 
       {/* ------------------------------------------- planet degrees over time (0.67) */}
       <Suspense fallback={<p className="as-body as-text-muted" role="status">{t('fa.pl.working')}</p>}>
-        <PlanetPathsTab headingClass="as-h2" />
+        <PlanetPathsTab headingClass="as-h2" linkable={false} />
       </Suspense>
 
       {/* ------------------------------------------- time counts */}

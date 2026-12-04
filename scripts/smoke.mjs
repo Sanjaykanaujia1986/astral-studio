@@ -207,6 +207,7 @@ if (bundle) {
     ['planets on the price chart (0.71)', 'fa.ch.planetsScale'],
     ['planet lines on/off switch (0.72)', 'fa.ch.overlayOff'],
     ['Yahoo or INDmoney prices (0.73)', 'x-indmoney-token'],
+    ['planet degrees follow the price chart (0.74)', 'fa.pl.following'],
     // AGPL §13: the source offer must reach the served bundle, not just the repo.
     ['licence notice', 'Affero'],
   ]) {

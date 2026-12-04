@@ -21,6 +21,7 @@ import { useInstrumentData } from '../../state/instrumentData.js';
 import { useMoment } from '../../state/moment.js';
 import { useSticky } from '../../state/sticky.js';
 import { usePriceSource } from '../../state/priceSource.js';
+import { daysInView, useChartLink } from '../../state/chartLink.js';
 import { candleJd, candlesFor, clockSeconds, dailyCandles, SOURCE, STEP_HOURS, TIMEFRAMES, useCandles, type Candle, type Timeframe } from '../../state/candles.js';
 import { useJy } from '../vedic/shared.js';
 import { GRAHAS, LINE, PLANET_IDS, SLOW, degreeLabel, degreeLineData, tooFast, type PlanetId } from './planetLines.js';
@@ -140,6 +141,8 @@ export function ChartTab(): JSX.Element {
   const [hover, setHover] = useState<number | null>(null);
   const candlesRef = useRef<readonly Candle[]>([]);
   candlesRef.current = candles;
+  const viewRef = useRef({ tf, label: '' });
+  viewRef.current = { tf, label: `${pickerCode(pick)} · ${tf}` };
   useEffect(() => {
     const el = host.current;
     if (!el) return undefined;
@@ -167,8 +170,17 @@ export function ChartTab(): JSX.Element {
       const i = param.logical === undefined || param.point === undefined ? null : Math.round(param.logical);
       setHover(i !== null && i >= 0 && i < candlesRef.current.length ? i : null);
     });
+    // The days in view, for the Planet degrees chart to follow (0.74), once a zoom or scroll has settled.
+    let settle: ReturnType<typeof setTimeout> | undefined;
+    chart.timeScale().subscribeVisibleLogicalRangeChange((r) => {
+      clearTimeout(settle);
+      settle = setTimeout(() => {
+        const days = r ? daysInView(candlesRef.current, viewRef.current.tf, r.from, r.to) : null;
+        useChartLink.getState().publish(days ? { ...days, tf: viewRef.current.tf, label: viewRef.current.label } : null);
+      }, 400);
+    });
     chartRef.current = { chart, price, volume, lines };
-    return () => { chart.remove(); chartRef.current = null; };
+    return () => { clearTimeout(settle); chart.remove(); chartRef.current = null; useChartLink.getState().publish(null); };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
@@ -191,6 +203,16 @@ export function ChartTab(): JSX.Element {
     c.volume.applyOptions({ color: muted });
     for (const id of PLANET_IDS) c.lines[id].applyOptions({ color: LINE[id][mode], title: gshort(id) });
   }, [mode, gshort]);
+
+  // New candles in the same view (another symbol of the same length) send no range event: publish anyway.
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      const r = chartRef.current?.chart.timeScale().getVisibleLogicalRange();
+      const days = r ? daysInView(candles, tf, r.from, r.to) : null;
+      useChartLink.getState().publish(days ? { ...days, tf, label: `${pickerCode(pick)} · ${tf}` } : null);
+    }, 450);
+    return () => clearTimeout(timer);
+  }, [candles, tf, pick]);
 
   // The planet lines: cut where a planet passes 0°/360°, so no line runs up or down across the chart.
   useEffect(() => {
