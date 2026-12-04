@@ -2,6 +2,9 @@
 
 Newest first.
 
+## 0.75.0 — 2026-12-04
+- FIX: **The Price chart's price scale now fits each new stock.** Once the price scale had been dragged or zoomed by hand, it stopped fitting itself and kept that range for the next stock or candle size, so a new stock could be drawn off the chart (TCS at 2,546 on INFY's 1,100 to 1,900). Choosing another stock or candle size now fits the scale to the new prices; a scale set by hand still holds while you stay on the same stock.
+
 ## 0.74.0 — 2026-12-04
 - NEW: **Planet degrees follows the Price chart.** A "Follow the price chart" switch on the Planet degrees tab (on by default) makes it show the same days as the candles in view on the Price chart: zoom or scroll the price chart, or change the symbol or candle size, and the planet chart shows those days next time you look. Points come at the candles' own step (5 minutes, 15 minutes, an hour or a day), or the next coarser step where the finest would pass the 12,000-point limit; weekly and monthly candles use the automatic step. A note says which chart and dates are followed.
 - Choosing a date, a step or a range on the Planet degrees tab stops following, starting from the days that were on screen; the switch turns it back on. The copy in Gann Lab keeps its own dates.

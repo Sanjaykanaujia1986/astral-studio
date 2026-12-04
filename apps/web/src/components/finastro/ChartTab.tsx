@@ -139,6 +139,8 @@ export function ChartTab(): JSX.Element {
   const host = useRef<HTMLDivElement>(null);
   const chartRef = useRef<{ chart: IChartApi; price: ISeriesApi<'Candlestick'>; volume: ISeriesApi<'Histogram'>; lines: Lines } | null>(null);
   const [hover, setHover] = useState<number | null>(null);
+  /** The stock and candle size the price scale was last fitted for. */
+  const fittedFor = useRef('');
   const candlesRef = useRef<readonly Candle[]>([]);
   candlesRef.current = candles;
   const viewRef = useRef({ tf, label: '' });
@@ -237,6 +239,14 @@ export function ChartTab(): JSX.Element {
     const tint = (colour: string): string => colour.startsWith('#') && colour.length === 7 ? `${colour}66` : colour;
     c.volume.setData(hasVolume ? candles.map((x) => ({ time: chartTime(x, intraday), value: x.volume ?? 0, color: tint(x.close >= x.open ? up : down) })) : []);
     if (candles.length > 0) c.chart.timeScale().setVisibleLogicalRange({ from: Math.max(0, candles.length - IN_VIEW[tf]), to: candles.length + 3 });
+    // A price scale dragged or zoomed by hand stops fitting itself, and kept the last stock's range for the
+    // next one (0.75: TCS drawn on INFY's 1,100 to 1,900). Another stock or candle size fits afresh.
+    const shownAs = `${key}|${tf}|scale-fit`;
+    if (shownAs !== fittedFor.current) {
+      fittedFor.current = shownAs;
+      c.price.priceScale().applyOptions({ autoScale: true });
+      c.chart.priceScale('left').applyOptions({ autoScale: true });
+    }
     setHover(null);
   }, [candles, intraday, hasVolume, tf, mode]);
 

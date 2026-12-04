@@ -208,6 +208,7 @@ if (bundle) {
     ['planet lines on/off switch (0.72)', 'fa.ch.overlayOff'],
     ['Yahoo or INDmoney prices (0.73)', 'x-indmoney-token'],
     ['planet degrees follow the price chart (0.74)', 'fa.pl.following'],
+    ['price scale refits for a new stock (0.75)', '|scale-fit'],
     // AGPL §13: the source offer must reach the served bundle, not just the repo.
     ['licence notice', 'Affero'],
   ]) {
