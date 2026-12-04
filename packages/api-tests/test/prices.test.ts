@@ -232,6 +232,20 @@ describe('GET /api/prices?interval=5m (0.57)', () => {
     delete process.env.MARKET_DATA_KEY;
     expect(seen).toHaveLength(1);
   });
+
+  it('serves hourly bars too, for about two years (0.69)', async () => {
+    const seen: string[] = [];
+    vi.stubGlobal('fetch', async (url: string) => { seen.push(url); return new Response(chart('Asia/Kolkata', [at('2026-10-08T03:45:00Z')], [1234]), { status: 200 }); });
+    process.env.MARKET_DATA_PROVIDER = 'yahoo';
+    const res = await get('/api/prices?symbol=%5ENSEI&interval=1h', admin);
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { csv: string; interval: string };
+    expect(body.interval).toBe('1h');
+    expect(body.csv).toContain('2026-10-08 09:15,1234');
+    expect(seen[0]).toContain('interval=60m');
+    expect(seen[0]).toContain('range=730d');
+    expect((await get('/api/prices?symbol=%5ENSEI&interval=toString', admin)).status).toBe(400);
+  });
 });
 
 describe('GET /api/prices?quotes= (0.60)', () => {

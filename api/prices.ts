@@ -63,6 +63,10 @@
  * read a price at 15:15 IST. Any other interval, or another provider, is
  * INTERVAL_UNSUPPORTED rather than daily bars passed off as intraday.
  *
+ * `interval=1h` (0.69), for the price chart: hourly bars in the same shape,
+ * as far back as Yahoo keeps them (about two years). Each bar is stamped with
+ * its start, so an NSE session reads 09:15, 10:15 … 15:15.
+ *
  * ## The day's change for a list (0.60)
  *
  *   GET /api/prices?quotes=^NSEI,TCS.NS,…   (at most 20 symbols)
@@ -420,10 +424,17 @@ async function quotes(request: Request, provider: string, raw: string): Promise<
   return json(request, { provider, quotes: parsed }, 200, { 'cache-control': 'private, max-age=60' });
 }
 
+/** Intraday intervals this route serves: Yahoo's range and interval names for each. */
+const INTRADAY: Readonly<Record<string, { readonly range: string; readonly yahoo: string; readonly notice: string }>> = {
+  '5m': { range: '60d', yahoo: '5m', notice: 'Five-minute bars for about the last 60 days only.' },
+  '1h': { range: '730d', yahoo: '60m', notice: 'Hourly bars for about the last two years only.' },
+};
+
 async function intraday(request: Request, provider: string, symbol: string, interval: string): Promise<Response> {
-  if (interval !== '5m' || provider !== 'yahoo') throw new HttpError(400, 'INTERVAL_UNSUPPORTED');
+  const spec = Object.prototype.hasOwnProperty.call(INTRADAY, interval) ? INTRADAY[interval]! : null;
+  if (!spec || provider !== 'yahoo') throw new HttpError(400, 'INTERVAL_UNSUPPORTED');
   const response = await fetch(
-    `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?range=60d&interval=5m`,
+    `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?range=${spec.range}&interval=${spec.yahoo}`,
     { signal: AbortSignal.timeout(10_000), headers: { accept: 'application/json', 'user-agent': UA } },
   );
   if (response.status === 404) throw new HttpError(404, 'SYMBOL_NOT_FOUND');
@@ -432,7 +443,7 @@ async function intraday(request: Request, provider: string, symbol: string, inte
   if (csv === null) throw new HttpError(404, 'SYMBOL_NOT_FOUND');
   return json(request, {
     symbol, provider, interval, csv,
-    notice: `Fetched server-side from ${provider}. Five-minute bars for about the last 60 days only.`,
+    notice: `Fetched server-side from ${provider}. ${spec.notice}`,
   }, 200, { 'cache-control': 'private, max-age=300' });
 }
 

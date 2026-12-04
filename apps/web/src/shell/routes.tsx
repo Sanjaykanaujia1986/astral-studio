@@ -456,6 +456,10 @@ export function SettingsRoute(): JSX.Element {
       <section className="as-card">
         <h2 className="as-h2">{t('licence.heading')}</h2>
         <p className="as-body">{t('licence.body')}</p>
+        <p className="as-body mt-2">
+          {t('licence.thirdParty')}{' '}
+          <a className="underline" href="https://www.tradingview.com/" rel="noreferrer">tradingview.com</a>
+        </p>
         {BRAND.sourceUrl ? (
           <p className="mt-2">
             <a className="as-button-secondary" href={BRAND.sourceUrl} rel="noreferrer">
