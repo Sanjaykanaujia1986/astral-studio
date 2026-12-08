@@ -36,6 +36,7 @@ import {
 import { localDateOf, momentJd, useMoment } from '../state/moment.js';
 import { MomentCard, useMomentChart } from './finastro/MomentCard.js';
 import { PriceSourceBar } from './finastro/PriceSourceBar.js';
+import { FigureViewport } from './gann/FigureViewport.js';
 /** The planets' degrees against time (0.67), loaded only when this page is opened. */
 const PlanetPathsTab = lazy(() => import('./finastro/PlanetPathsTab.js').then((m) => ({ default: m.PlanetPathsTab })));
 import { getProvider } from '../lib/engine.js';
@@ -548,11 +549,11 @@ export function GannPanel(): JSX.Element {
           </div>
         ) : null}
 
-        <div ref={layoutRef} className="overflow-x-auto">
-        {layout === 'square' && square ? (
+        <FigureViewport boxRef={layoutRef}>{(zoom) => (layout === 'square' && square ? (
           <SquareOfNineFigure
             square={square}
             size={520}
+            zoom={zoom}
             marks={[
               ...marks,
               ...squareNotes.map((note) => ({ value: note.value, label: note.text })),
@@ -566,6 +567,7 @@ export function GannPanel(): JSX.Element {
           <RadialLayoutFigure
             chart={(layout === 'circle' ? circle : polygon)!}
             size={520}
+            zoom={zoom}
             marks={[
               ...marks,
               ...squareNotes.map((note) => ({ value: note.value, label: note.text })),
@@ -574,8 +576,7 @@ export function GannPanel(): JSX.Element {
             decimals={decimals}
             className="mx-auto"
           />
-        ) : null}
-        </div>
+        ) : null)}</FigureViewport>
 
         <p className="mt-3">
           <button

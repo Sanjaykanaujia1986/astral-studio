@@ -25,7 +25,8 @@ import {
   type PolygonChart,
 } from '@astro/gann';
 import { useTranslator } from '@astro/i18n';
-import { wheelGeometry } from './wheel.js';
+import { polygonGeometry, wheelGeometry } from './wheel.js';
+import { figureStyle, type FigureZoom } from './zoom.js';
 import { placeOnOuterRing, rimTextWidth, type RimMark } from './rim.js';
 import { DegreeKey, PlanetTag, layoutDegreeKey, planetTagWidth } from './degreeKey.js';
 import { resolveTheme, type ChartTheme } from '../chart-wheel/theme.js';
@@ -37,7 +38,10 @@ export interface RadialMark {
 
 export interface RadialLayoutFigureProps {
   readonly chart: CircleChart | PolygonChart;
+  /** The smallest side to draw at; the figure grows past it so its numbers stay readable. */
   readonly size?: number;
+  /** How it is shown on the page: a zoom of its drawn size, or 'fit' to the box's width (0.80). */
+  readonly zoom?: FigureZoom;
   readonly theme?: Partial<ChartTheme>;
   readonly marks?: readonly RadialMark[];
   /** Angles to mark on the outermost ring, e.g. each planet's longitude, with a key below. None: no key is drawn. */
@@ -90,6 +94,7 @@ function place(chart: CircleChart | PolygonChart, radii: readonly number[]): rea
 export function RadialLayoutFigure({
   chart,
   size: wanted = 420,
+  zoom,
   theme,
   marks = [],
   degrees = [],
@@ -100,7 +105,9 @@ export function RadialLayoutFigure({
   const colours = resolveTheme(theme);
   // The wheel grows past the size asked for when its numbers would otherwise touch (0.54).
   const wheel = isPolygon(chart) ? null : wheelGeometry(chart, decimals, wanted);
-  const size = wheel?.size ?? wanted;
+  // The polygon grows with its rings the same way (0.80).
+  const poly = isPolygon(chart) ? polygonGeometry(chart, decimals, wanted) : null;
+  const size = wheel?.size ?? poly?.size ?? wanted;
   const half = size / 2;
   // Leave room for the outermost labels, which sit ON the outer radius.
   const scale = half * 0.86;
@@ -109,7 +116,7 @@ export function RadialLayoutFigure({
 
   const ringFont = 11;
   const hasDegrees = degrees.length > 0;
-  const fontSize = wheel?.fontSize ?? Math.max(7, Math.min(size * 0.026, 12));
+  const fontSize = wheel?.fontSize ?? poly?.fontSize ?? Math.max(7, Math.min(size * 0.026, 12));
 
   /*
    * Each planet: an outline round its value on the outermost ring, and its
@@ -187,7 +194,7 @@ export function RadialLayoutFigure({
       role="img"
       aria-label={label}
       // With planets in it the figure stays wide enough on a phone for their short names to be read; the box scrolls.
-      style={{ maxWidth: `${width}px`, ...(hasDegrees ? { minWidth: `${Math.round(width * 0.85)}px` } : {}), height: 'auto', display: 'block' }}
+      style={figureStyle(width, zoom, hasDegrees)}
       xmlns="http://www.w3.org/2000/svg"
     >
       <title>{label}</title>

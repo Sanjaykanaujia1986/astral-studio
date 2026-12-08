@@ -2,6 +2,10 @@
 
 Newest first.
 
+## 0.80.0 — 2026-12-08
+- FIX: **More rings no longer make the numbers too small to read.** The Square of Nine, the wheel and the polygon spiral were drawn at one fixed size, so every ring added made each number smaller (at 10 rings of five-digit prices about 7px). Each figure now grows with its rings so its numbers stay at reading size (12px) up to a very large figure; only beyond that do they shrink. The polygon also keeps its numbers apart at any number of sides and rings.
+- NEW: **Zoom for the Gann figures.** The figure sits in a box that scrolls both ways and can be dragged with the mouse. Above it: − and + zoom out and in (50% to 200%), the middle button shows the zoom and returns to 100% (reading size), and Fit shows the whole figure across the box, giving the size that works out to. The choice is remembered in this browser. Download SVG still saves the whole figure at full size.
+
 ## 0.79.0 — 2026-12-08
 - FIX: **The planets in the Square of Nine are easy to read again.** Their symbols and names were drawn very small across the top of the cell, on top of the cell's value. Now a cell with planets in it is tinted and outlined more strongly, the planets' symbols and names fill its top half in larger type, and the value sits in its bottom half in bold, so neither covers the other. Where several planets share a narrow cell, their names give way to their symbols, then the symbols are drawn a little smaller, and only then are the first few shown with how many more; pointing at the cell names them all.
 - The key under the square, wheel and polygon now shows "As" and "MC" in their boxes, which were empty because these points have no symbol.

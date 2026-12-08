@@ -26,10 +26,14 @@ import type { SquareOfNine, SquareCell } from '@astro/gann';
 import { resolveTheme, type ChartTheme } from '../chart-wheel/theme.js';
 import { placeInsideMarks, type RimMark } from './rim.js';
 import { DegreeKey, PlanetTag, layoutDegreeKey } from './degreeKey.js';
+import { FIGURE_MAX_SIZE, READABLE_FONT, figureStyle, type FigureZoom } from './zoom.js';
 
 export interface SquareOfNineFigureProps {
   readonly square: SquareOfNine;
+  /** The smallest side to draw at; the square grows past it so its numbers stay readable (0.80). */
   readonly size?: number;
+  /** How it is shown on the page: a zoom of its drawn size, or 'fit' to the box's width (0.80). */
+  readonly zoom?: FigureZoom;
   readonly theme?: Partial<ChartTheme>;
   /** Values to mark, e.g. prices projected from planetary longitudes. */
   readonly marks?: readonly { readonly value: number; readonly label: string }[];
@@ -72,7 +76,8 @@ function joinLabels(labels: readonly string[]): string {
 
 export function SquareOfNineFigure({
   square,
-  size = 520,
+  size: wanted = 520,
+  zoom,
   theme,
   marks = [],
   degrees = [],
@@ -83,6 +88,10 @@ export function SquareOfNineFigure({
   const { t: tr } = useTranslator();
   const colours = resolveTheme(theme);
   const { side } = square;
+  // Each cell wide enough for its value at reading size, so more rings make a bigger square, not smaller numbers (0.80).
+  const longest = Math.max(1, ...square.cells.map((c) => c.value.toFixed(decimals).length));
+  const readableCell = longest * 0.6 * READABLE_FONT + 10;
+  const size = Math.max(wanted, Math.min(FIGURE_MAX_SIZE, side * readableCell));
   const cellSize = size / side;
   const half = (side - 1) / 2;
 
@@ -138,7 +147,7 @@ export function SquareOfNineFigure({
       role="img"
       aria-label={tr('gann.square.aria', { side, origin: square.settings.originValue })}
       // With planets in it the figure stays wide enough on a phone for their short names to be read; the box scrolls.
-      style={{ maxWidth: `${width}px`, ...(hasDegrees ? { minWidth: `${Math.round(width * 0.85)}px` } : {}), height: 'auto', display: 'block' }}
+      style={figureStyle(width, zoom, hasDegrees)}
       xmlns="http://www.w3.org/2000/svg"
     >
       <title>{tr('gann.square.title', { origin: square.settings.originValue, step: square.settings.increment })}</title>

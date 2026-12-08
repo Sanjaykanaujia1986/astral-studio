@@ -228,6 +228,47 @@ describe('marks on the Square of Nine', () => {
     expect(svg).toContain('270°');
   });
 
+  it('grows the square and the polygon with their rings, so the numbers keep reading size (0.80)', async () => {
+    const { renderToStaticMarkup } = await import('react-dom/server');
+    const { buildSquare, buildPolygon, polygonPoint } = await import('@astro/gann');
+    const { SquareOfNineFigure } = await import('../src/gann/SquareOfNineFigure.js');
+    const { polygonGeometry } = await import('../src/gann/wheel.js');
+    const { figureStyle } = await import('../src/gann/zoom.js');
+    const sizeOf = (rings: number) => {
+      const svg = renderToStaticMarkup(<SquareOfNineFigure square={buildSquare({ originValue: 22650, increment: 1, rings })} />);
+      return Number(/viewBox="0 0 (\d+(?:\.\d+)?)/.exec(svg)![1]);
+    };
+    expect(sizeOf(2)).toBe(520);
+    // Ten rings of five-digit prices: 21 cells, each wide enough for 12px numbers.
+    expect(sizeOf(10)).toBeGreaterThanOrEqual(21 * (5 * 0.6 * 12 + 10) - 1e-6);
+    expect(sizeOf(20)).toBeGreaterThan(sizeOf(10));
+
+    for (const sides of [3, 4, 6, 8, 12]) {
+      for (const rings of [1, 5, 10, 20]) {
+        const chart = buildPolygon({ sides, rings, originValue: 25607 });
+        const g = polygonGeometry(chart, 0, 520);
+        expect(g.size).toBeLessThanOrEqual(3200.001);
+        const step = (g.size / 2) * 0.86 / rings;
+        const boxes = chart.cells.filter((c) => c.ring > 0).map((c) => {
+          const [x, y] = polygonPoint(c);
+          return { x: x * step, y: -y * step, w: c.value.toFixed(0).length * 0.6 * g.fontSize };
+        });
+        let touching = 0;
+        boxes.forEach((p, i) => {
+          for (let j = i + 1; j < boxes.length; j += 1) {
+            const q = boxes[j]!;
+            if (Math.abs(p.x - q.x) < (p.w + q.w) / 2 && Math.abs(p.y - q.y) < g.fontSize) touching += 1;
+          }
+        });
+        expect(touching, `${sides} sides, ${rings} rings`).toBe(0);
+        if (g.size < 3200) expect(g.fontSize).toBeCloseTo(12, 6);
+      }
+    }
+
+    expect(figureStyle(900, 'fit', true)).toMatchObject({ width: '100%', maxWidth: '900px' });
+    expect(figureStyle(900, 0.5, true)).toMatchObject({ width: '450px', maxWidth: 'none' });
+  });
+
   it('never lets two numbers on a wheel touch, at any divisions, turns or digits (0.54)', async () => {
     const { buildCircle } = await import('@astro/gann');
     const { wheelGeometry } = await import('../src/gann/wheel.js');
@@ -237,7 +278,7 @@ describe('marks on the Square of Nine', () => {
         for (const [originValue, decimals] of [[1, 0], [25607, 0], [25607.2, 2]] as const) {
           const chart = buildCircle({ divisions, turns, originValue });
           const g = wheelGeometry(chart, decimals, 520);
-          expect(g.size).toBeLessThanOrEqual(960.001);
+          expect(g.size).toBeLessThanOrEqual(3200.001);
           const boxes = chart.cells.map((c) => {
             const a = (c.angle * Math.PI) / 180; const r = g.radii[c.turn]!;
             return { x: r * Math.sin(a), y: -r * Math.cos(a), w: c.value.toFixed(decimals).length * 0.6 * g.fontSize };

@@ -61,7 +61,8 @@ export {
 } from './gann/plot.js';
 export { SquareOfNineFigure, type SquareOfNineFigureProps } from './gann/SquareOfNineFigure.js';
 export { type RimMark } from './gann/rim.js';
-export { wheelGeometry, WHEEL_SMALL_FONT, type WheelGeometry } from './gann/wheel.js';
+export { wheelGeometry, polygonGeometry, WHEEL_SMALL_FONT, type WheelGeometry } from './gann/wheel.js';
+export { figureStyle, FIGURE_MAX_SIZE, type FigureZoom } from './gann/zoom.js';
 export {
   RadialLayoutFigure, type RadialLayoutFigureProps, type RadialMark,
 } from './gann/RadialLayoutFigure.js';

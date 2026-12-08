@@ -191,6 +191,10 @@ ring's value nearest its degree (0° at the top, clockwise), outlined, with
 its drawn symbol and short name just outside the ring and a short line to the
 value; the same key follows. Before 0.78 these were ticks on a ring outside
 the figure. The square's cells and every key carry the drawn symbols too.
+Since 0.80 every figure is drawn large enough for its numbers to be 12px
+(each square cell as wide as its longest value; the polygon's ring step one
+number's diagonal along and across the rings), up to 3200 units, and the page
+zooms and scrolls it rather than shrinking the text.
 
 Longitudes come from `@astro/engine`, so they carry the same verified ephemeris,
 the same zodiac setting and the same fingerprint as every other number in the
