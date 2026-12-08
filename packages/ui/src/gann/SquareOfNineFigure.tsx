@@ -126,6 +126,8 @@ export function SquareOfNineFigure({
 
   const focusCell = focusValue === undefined ? undefined : nearestCell(square, focusValue);
   const fontSize = Math.min(cellSize * 0.3, 13);
+  // A cell with planets in it: their symbols and names in the top half, the value in the bottom half, both bold.
+  const tagFont = Math.min(cellSize * 0.3, 12);
 
   return (
     <svg
@@ -180,18 +182,18 @@ export function SquareOfNineFigure({
               y={py(cell.y)}
               width={cellSize}
               height={cellSize}
-              fill={fill}
-              fillOpacity={isFocus || marked ? 0.35 : 1}
+              fill={planets ? colours.aspects.hard : fill}
+              fillOpacity={planets ? 0.13 : isFocus || marked ? 0.35 : 1}
               stroke={onCross ? colours.ink : colours.faint}
               strokeWidth={onCross ? 1.2 : 0.6}
             />
             <text
               x={px(cell.x) + cellSize / 2}
-              y={py(cell.y) + cellSize / 2 + fontSize * 0.35}
+              y={planets ? py(cell.y) + cellSize * (marked ? 0.66 : 0.8) : py(cell.y) + cellSize / 2 + fontSize * 0.35}
               textAnchor="middle"
               fontSize={fontSize}
-              fill={onCross || isCentre ? colours.ink : colours.muted}
-              fontWeight={isCentre ? 600 : 400}
+              fill={planets || onCross || isCentre ? colours.ink : colours.muted}
+              fontWeight={planets ? 700 : isCentre ? 600 : 400}
             >
               {cell.value.toFixed(decimals)}
             </text>
@@ -210,18 +212,18 @@ export function SquareOfNineFigure({
               <g data-part="planets-in-cell">
                 <title>{planets.map((m) => m.label).join(', ')}</title>
                 <rect
-                  x={px(cell.x) + 1.5}
-                  y={py(cell.y) + 1.5}
-                  width={cellSize - 3}
-                  height={cellSize - 3}
+                  x={px(cell.x) + 1}
+                  y={py(cell.y) + 1}
+                  width={cellSize - 2}
+                  height={cellSize - 2}
                   rx={3}
                   fill="none"
                   stroke={colours.aspects.hard}
-                  strokeWidth={1.6}
+                  strokeWidth={2}
                 />
-                {/* Each planet's symbol and short name across the top of the cell (0.78). */}
-                <PlanetTag marks={planets} x={px(cell.x) + cellSize / 2} y={py(cell.y) + Math.min(cellSize * 0.22, 10.5) * 0.5 + 4}
-                  maxWidth={cellSize - 5} fontSize={Math.min(cellSize * 0.22, 10.5)} colours={colours} />
+                {/* Each planet's symbol and short name in the top half of the cell, clear of the value (0.79). */}
+                <PlanetTag marks={planets} x={px(cell.x) + cellSize / 2} y={py(cell.y) + cellSize * (marked ? 0.27 : 0.34)}
+                  maxWidth={cellSize - 4} fontSize={tagFont} colours={colours} />
               </g>
             ) : null}
           </g>

@@ -291,6 +291,25 @@ describe('marks on the Square of Nine', () => {
     expect(placeOnOuterRing([{ angle: 10, label: 'B' }, { angle: 5, label: 'A' }], cells)).toEqual([{ index: 1, marks: [{ angle: 5, label: 'A' }, { angle: 10, label: 'B' }] }]);
   });
 
+  it('draws a crowded planet tag smaller so it stays inside its cell, and names As in the key box (0.79)', async () => {
+    const { renderToStaticMarkup } = await import('react-dom/server');
+    const { planetTagWidth, DegreeKey, layoutDegreeKey } = await import('../src/gann/degreeKey.js');
+    const { resolveTheme } = await import('../src/chart-wheel/theme.js');
+    const three = [
+      { angle: 1, label: 'Sun 1°', short: 'Su', body: 'sun' },
+      { angle: 2, label: 'Moon 2°', short: 'Mo', body: 'moon' },
+      { angle: 3, label: 'Mars 3°', short: 'Ma', body: 'mars' },
+    ];
+    expect(planetTagWidth(three, 22, 9)).toBeLessThanOrEqual(22 + 1e-9);
+    expect(planetTagWidth(three.slice(0, 1), 60, 9)).toBeGreaterThan(planetTagWidth(three.slice(0, 1), 12, 9));
+    const as = [{ angle: 13, label: 'Ascendant 13°', short: 'As' }];
+    const key = renderToStaticMarkup(
+      <svg><DegreeKey layout={layoutDegreeKey(as, 400, 11)} left={0} top={20} fontSize={11} colours={resolveTheme()} /></svg>,
+    );
+    // Once in the box, once beside it.
+    expect(key.match(/>As</g)?.length).toBe(2);
+  });
+
   it('caps the labels in one cell and counts the rest', async () => {
     const { renderToStaticMarkup } = await import('react-dom/server');
     const { buildSquare } = await import('@astro/gann');

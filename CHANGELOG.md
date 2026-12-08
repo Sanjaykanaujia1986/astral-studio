@@ -2,6 +2,10 @@
 
 Newest first.
 
+## 0.79.0 — 2026-12-08
+- FIX: **The planets in the Square of Nine are easy to read again.** Their symbols and names were drawn very small across the top of the cell, on top of the cell's value. Now a cell with planets in it is tinted and outlined more strongly, the planets' symbols and names fill its top half in larger type, and the value sits in its bottom half in bold, so neither covers the other. Where several planets share a narrow cell, their names give way to their symbols, then the symbols are drawn a little smaller, and only then are the first few shown with how many more; pointing at the cell names them all.
+- The key under the square, wheel and polygon now shows "As" and "MC" in their boxes, which were empty because these points have no symbol.
+
 ## 0.78.0 — 2026-12-08
 - CHANGED: **The planets are drawn inside the wheel and the polygon spiral too, as in the Square of Nine.** Each planet is marked on the outermost ring's value nearest its own degree (0° at the top, clockwise), outlined, with its short name just outside the ring and a short line joining the two; planets on one value share it, and pointing at it names them. The ring of ticks and long labels round the outside is gone, so the figure no longer needs room for them, and the 0°, 90°, 180° and 270° labels sit apart at the figure's edges. The same key as the square's sits under the figure, giving each short name's planet and degree.
 - NEW: **Planet symbols.** The drawn symbol of each planet (☉ ☽ ♂ … Rahu, Ketu) now stands beside its short name in all three figures and in the key; the ascendant and MC keep their names. Where a cell is too narrow for the names, only the symbols are shown, and past three planets the first two and how many more.
