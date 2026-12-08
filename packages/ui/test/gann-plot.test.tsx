@@ -176,45 +176,6 @@ describe('marks on the Square of Nine', () => {
     expect(svg).toContain('2 values fall outside this square');
   });
 
-  it('marks each degree on the edge, exactly, in the spiral’s own direction (0.52)', async () => {
-    const { placeRimMarks } = await import('../src/gann/rim.js');
-    const at = (angle: number, direction: 'clockwise' | 'anticlockwise') =>
-      placeRimMarks([{ angle, label: 'X' }], { left: 0, top: 0, size: 100, direction, fontSize: 10 })[0]!.tick;
-    const expectAt = (t: { x: number; y: number }, x: number, y: number) => { expect(t.x).toBeCloseTo(x, 9); expect(t.y).toBeCloseTo(y, 9); };
-    expectAt(at(0, 'clockwise'), 100, 0);       // upper right
-    expectAt(at(45, 'clockwise'), 100, 50);     // east
-    expectAt(at(90, 'clockwise'), 100, 100);    // lower right
-    expectAt(at(135, 'clockwise'), 50, 100);    // south
-    expectAt(at(225, 'clockwise'), 0, 50);      // west
-    expectAt(at(0, 'anticlockwise'), 100, 100);
-    expectAt(at(90, 'anticlockwise'), 100, 0);
-  });
-
-  it('keeps labels apart and inside the figure when planets crowd together (0.52)', async () => {
-    const { placeRimMarks, rimMargins, rimTextWidth } = await import('../src/gann/rim.js');
-    for (const base of [0, 40, 85, 130, 178, 220, 268, 310]) {
-      const marks = Array.from({ length: 14 }, (_, i) => ({ angle: (base + i * 0.8) % 360, label: `Mercury ${i} 123°` }));
-      const size = 520; const fontSize = 11;
-      const margin = rimMargins(marks, size, 'clockwise', fontSize);
-      const placed = placeRimMarks(marks, { left: margin.x, top: margin.y, size, direction: 'clockwise', fontSize });
-      const boxes = placed.map((p) => {
-        const w = rimTextWidth(p.label, fontSize);
-        const x = p.text.anchor === 'end' ? p.text.x - w : p.text.anchor === 'middle' ? p.text.x - w / 2 : p.text.x;
-        return { x, r: x + w, y: p.text.y - fontSize, b: p.text.y };
-      });
-      boxes.forEach((a, i) => {
-        expect(a.x).toBeGreaterThanOrEqual(0);
-        expect(a.r).toBeLessThanOrEqual(size + 2 * margin.x);
-        expect(a.y).toBeGreaterThanOrEqual(-0.001);
-        expect(a.b).toBeLessThanOrEqual(size + 2 * margin.y);
-        boxes.slice(i + 1).forEach((c) => {
-          const overlap = Math.min(a.r, c.r) - Math.max(a.x, c.x) > 0.01 && Math.min(a.b, c.b) - Math.max(a.y, c.y) > 0.01;
-          expect(overlap, `around ${base}°`).toBe(false);
-        });
-      });
-    }
-  });
-
   it('puts each planet inside the square, in the outer ring at its own degree (0.77)', async () => {
     const { placeInsideMarks } = await import('../src/gann/rim.js');
     const cellOf = (angle: number, direction: 'clockwise' | 'anticlockwise' = 'clockwise') => {
@@ -242,10 +203,15 @@ describe('marks on the Square of Nine', () => {
     const { buildSquare } = await import('@astro/gann');
     const { SquareOfNineFigure } = await import('../src/gann/SquareOfNineFigure.js');
     const svg = renderToStaticMarkup(<SquareOfNineFigure square={buildSquare({ rings: 5 })} size={520}
-      degrees={[{ angle: 45, label: 'Sun 45°', short: 'Su' }, { angle: 46, label: 'Moon 46°', short: 'Mo' }, { angle: 47, label: 'Mars 47°', short: 'Ma' }]} />);
+      degrees={[{ angle: 45, label: 'Sun 45°', short: 'Su', body: 'sun' }, { angle: 46, label: 'Moon 46°', short: 'Mo', body: 'moon' }, { angle: 47, label: 'Mars 47°', short: 'Ma', body: 'mars' }]} />);
     expect(svg).toContain('data-part="planets-in-cell"');
-    expect(svg).toContain('>Su +2<');
+    // 0.78: each planet's drawn symbol in the cell, and too many names for one cell leaves the symbols alone.
+    const tag = svg.slice(svg.indexOf('data-part="planet-tag"'), svg.indexOf('data-part="degree-key"'));
+    expect(tag.match(/scale\(/g)).toHaveLength(3);
+    expect(tag).not.toContain('>Su<');
     expect(svg).toContain('Moon 46°');
+    // The key carries the symbol too, and a point with no drawing keeps its short name.
+    expect(svg).toContain('data-part="degree-key"');
     // Nothing is drawn left of the square or right of it.
     expect(svg).toMatch(/viewBox="0 0 520 /);
   });
@@ -293,54 +259,36 @@ describe('marks on the Square of Nine', () => {
     expect(wheelGeometry(buildCircle({ divisions: 24, turns: 5, originValue: 25607 }), 0, 520).fontSize).toBe(11);
   });
 
-  it('marks degrees on the ring outside a wheel or polygon, 0° at the top, clockwise (0.53)', async () => {
-    const { placeRingMarks } = await import('../src/gann/rim.js');
-    const at = (angle: number) => placeRingMarks([{ angle, label: 'X' }], { cx: 50, cy: 50, radius: 40, fontSize: 10 })[0]!.tick;
-    for (const [angle, x, y] of [[0, 50, 10], [90, 90, 50], [180, 50, 90], [270, 10, 50]] as const) {
-      expect(at(angle).x).toBeCloseTo(x, 9);
-      expect(at(angle).y).toBeCloseTo(y, 9);
-    }
-  });
-
-  it('keeps ring labels apart, inside the figure and off the ring when planets crowd together (0.53)', async () => {
-    const { placeRingMarks, ringMargins, rimTextWidth } = await import('../src/gann/rim.js');
-    const size = 520; const fontSize = 11; const radius = 256;
-    for (const base of [0, 40, 85, 130, 174, 220, 268, 310, 352]) {
-      const marks = [0, 90, 180, 270].map((angle) => ({ angle, label: `${angle}°` }))
-        .concat(Array.from({ length: 14 }, (_, i) => ({ angle: (base + i * 0.8) % 360, label: `Mercury ${i} 123°` })));
-      const margin = ringMargins(marks, size, radius, fontSize);
-      const cx = margin.x + size / 2; const cy = margin.y + size / 2;
-      const boxes = placeRingMarks(marks, { cx, cy, radius, fontSize }).map((p) => {
-        const w = rimTextWidth(p.label, fontSize);
-        const x = p.text.anchor === 'end' ? p.text.x - w : p.text.x;
-        return { x, r: x + w, y: p.text.y - fontSize * 0.8, b: p.text.y + fontSize * 0.1 };
-      });
-      boxes.forEach((a, i) => {
-        expect(a.x).toBeGreaterThanOrEqual(0);
-        expect(a.r).toBeLessThanOrEqual(size + 2 * margin.x);
-        expect(a.y).toBeGreaterThanOrEqual(-0.001);
-        expect(a.b).toBeLessThanOrEqual(size + 2 * margin.y);
-        const nx = Math.max(a.x, Math.min(cx, a.r)); const ny = Math.max(a.y, Math.min(cy, a.b));
-        expect(Math.hypot(nx - cx, ny - cy), `around ${base}°`).toBeGreaterThan(radius);
-        boxes.slice(i + 1).forEach((c) => {
-          const overlap = Math.min(a.r, c.r) - Math.max(a.x, c.x) > 0.01 && Math.min(a.b, c.b) - Math.max(a.y, c.y) > 0.01;
-          expect(overlap, `around ${base}°`).toBe(false);
-        });
-      });
-    }
-  });
-
-  it('draws the ring apart from the price cells on both radial layouts, and none when not asked', async () => {
+  it('draws the planets on the outermost ring, apart from the price cells, on both radial layouts, and none when not asked (0.78)', async () => {
     const { renderToStaticMarkup } = await import('react-dom/server');
     const { buildCircle, buildPolygon } = await import('@astro/gann');
     const { RadialLayoutFigure } = await import('../src/gann/RadialLayoutFigure.js');
     for (const chart of [buildCircle(), buildPolygon()]) {
       expect(renderToStaticMarkup(<RadialLayoutFigure chart={chart} />)).not.toContain('data-part="degrees"');
-      const svg = renderToStaticMarkup(<RadialLayoutFigure chart={chart} degrees={[{ angle: 24, label: 'Sun 24°' }]} marks={[{ value: 9999, label: 'OUT' }]} />);
+      const svg = renderToStaticMarkup(<RadialLayoutFigure chart={chart} degrees={[{ angle: 24, label: 'Sun 24°', short: 'Su', body: 'sun' }, { angle: 200, label: 'Ascendant 200°', short: 'As' }]} marks={[{ value: 9999, label: 'OUT' }]} />);
       expect(svg).toContain('data-part="degrees"');
+      expect(svg.match(/data-part="planets-on-ring"/g)).toHaveLength(2);
+      expect(svg).toContain('data-part="planet-tag"');
+      expect(svg).toContain('>As<');
       expect(svg).toContain('Sun 24°');
       expect(svg).toContain('1 value falls outside this chart');
     }
+  });
+
+  it('puts each degree on the outermost ring’s value nearest it, 0° at the top and clockwise (0.78)', async () => {
+    const { placeOnOuterRing } = await import('../src/gann/rim.js');
+    // Eight values a ring, one ring out: 0° at the top, 90° to the right.
+    const cells = [
+      { x: 0, y: 0, ring: 0 },
+      ...Array.from({ length: 8 }, (_, i) => ({ x: Math.sin((i * 45 * Math.PI) / 180), y: Math.cos((i * 45 * Math.PI) / 180), ring: 1 })),
+    ];
+    const at = (angle: number) => placeOnOuterRing([{ angle, label: 'X' }], cells)[0]!.index;
+    expect(at(0)).toBe(1);
+    expect(at(90)).toBe(3);
+    expect(at(350)).toBe(1);
+    expect(at(200)).toBe(5);
+    // Never the centre, and planets near one value share it, in order of degree.
+    expect(placeOnOuterRing([{ angle: 10, label: 'B' }, { angle: 5, label: 'A' }], cells)).toEqual([{ index: 1, marks: [{ angle: 5, label: 'A' }, { angle: 10, label: 'B' }] }]);
   });
 
   it('caps the labels in one cell and counts the rest', async () => {

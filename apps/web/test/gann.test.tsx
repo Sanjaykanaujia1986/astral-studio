@@ -368,14 +368,16 @@ describe('the planets on the square (0.52)', () => {
 
 describe('the planets on the wheel and the polygon (0.53)', () => {
   it.each([['circle', /Wheel of/, /only with the linear mapping/], ['polygon', /-sided spiral/, /on 8 sides/]] as const)(
-    'marks each planet at its own degree outside the %s', async (layout, name, rule) => {
+    'marks each planet at its own degree inside the %s (0.78)', async (layout, name, rule) => {
       const user = userEvent.setup();
       useMoment.setState({ moment: JANUARY });
       renderPanel();
       await user.selectOptions(screen.getByLabelText('Construction'), layout);
       const svg = await screen.findByRole('img', { name });
-      expect(await within(svg as HTMLElement).findByText('Sun 294°')).toBeInTheDocument();
-      expect(screen.getByText(/Each planet is drawn twice/).textContent).toMatch(/0° at the top and runs clockwise/);
+      expect((await within(svg as HTMLElement).findAllByText('Sun 294°')).length).toBeGreaterThan(0);
+      expect(screen.getByText(/Each planet is drawn twice/).textContent).toMatch(/0° at the top and run clockwise/);
+      expect(screen.getByText(/Each planet is drawn twice/).textContent).toMatch(/outlined value on the outermost ring/);
+      expect(svg.querySelectorAll('[data-part="planets-on-ring"]').length).toBeGreaterThan(3);
       expect(screen.getByText(/Each planet is drawn twice/).textContent).toMatch(rule);
     },
   );

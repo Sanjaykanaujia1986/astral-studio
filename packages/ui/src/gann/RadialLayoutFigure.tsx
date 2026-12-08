@@ -6,9 +6,14 @@
  * Sharing a renderer with the square would mean one component deciding which
  * geometry it was drawing, which is how the two constructions get conflated.
  *
- * As on the square (0.53): `marks` colour the cell of a value, `degrees` sit on a
- * ring outside at their own angle, 0° at the top and clockwise as both charts
- * are built. Neither stands in for the other.
+ * As on the square (0.53): `marks` colour the cell of a value, `degrees` sit at
+ * their own angle, 0° at the top and clockwise as both charts are built.
+ * Neither stands in for the other.
+ *
+ * 0.78, as the square in 0.77: the degrees sit INSIDE the figure, each on the
+ * outermost ring's value nearest its angle, outlined, with its short name just
+ * outside that value; a key under the figure gives each name and degree.
+ * Before, they were dots on a ring outside with names round it.
  *
  * Colours resolved in JavaScript, as everywhere else here, so the SVG stands
  * up in a print renderer with no cascade.
@@ -21,7 +26,8 @@ import {
 } from '@astro/gann';
 import { useTranslator } from '@astro/i18n';
 import { wheelGeometry } from './wheel.js';
-import { placeRingMarks, ringMargins, type RimMark, type RingMark } from './rim.js';
+import { placeOnOuterRing, rimTextWidth, type RimMark } from './rim.js';
+import { DegreeKey, PlanetTag, layoutDegreeKey, planetTagWidth } from './degreeKey.js';
 import { resolveTheme, type ChartTheme } from '../chart-wheel/theme.js';
 
 export interface RadialMark {
@@ -34,7 +40,7 @@ export interface RadialLayoutFigureProps {
   readonly size?: number;
   readonly theme?: Partial<ChartTheme>;
   readonly marks?: readonly RadialMark[];
-  /** Angles to mark on a ring outside, e.g. each planet's longitude. None: no ring is drawn. */
+  /** Angles to mark on the outermost ring, e.g. each planet's longitude, with a key below. None: no key is drawn. */
   readonly degrees?: readonly RimMark[];
   readonly className?: string;
   readonly decimals?: number;
@@ -102,16 +108,46 @@ export function RadialLayoutFigure({
   const placed = place(chart, radii);
 
   const ringFont = 11;
-  const ringRadius = half * 0.985;
-  const ringMarks: readonly RingMark[] = degrees.length
-    ? [...[0, 90, 180, 270].map((angle) => ({ angle, label: `${angle}°`, quarter: true })), ...degrees]
-    : [];
-  const margin = ringMarks.length ? ringMargins(ringMarks, size, ringRadius, ringFont) : { x: 0, y: 0 };
+  const hasDegrees = degrees.length > 0;
+  const fontSize = wheel?.fontSize ?? Math.max(7, Math.min(size * 0.026, 12));
+
+  /*
+   * Each planet: an outline round its value on the outermost ring, and its
+   * symbol and short name just outside that value on the ray from the centre.
+   * Worked out from the centre first, so the margins can be made wide enough
+   * for every tag and the 0°, 90°, 180° and 270° labels never touch one.
+   */
+  const shortFont = Math.min(11, Math.max(8.5, fontSize * 1.05));
+  const tags = hasDegrees ? placeOnOuterRing(degrees, placed).map(({ index, marks: here }) => {
+    const cell = placed[index]!;
+    const w = [...cell.value.toFixed(decimals)].length * fontSize * 0.62 + 7;
+    const h = fontSize * 1.55;
+    const r = Math.hypot(cell.x, cell.y) || 1;
+    const maxWidth = Math.max(w * 1.8, shortFont * 6);
+    const tagWidth = planetTagWidth(here, maxWidth, shortFont);
+    // Far enough out that the tag clears the outline whichever way the ray points: by half the tag's width sideways, half its height up or down.
+    const reach = Math.abs(cell.x / r) * (w + tagWidth) / 2 + Math.abs(cell.y / r) * (h / 2 + shortFont * 0.7) + 4;
+    const ux = cell.x / r;
+    const uy = cell.y / r;
+    const dx = cell.x * scale + ux * reach;
+    const dy = -cell.y * scale - uy * reach;
+    // A short leader from the outline's edge to the tag's, so a tag between two outlined values is never read as the other's.
+    const from = Math.abs(ux) * w / 2 + Math.abs(uy) * h / 2 + 1;
+    const to = reach - (Math.abs(ux) * tagWidth / 2 + Math.abs(uy) * shortFont * 0.6) - 1;
+    const leader = to - from > 2 ? { x1: ux * from, y1: -uy * from, x2: ux * to, y2: -uy * to } : null;
+    return { index, marks: here, w, h, dx, dy, maxWidth, tagWidth, leader };
+  }) : [];
+  const quarterWidth = Math.ceil(rimTextWidth('270°', ringFont)) + 8;
+  const reachX = Math.max(half, ...tags.map((g) => Math.abs(g.dx) + g.tagWidth / 2 + 2));
+  const reachY = Math.max(half, ...tags.map((g) => Math.abs(g.dy) + shortFont * 0.7 + 2));
+  const margin = hasDegrees ? { x: Math.ceil(reachX - half) + quarterWidth, y: Math.ceil(reachY - half) + ringFont + 7 } : { x: 0, y: 0 };
   const width = size + 2 * margin.x;
-  const height = size + 2 * margin.y;
+  const key = layoutDegreeKey(degrees, width, ringFont);
+  const keyTop = size + 2 * margin.y + ringFont + 4;
+  const height = size + 2 * margin.y + (hasDegrees ? key.height + ringFont : 0);
   const cx = margin.x + half;
   const cy = margin.y + half;
-  const ring = ringMarks.length ? placeRingMarks(ringMarks, { cx, cy, radius: ringRadius, fontSize: ringFont }) : [];
+  const tagAt = new Map(tags.map((g) => [g.index, g]));
 
   const px = (x: number) => cx + x * scale;
   const py = (y: number) => cy - y * scale;
@@ -141,7 +177,6 @@ export function RadialLayoutFigure({
   const label = isPolygon(chart)
     ? tr('gann.layout.polygonAria', { sides: chart.settings.sides, rings })
     : tr('gann.layout.circleAria', { divisions: chart.settings.divisions, turns: rings });
-  const fontSize = wheel?.fontSize ?? Math.max(7, Math.min(size * 0.026, 12));
 
   return (
     <svg
@@ -151,8 +186,8 @@ export function RadialLayoutFigure({
       height="100%"
       role="img"
       aria-label={label}
-      // With a ring the figure is wider than a phone: its labels keep a readable size and the box scrolls.
-      style={{ maxWidth: `${width}px`, ...(ring.length ? { minWidth: `${Math.round(width * 0.85)}px` } : {}), height: 'auto', display: 'block' }}
+      // With planets in it the figure stays wide enough on a phone for their short names to be read; the box scrolls.
+      style={{ maxWidth: `${width}px`, ...(hasDegrees ? { minWidth: `${Math.round(width * 0.85)}px` } : {}), height: 'auto', display: 'block' }}
       xmlns="http://www.w3.org/2000/svg"
     >
       <title>{label}</title>
@@ -191,8 +226,9 @@ export function RadialLayoutFigure({
           />
         ))}
 
-      {placed.map((cell) => {
+      {placed.map((cell, index) => {
         const marked = markByValue.get(cell.value);
+        const tag = tagAt.get(index);
         return (
           <g key={`${cell.value}-${cell.ring}`}>
             {marked ? (
@@ -226,37 +262,40 @@ export function RadialLayoutFigure({
                 {marked}
               </text>
             ) : null}
+            {tag ? (
+              <g data-part="planets-on-ring">
+                <title>{tag.marks.map((m) => m.label).join(', ')}</title>
+                <rect x={px(cell.x) - tag.w / 2} y={py(cell.y) - tag.h / 2} width={tag.w} height={tag.h} rx={3}
+                  fill="none" stroke={colours.aspects.hard} strokeWidth={1.6} />
+                {tag.leader ? (
+                  <line x1={px(cell.x) + tag.leader.x1} y1={py(cell.y) + tag.leader.y1} x2={px(cell.x) + tag.leader.x2} y2={py(cell.y) + tag.leader.y2}
+                    stroke={colours.aspects.hard} strokeWidth={1} />
+                ) : null}
+                {/* Each planet's symbol and short name (0.78). */}
+                <PlanetTag marks={tag.marks} x={cx + tag.dx} y={cy + tag.dy} maxWidth={tag.maxWidth} fontSize={shortFont} colours={colours} />
+              </g>
+            ) : null}
           </g>
         );
       })}
 
-      {ring.length ? (
+      {hasDegrees ? (
         <g data-part="degrees">
-          <circle cx={cx} cy={cy} r={ringRadius} fill="none" stroke={colours.muted} strokeWidth={1} />
-          {ring.map((m) => (
-            <g key={m.label}>
-              <line
-                x1={m.tick.x}
-                y1={m.tick.y}
-                x2={m.text.x + (m.text.anchor === 'start' ? -2 : 2)}
-                y2={m.text.y - ringFont * 0.35}
-                stroke={colours.muted}
-                strokeWidth={0.7}
-              />
-              {m.quarter ? null : (
-                <circle cx={m.tick.x} cy={m.tick.y} r={3.5} fill={colours.aspects.hard} stroke={colours.surface} strokeWidth={1} />
-              )}
-              <text x={m.text.x} y={m.text.y} textAnchor={m.text.anchor} fontSize={ringFont} fill={m.quarter ? colours.muted : colours.ink}>{m.label}</text>
-            </g>
-          ))}
+          {/* Where the degrees start and run: 0° at the top, clockwise. */}
+          {/* At the outer edge of the margins, beyond every planet's tag. */}
+          <text x={cx} y={ringFont + 1} textAnchor="middle" fontSize={ringFont} fill={colours.muted}>0°</text>
+          <text x={width - quarterWidth + 4} y={cy + ringFont * 0.35} textAnchor="start" fontSize={ringFont} fill={colours.muted}>90°</text>
+          <text x={cx} y={size + 2 * margin.y - 5} textAnchor="middle" fontSize={ringFont} fill={colours.muted}>180°</text>
+          <text x={quarterWidth - 4} y={cy + ringFont * 0.35} textAnchor="end" fontSize={ringFont} fill={colours.muted}>270°</text>
+          <DegreeKey layout={key} left={4} top={keyTop} fontSize={ringFont} colours={colours} />
         </g>
       ) : null}
 
       {offChart > 0 ? (
         <text
-          x={ring.length ? 4 : half}
-          y={height - 4}
-          textAnchor={ring.length ? 'start' : 'middle'}
+          x={hasDegrees ? 4 : half}
+          y={hasDegrees ? ringFont + 1 : height - 4}
+          textAnchor={hasDegrees ? 'start' : 'middle'}
           fontSize={ringFont}
           fill={colours.muted}
         >

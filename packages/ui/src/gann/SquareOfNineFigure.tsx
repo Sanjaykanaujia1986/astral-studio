@@ -24,7 +24,8 @@ import type { JSX } from 'react';
 import { useTranslator } from '@astro/i18n';
 import type { SquareOfNine, SquareCell } from '@astro/gann';
 import { resolveTheme, type ChartTheme } from '../chart-wheel/theme.js';
-import { placeInsideMarks, rimTextWidth, type RimMark } from './rim.js';
+import { placeInsideMarks, type RimMark } from './rim.js';
+import { DegreeKey, PlanetTag, layoutDegreeKey } from './degreeKey.js';
 
 export interface SquareOfNineFigureProps {
   readonly square: SquareOfNine;
@@ -63,14 +64,6 @@ function nearestCell(square: SquareOfNine, value: number): SquareCell | undefine
   return smallest <= tolerance ? best : undefined;
 }
 
-const shortOf = (m: RimMark): string => m.short ?? [...m.label].slice(0, 2).join('');
-
-/** Two short names fit across a cell; past that, the first and how many more. */
-function cellShorts(marks: readonly RimMark[]): string {
-  const names = marks.map(shortOf);
-  return names.length <= 2 ? names.join(' ') : `${names[0]} +${names.length - 1}`;
-}
-
 /** At most three labels in a cell; more than that is unreadable at any size. */
 function joinLabels(labels: readonly string[]): string {
   if (labels.length <= 3) return labels.join(' ');
@@ -103,14 +96,10 @@ export function SquareOfNineFigure({
   const insideByCell = new Map(inside.map((c) => [`${c.x},${c.y}`, c.marks]));
   const width = size;
 
-  // The key: one entry per mark, in columns as wide as the longest.
-  const keyRow = rimFont + 8;
-  const keyItems = [...degrees].sort((a, b) => a.angle - b.angle);
-  const keyCol = Math.max(...keyItems.map((m) => rimTextWidth(`${shortOf(m)}  ${m.label}`, rimFont)), 0) + 26;
-  const keyCols = Math.max(1, Math.floor(width / keyCol));
-  // Below the 180° and 90° labels, with a gap so the first row never touches them.
+  // The key: one entry per mark, below the 180° and 90° labels with a gap so its first row never touches them.
+  const key = layoutDegreeKey(degrees, width, rimFont);
   const keyTop = margin.y + size + margin.y + rimFont + 4;
-  const keyHeight = hasDegrees ? Math.ceil(keyItems.length / keyCols) * keyRow + rimFont + 6 : 0;
+  const keyHeight = hasDegrees ? key.height + rimFont : 0;
   const height = size + 2 * margin.y + keyHeight;
 
   const px = (x: number) => margin.x + (x + half) * cellSize;
@@ -230,16 +219,9 @@ export function SquareOfNineFigure({
                   stroke={colours.aspects.hard}
                   strokeWidth={1.6}
                 />
-                <text
-                  x={px(cell.x) + cellSize / 2}
-                  y={py(cell.y) + Math.min(cellSize * 0.22, 10.5) + 3}
-                  textAnchor="middle"
-                  fontSize={Math.min(cellSize * 0.22, 10.5)}
-                  fontWeight={700}
-                  fill={colours.ink}
-                >
-                  {cellShorts(planets)}
-                </text>
+                {/* Each planet's symbol and short name across the top of the cell (0.78). */}
+                <PlanetTag marks={planets} x={px(cell.x) + cellSize / 2} y={py(cell.y) + Math.min(cellSize * 0.22, 10.5) * 0.5 + 4}
+                  maxWidth={cellSize - 5} fontSize={Math.min(cellSize * 0.22, 10.5)} colours={colours} />
               </g>
             ) : null}
           </g>
@@ -261,19 +243,7 @@ export function SquareOfNineFigure({
               {c.label}
             </text>
           ))}
-          {keyItems.map((m, i) => {
-            const x = (i % keyCols) * keyCol;
-            const y = keyTop + Math.floor(i / keyCols) * keyRow;
-            return (
-              <g key={`${m.label}-${i}`}>
-                <rect x={x + 1} y={y - rimFont + 0.5} width={rimFont + 1} height={rimFont + 1} rx={2.5} fill="none" stroke={colours.aspects.hard} strokeWidth={1.6} />
-                <text x={x + rimFont + 8} y={y + 1} fontSize={rimFont} fill={colours.ink}>
-                  <tspan fontWeight={700}>{shortOf(m)}</tspan>
-                  <tspan dx={6} fill={colours.muted}>{m.label}</tspan>
-                </text>
-              </g>
-            );
-          })}
+          <DegreeKey layout={key} left={0} top={keyTop} fontSize={rimFont} colours={colours} />
         </g>
       ) : null}
     </svg>

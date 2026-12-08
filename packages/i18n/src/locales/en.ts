@@ -852,7 +852,7 @@ export const en = {
   'gann.layout.caption': 'Origin {origin}, step {increment}. {detail}',
   'gann.layout.circleDetail': '{divisions} divisions per turn, so values that many steps apart share a degree of the wheel — which is what the construction is for.',
   'gann.layout.polygonDetail': '{sides} sides. Ring r holds {sides}×r cells and the highlighted ones are the polygon’s vertices, taken from position rather than from a formula on the value.',
-  'gann.layout.twoMarks': 'Each planet is drawn twice. The coloured cell is its projected price, and where that cell lies depends on the centre, the step and the mapping, so it is not at the planet’s degree. The red dot on the outer ring is the planet’s degree, and has no price. The ring starts with 0° at the top and runs clockwise, as this chart does.',
+  'gann.layout.twoMarks': 'Each planet is drawn twice. The shaded value, its short name below it, is its projected price; where that value lies depends on the centre, the step and the mapping, so it is not at the planet’s degree. The outlined value on the outermost ring, its short name just outside it, is the nearest to the planet’s own degree, and that is all it says; the key under the chart names each one. Degrees start with 0° at the top and run clockwise, as this chart does.',
   'gann.layout.agreeCircle': 'The two point the same way only with the linear mapping, when divisions × step equals 360 × price units per degree and the price for 0° falls at the top of the wheel.',
   'gann.layout.agreePolygon': 'The two point the same way for the Square of Nine mapping on 8 sides with centre 1 and step 1, well away from the centre; otherwise they generally differ.',
   'gann.layout.circleAria': 'Wheel of {divisions}, {turns} turns',

@@ -436,9 +436,10 @@ export function GannPanel(): JSX.Element {
   const chartNotes = annotations.filter((note) => note.kind === 'chart');
   const squareNotes = annotations.filter((note) => note.kind === 'square');
 
+  // Short names in the price cells (0.77 square, 0.78 wheel and polygon): a full name ran out of its cell.
   const marks = projections.map((p) => ({
     value: p.price,
-    label: bodyName(p.body),
+    label: shortName(p.body),
   }));
   /*
    * The same bodies at their own degrees, on the square's edge or the ring outside the wheel and polygon. The label drops
@@ -447,8 +448,10 @@ export function GannPanel(): JSX.Element {
   const degreeMarks = skyPoints.map((p) => ({
     angle: p.longitude,
     label: `${bodyName(p.body).replace(/ \(.*\)$/, '')} ${n(Math.floor(p.longitude))}°`,
-    // 0.77: the name inside the square's cell; the key under the square gives the full one.
+    // 0.77 square, 0.78 wheel and polygon: the name inside the figure; the key under it gives the full one.
     short: shortName(p.body),
+    // Its drawn symbol beside the short name (0.78); the ascendant and midheaven have none.
+    body: p.body,
   }));
   const decimals = Number.isInteger(increment) && Number.isInteger(originValue) ? 0 : 2;
 
@@ -551,8 +554,7 @@ export function GannPanel(): JSX.Element {
             square={square}
             size={520}
             marks={[
-              // Short names in the shaded price cells too (0.77): a full name ran out of its cell.
-              ...projections.map((p) => ({ value: p.price, label: shortName(p.body) })),
+              ...marks,
               ...squareNotes.map((note) => ({ value: note.value, label: note.text })),
             ]}
             degrees={degreeMarks}

@@ -185,7 +185,12 @@ longer sits at the body's degree, which is whenever *s* is not 2.
 
 On the drawn square, each body is also shown at its own degree, inside the outer
 ring's cell that the ray at that degree passes through, with a key under the
-square (0.77; before, a dot on the edge with the name outside it).
+square (0.77; before, a dot on the edge with the name outside it). On the
+wheel and the polygon spiral (0.78) each body is marked on the outermost
+ring's value nearest its degree (0° at the top, clockwise), outlined, with
+its drawn symbol and short name just outside the ring and a short line to the
+value; the same key follows. Before 0.78 these were ticks on a ring outside
+the figure. The square's cells and every key carry the drawn symbols too.
 
 Longitudes come from `@astro/engine`, so they carry the same verified ephemeris,
 the same zodiac setting and the same fingerprint as every other number in the

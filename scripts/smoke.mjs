@@ -211,6 +211,7 @@ if (bundle) {
     ['price scale refits for a new stock (0.75)', '|scale-fit'],
     ['one fetch-all-market-data button (0.76)', 'astro.sticky.signals.symbol'],
     ['planets inside the Square of Nine (0.77)', 'planets-in-cell'],
+    ['planets inside the wheel and polygon (0.78)', 'planets-on-ring'],
     // AGPL §13: the source offer must reach the served bundle, not just the repo.
     ['licence notice', 'Affero'],
   ]) {
