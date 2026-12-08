@@ -35,6 +35,7 @@ import {
 } from '../state/gann-workspace.js';
 import { localDateOf, momentJd, useMoment } from '../state/moment.js';
 import { MomentCard, useMomentChart } from './finastro/MomentCard.js';
+import { PriceSourceBar } from './finastro/PriceSourceBar.js';
 /** The planets' degrees against time (0.67), loaded only when this page is opened. */
 const PlanetPathsTab = lazy(() => import('./finastro/PlanetPathsTab.js').then((m) => ({ default: m.PlanetPathsTab })));
 import { getProvider } from '../lib/engine.js';
@@ -455,6 +456,9 @@ export function GannPanel(): JSX.Element {
       </section>
 
       <MomentCard {...at} />
+
+      {/* The same price source and Fetch all market data button as Financial astrology (0.76): the fans' series comes from it. */}
+      <PriceSourceBar />
 
       {/* ------------------------------------------------ Square of Nine */}
       <section className="as-card">

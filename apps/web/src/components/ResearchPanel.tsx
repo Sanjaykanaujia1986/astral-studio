@@ -115,7 +115,7 @@ export function ResearchPanel(): JSX.Element {
    */
   const {
     series, rejected, suspect, firstTrade, choices, errorCode: importErrorCode, source, providerName,
-    busy: fetching, setChoices, importCsv: ingest, fetchSymbol,
+    busy: fetching, setChoices, importCsv: ingest,
     descriptor, remember, setRemember, tooLargeToRemember,
   } = useSeriesStore();
   const [symbol, setSymbol] = useSticky('signals.symbol', '', isText);
@@ -375,14 +375,10 @@ export function ResearchPanel(): JSX.Element {
               {symbolChoices.map((c) => <option key={c.symbol} value={c.symbol}>{c.name}</option>)}
             </datalist>
           </label>
-          <button
-            type="button"
-            className="as-button-secondary"
-            disabled={fetching || symbol.trim().length === 0}
-            onClick={() => void fetchSymbol(apiProvider, symbol)}
-          >
-            {fetching ? t('provider.fetching') : t('provider.fetch')}
-          </button>
+          {/* One button fetches this symbol with every other price: Fetch all market data, above (0.76). */}
+          <p className="pb-2 text-xs as-text-muted" role="status">
+            {fetching ? t('provider.fetching') : t('provider.fetchAllHint')}
+          </p>
         </div>
 
         <p className="mt-2 text-xs as-text-muted">

@@ -113,7 +113,7 @@ function loadErrorKey(code: string): MessageKey | null {
 export function DatasetCard({ instrumentId, compact = false }: { instrumentId: string; compact?: boolean }): JSX.Element {
   const { t, n } = useTranslator();
   const inst = instrumentById(instrumentId)!;
-  const { datasets, previous, errors, busy, importCsv, fetchFromProvider, adoptSeries, clear } = useInstrumentData();
+  const { datasets, previous, errors, busy, importCsv, adoptSeries, clear } = useInstrumentData();
   const shared = useSeriesStore((s) => s.series);
   const input = useRef<HTMLInputElement>(null);
   const d = datasets[instrumentId];
@@ -131,7 +131,7 @@ export function DatasetCard({ instrumentId, compact = false }: { instrumentId: s
         <span className="ml-auto flex flex-wrap gap-2">
           <input ref={input} type="file" accept=".csv,text/csv,text/plain" className="hidden" onChange={(e) => void onFile(e)} />
           <button type="button" className={BUTTON} disabled={busy[instrumentId]} onClick={() => input.current?.click()}>{t('fa.data.import')}</button>
-          <button type="button" className={BUTTON} disabled={busy[instrumentId]} onClick={() => void fetchFromProvider(instrumentId, inst.symbol)}>{t('fa.data.fetch')}</button>
+          {/* Fetched with every other price by Fetch all market data above (0.76). */}
           {/* Only the same symbol: NIFTY's prices offered on the gold card would become gold's (0.47). */}
           {shared && shared.symbol.trim().toUpperCase() === inst.symbol.toUpperCase() ? <button type="button" className={BUTTON} onClick={() => void adoptSeries(instrumentId, shared, `${t('nav.research')}: ${shared.symbol}`)}>{t('fa.data.useResearch', { symbol: shared.symbol })}</button> : null}
           {d ? <button type="button" className={BUTTON} onClick={() => clear(instrumentId)}>{t('fa.data.clear')}</button> : null}

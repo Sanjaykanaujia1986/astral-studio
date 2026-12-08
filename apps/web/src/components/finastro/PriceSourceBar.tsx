@@ -7,16 +7,21 @@
  * is saved; the saved token is never put back on screen. What happened to the
  * last request (INDmoney refused the token, a symbol it does not carry) is
  * said in words beside the switch.
+ *
+ * 0.76: also the one Fetch all market data button for Financial astrology and
+ * Gann Lab (the tabs' own fetch and refresh buttons are gone), shown on both.
  */
 import { useId, useState, type JSX } from 'react';
 import { useTranslator, type MessageKey } from '@astro/i18n';
 import { usePriceSource } from '../../state/priceSource.js';
-import { BUTTON, FIELD } from './shared.js';
+import { useFetchAll } from '../../state/fetchAll.js';
+import { BUTTON, FIELD, PRIMARY } from './shared.js';
 
 export function PriceSourceBar(): JSX.Element {
   const { t } = useTranslator();
   const uid = useId();
   const { source, savedAt, check, fallback, setSource, saveToken, removeToken } = usePriceSource();
+  const all = useFetchAll();
   const [draft, setDraft] = useState('');
   const [editing, setEditing] = useState(false);
   const ind = source === 'indmoney';
@@ -28,8 +33,26 @@ export function PriceSourceBar(): JSX.Element {
     if (result === 'ok') { setDraft(''); setEditing(false); }
   };
 
+  const doneAt = all.finishedAt === null ? '' : new Date(all.finishedAt).toLocaleTimeString(undefined, { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' });
+
   return (
     <section aria-labelledby={`${uid}h`} className="rounded-lg border as-border-hair p-3 text-sm space-y-2">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <button type="button" className={`${PRIMARY} min-h-[44px] cursor-pointer`} disabled={all.running} aria-busy={all.running}
+          aria-describedby={`${uid}all`} onClick={() => void all.run()}>
+          {t('fa.all.fetch')}
+        </button>
+        <p role="status" className="text-xs as-text-muted tabular-nums">
+          {all.running ? t('fa.all.fetching', { done: all.done, total: all.total })
+            : all.finishedAt !== null ? t('fa.all.done', { time: doneAt, count: all.total - all.failed.length }) : ''}
+        </p>
+        {!all.running && all.failed.length > 0 ? (
+          <p role="alert" className="text-xs" style={{ color: 'var(--as-warning-ink)' }}>
+            {t('fa.all.failed', { count: all.failed.length, names: all.failed.join(', ') })}
+          </p>
+        ) : null}
+      </div>
+      <p id={`${uid}all`} className="max-w-prose text-xs as-text-muted">{t('fa.all.hint')}</p>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <h2 id={`${uid}h`} className="text-sm font-semibold">{t('fa.src.label')}</h2>
         <div className="inline-flex items-center gap-2">

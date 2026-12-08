@@ -92,7 +92,6 @@ export function ChartTab(): JSX.Element {
       if (stale && !st.busy[pick]) void fetchDaily(pick, symbol);
     } else void fetchIntra(symbol, source);
   }, [pick, symbol, source, fetchDaily, fetchIntra, priceChangedAt]);
-  const refresh = (): void => { if (source === '1d') void fetchDaily(pick, symbol); else void fetchIntra(symbol, source, true); };
 
   const busy = intraday ? intraBusy : dailyBusy;
   const error = intraday ? intraError : dailyError;
@@ -292,7 +291,6 @@ export function ChartTab(): JSX.Element {
               ))}
             </div>
           </div>
-          <button type="button" className={BUTTON} onClick={refresh} disabled={busy}>{t('fa.ch.refresh')}</button>
         </div>
 
         {/* The planets over the candles (0.71): the same colours and patterns as the Planet degrees tab. */}

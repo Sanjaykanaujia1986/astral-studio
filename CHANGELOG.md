@@ -2,6 +2,10 @@
 
 Newest first.
 
+## 0.76.0 — 2026-12-08
+- NEW: **One button fetches all market data.** "Fetch all market data", above the tabs in Financial astrology and now also in Gann Lab, fetches every price these pages use in one press, from the source chosen beside it (Yahoo or INDmoney): the daily prices of every built-in instrument and added stock, the Signal study series that Gann Lab's fans use (the symbol typed in Signal study; with none typed, the series already loaded, or ^NSEI; a series imported from a file is left alone), and the 5-minute, hourly and quote prices on screen. It fetches two at a time, shows how far it has got, and names anything it could not fetch.
+- The separate fetch and refresh buttons are gone: Fetch from provider on each instrument's card, Refresh prices on the Price chart and the Market diary, and Fetch in Signal study. Signal study keeps its symbol box; the one button fetches it. Importing a CSV is unchanged. Tabs still load the prices they need by themselves when first opened.
+
 ## 0.75.0 — 2026-12-04
 - FIX: **The Price chart's price scale now fits each new stock.** Once the price scale had been dragged or zoomed by hand, it stopped fitting itself and kept that range for the next stock or candle size, so a new stock could be drawn off the chart (TCS at 2,546 on INFY's 1,100 to 1,900). Choosing another stock or candle size now fits the scale to the new prices; a scale set by hand still holds while you stay on the same stock.
 

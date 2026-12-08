@@ -209,6 +209,7 @@ if (bundle) {
     ['Yahoo or INDmoney prices (0.73)', 'x-indmoney-token'],
     ['planet degrees follow the price chart (0.74)', 'fa.pl.following'],
     ['price scale refits for a new stock (0.75)', '|scale-fit'],
+    ['one fetch-all-market-data button (0.76)', 'astro.sticky.signals.symbol'],
     // AGPL §13: the source offer must reach the served bundle, not just the repo.
     ['licence notice', 'Affero'],
   ]) {

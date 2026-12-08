@@ -68,6 +68,8 @@ interface State {
   saveToken(raw: string): Promise<CheckState>;
   removeToken(): void;
   noteFallback(fallback: unknown): void;
+  /** Empties every price cache, as a change of source does: Fetch all market data (0.76). */
+  refresh(): void;
 }
 
 const listeners = new Set<() => void>();
@@ -121,6 +123,7 @@ export const usePriceSource = create<State>((set, get) => {
       set({ savedAt: null, check: 'idle' });
       changed();
     },
+    refresh() { changed(); },
     noteFallback(fallback) {
       const f = typeof fallback === 'string' && ['TOKEN_MISSING', 'TOKEN_REFUSED', 'NOT_ON_INDMONEY', 'INDMONEY_UNAVAILABLE'].includes(fallback)
         ? fallback as Fallback : null;

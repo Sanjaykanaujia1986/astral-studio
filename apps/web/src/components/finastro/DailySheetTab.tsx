@@ -143,7 +143,7 @@ export function DailySheetTab(): JSX.Element {
     return { list: out.slice(0, MAX_DAYS), cut: out.length > MAX_DAYS };
   }, [mode, date, from, to, weekends]);
 
-  /** Daily closes and 5-minute prices for what the tiles show, fetched again on Refresh. */
+  /** Daily closes and 5-minute prices for what the tiles show; Fetch all market data fetches them again (0.76). */
   const loadPrices = (force: boolean): void => {
     const daily = useInstrumentData.getState();
     for (const id of tiles) {
@@ -309,9 +309,6 @@ export function DailySheetTab(): JSX.Element {
             <span role="status" className="text-xs as-text-muted">
               {loadingPrices ? t('fa.day.loadingPrices') : fiveSpan ? t('fa.day.intradayUpTo', { from: fiveSpan.first, to: fiveSpan.last }) : ''}
             </span>
-            <button type="button" className={`${BUTTON} min-h-[44px] cursor-pointer`} disabled={loadingPrices} aria-busy={loadingPrices} onClick={() => loadPrices(true)}>
-              {loadingPrices ? t('fa.day.fetchingIntraday') : t('fa.day.refresh')}
-            </button>
           </div>
         </div>
 
