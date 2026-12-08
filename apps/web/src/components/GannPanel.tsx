@@ -316,6 +316,14 @@ export function GannPanel(): JSX.Element {
     ...chart.bodies.map((placed) => ({ body: placed.position.body as string, longitude: placed.position.longitude })),
     ...(chart.houses ? [{ body: 'asc', longitude: chart.houses.ascendant }, { body: 'mc', longitude: chart.houses.midheaven }] : []),
   ] : []), [chart]);
+  /** Two letters for a cell of the square (0.77): the Vedic short names, and As / MC for the angles. */
+  const SHORT_IDS: Readonly<Record<string, string>> = { meanNode: 'rahu', trueNode: 'rahu', meanSouthNode: 'ketu', southNode: 'ketu' };
+  const shortName = (id: string): string => {
+    if (id === 'asc' || id === 'mc') return t(`gann.short.${id}` as 'gann.short.asc');
+    const key = SHORT_IDS[id] ?? id;
+    return ['sun', 'moon', 'mars', 'mercury', 'jupiter', 'venus', 'saturn', 'rahu', 'ketu', 'uranus', 'neptune', 'pluto'].includes(key)
+      ? t(`jy.short.${key}` as 'jy.short.sun') : bodyName(id).slice(0, 2);
+  };
   const bodyName = (id: string): string => (id === 'asc' ? t('fa.moment.ascendant') : id === 'mc' ? t('fa.moment.midheaven') : t(`body.${id}` as 'body.sun'));
 
   const projectionResult = useMemo(() => {
@@ -331,9 +339,8 @@ export function GannPanel(): JSX.Element {
     ));
   }, [chart, skyPoints, method, unitsPerDegree, turns, rootPerTurn, readDirection, originValue, resolvedBasePrice, baseLongitude]);
   const projections = projectionResult ?? [];
-  // A whole number of turns leaves each price at its planet's own degree; anything else moves it round the square.
-  const revolutions = (rootPerTurn * turns) / ROOT_PER_TURN;
-  const offDegree = Math.abs(revolutions - Math.round(revolutions)) > 1e-9;
+  // 0.77: the step scales each planet's part of a turn too, so only the square's own 2 keeps every price at its planet's degree.
+  const offDegree = Math.abs(rootPerTurn - ROOT_PER_TURN) > 1e-9;
 
   /** What the reader sees in place of a construction the inputs cannot make. */
   const squareProblem = increment === 0
@@ -440,6 +447,8 @@ export function GannPanel(): JSX.Element {
   const degreeMarks = skyPoints.map((p) => ({
     angle: p.longitude,
     label: `${bodyName(p.body).replace(/ \(.*\)$/, '')} ${n(Math.floor(p.longitude))}°`,
+    // 0.77: the name inside the square's cell; the key under the square gives the full one.
+    short: shortName(p.body),
   }));
   const decimals = Number.isInteger(increment) && Number.isInteger(originValue) ? 0 : 2;
 
@@ -542,7 +551,8 @@ export function GannPanel(): JSX.Element {
             square={square}
             size={520}
             marks={[
-              ...marks,
+              // Short names in the shaded price cells too (0.77): a full name ran out of its cell.
+              ...projections.map((p) => ({ value: p.price, label: shortName(p.body) })),
               ...squareNotes.map((note) => ({ value: note.value, label: note.text })),
             ]}
             degrees={degreeMarks}
@@ -958,8 +968,7 @@ export function GannPanel(): JSX.Element {
                       label={t('gann.projection.rootPerTurn')} value={rootStep} min={0}
                       // A minus typed in the box turns the sign: the box itself holds the size.
                       onChange={(v) => { if (v < 0) setRootSign('minus'); setRootStep(Math.abs(v)); }} step={0.25}
-                      hint={turns === 0 ? t('gann.projection.rootPerTurnZero')
-                        : offDegree ? t('gann.projection.rootPerTurnOff') : t('gann.projection.rootPerTurnHint')}
+                      hint={offDegree ? t('gann.projection.rootPerTurnOff') : t('gann.projection.rootPerTurnHint')}
                     />
                   </div>
                 </>

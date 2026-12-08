@@ -299,27 +299,33 @@ describe('the planetary projection', () => {
     const turn = screen.getByLabelText('Turn');
     expect(step).toHaveValue(2);
     expect(turn.compareDocumentPosition(step) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(screen.getByText(/Turn is 0, so this changes nothing yet/)).toBeInTheDocument();
+    expect(screen.getByText(/2 is the square’s own/)).toBeInTheDocument();
+    // 0.77: the step scales each planet's own degrees too, so it changes the prices at Turn 0 as well.
+    const atTurn0 = (await projected(/^Moon/)).textContent;
+    await user.clear(step); await user.type(step, '0.75');
+    expect((await projected(/^Moon/)).textContent).not.toBe(atTurn0);
+    expect((await projected(/^Moon/)).textContent).toMatch(/ \+ 0\.75×\(.*°\/360° \+ 0\)\)²$/);
+    await user.clear(step); await user.type(step, '2');
     await user.clear(turn); await user.type(turn, '1');
-    expect(screen.getByText(/2 is one full turn/)).toBeInTheDocument();
+    expect(screen.getByText(/2 is the square’s own/)).toBeInTheDocument();
     const before = (await projected(/^Moon/)).textContent;
     await user.clear(step); await user.type(step, '3');
     const table = screen.getByRole('heading', { name: 'Planetary projection' }).closest('section')!;
     const sums = [...table.querySelectorAll('tbody tr')].map((r) => r.textContent ?? '');
     expect(sums.length).toBeGreaterThan(11);
-    expect(sums.every((s) => s.endsWith(' + 3×1)²'))).toBe(true);
+    expect(sums.every((s) => /\+ 3×\(.*°\/360° \+ 1\)\)²$/.test(s))).toBe(true);
     expect((await projected(/^Moon/)).textContent).not.toBe(before);
     expect(screen.getByText(/no longer at the planets/)).toBeInTheDocument();
     // The sign is its own box (0.56), and a minus typed with the number sets it too.
     const sign = screen.getByLabelText('+ or −');
     expect(sign).toHaveValue('plus');
     await user.selectOptions(sign, 'minus');
-    expect([...table.querySelectorAll('tbody tr')].filter((r) => (r.textContent ?? '').endsWith(' − 3×1)²'))).toHaveLength(sums.length);
+    expect([...table.querySelectorAll('tbody tr')].filter((r) => /− 3×\(.*\+ 1\)\)²$/.test(r.textContent ?? ''))).toHaveLength(sums.length);
     await user.selectOptions(sign, 'plus');
-    expect([...table.querySelectorAll('tbody tr')].filter((r) => (r.textContent ?? '').endsWith(' + 3×1)²'))).toHaveLength(sums.length);
+    expect([...table.querySelectorAll('tbody tr')].filter((r) => /\+ 3×\(.*\+ 1\)\)²$/.test(r.textContent ?? ''))).toHaveLength(sums.length);
     await user.clear(step); await user.type(step, '-1.5');
     expect(sign).toHaveValue('minus');
-    expect((await projected(/^Moon/)).textContent).toMatch(/ − 1\.5×1\)²$/);
+    expect((await projected(/^Moon/)).textContent).toMatch(/ − 1\.5×\(.*\+ 1\)\)²$/);
     await user.clear(step); await user.type(step, '900');
     expect(screen.getByText(/must not take the root below 0/)).toBeInTheDocument();
   });
@@ -347,12 +353,15 @@ describe('the planetary projection', () => {
 });
 
 describe('the planets on the square (0.52)', () => {
-  it('marks each planet at its own degree on the edge and says how that differs from its price cell', async () => {
+  it('marks each planet inside the square at its own degree and says how that differs from its price cell (0.77)', async () => {
     useMoment.setState({ moment: JANUARY });
     renderPanel();
     const svg = await screen.findByRole('img', { name: /Square of Nine/ });
-    expect(await within(svg as HTMLElement).findByText('Sun 294°')).toBeInTheDocument();
-    expect(within(svg as HTMLElement).getByText(/^Rahu \d+°$/)).toBeInTheDocument();
+    // In the key under the square (and the hover title of its cell).
+    expect((await within(svg as HTMLElement).findAllByText('Sun 294°')).length).toBeGreaterThan(0);
+    expect(within(svg as HTMLElement).getAllByText(/^Rahu \d+°$/).length).toBeGreaterThan(0);
+    expect(svg.querySelectorAll('[data-part="planets-in-cell"]').length).toBeGreaterThan(5);
+    expect(screen.getByText(/Each planet is drawn twice/).textContent).toMatch(/outlined cell in the outer ring/);
     expect(screen.getByText(/Each planet is drawn twice/).textContent).toMatch(/upper right and degrees run clockwise/);
   });
 });

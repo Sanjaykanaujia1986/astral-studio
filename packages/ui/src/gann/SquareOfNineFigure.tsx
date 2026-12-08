@@ -11,15 +11,20 @@
  *
  * Two kinds of mark, kept apart (0.52). `marks` colour the CELL of a value,
  * and where that cell lies depends on the centre and the step. `degrees` sit
- * on the EDGE at their own angle. A planet's price cell is not at the planet's
- * degree in general, so each is drawn in its own place and neither stands in
- * for the other.
+ * at their own angle. A planet's price cell is not at the planet's degree in
+ * general, so each is drawn in its own place and neither stands in for the
+ * other.
+ *
+ * 0.77: the degrees sit INSIDE the square, in the outer ring's cell at their
+ * angle, outlined, with a short name at the top of the cell; a key under the
+ * square gives each short name's planet and degree. Before, they were dots on
+ * the edge with their names outside it.
  */
 import type { JSX } from 'react';
 import { useTranslator } from '@astro/i18n';
 import type { SquareOfNine, SquareCell } from '@astro/gann';
 import { resolveTheme, type ChartTheme } from '../chart-wheel/theme.js';
-import { placeRimMarks, rimMargins, type RimMark } from './rim.js';
+import { placeInsideMarks, rimTextWidth, type RimMark } from './rim.js';
 
 export interface SquareOfNineFigureProps {
   readonly square: SquareOfNine;
@@ -27,7 +32,7 @@ export interface SquareOfNineFigureProps {
   readonly theme?: Partial<ChartTheme>;
   /** Values to mark, e.g. prices projected from planetary longitudes. */
   readonly marks?: readonly { readonly value: number; readonly label: string }[];
-  /** Angles to mark round the edge, e.g. each planet's longitude. None: no edge is drawn. */
+  /** Angles to mark inside the outer ring, e.g. each planet's longitude, with a key below. None: no edge or key is drawn. */
   readonly degrees?: readonly RimMark[];
   /** Highlight the cell nearest this value, for "where am I" on a big square. */
   readonly focusValue?: number;
@@ -58,6 +63,14 @@ function nearestCell(square: SquareOfNine, value: number): SquareCell | undefine
   return smallest <= tolerance ? best : undefined;
 }
 
+const shortOf = (m: RimMark): string => m.short ?? [...m.label].slice(0, 2).join('');
+
+/** Two short names fit across a cell; past that, the first and how many more. */
+function cellShorts(marks: readonly RimMark[]): string {
+  const names = marks.map(shortOf);
+  return names.length <= 2 ? names.join(' ') : `${names[0]} +${names.length - 1}`;
+}
+
 /** At most three labels in a cell; more than that is unreadable at any size. */
 function joinLabels(labels: readonly string[]): string {
   if (labels.length <= 3) return labels.join(' ');
@@ -83,12 +96,22 @@ export function SquareOfNineFigure({
   // Lattice (x right, y up, centre 0,0) to SVG (y down, origin top-left).
   const { direction } = square.settings;
   const rimFont = 11;
-  const margin = degrees.length ? rimMargins(degrees, size, direction, rimFont) : { x: 0, y: 0 };
-  const rim = degrees.length
-    ? placeRimMarks(degrees, { left: margin.x, top: margin.y, size, direction, fontSize: rimFont })
-    : [];
-  const width = size + 2 * margin.x;
-  const height = size + 2 * margin.y;
+  const hasDegrees = degrees.length > 0;
+  // Room above and below for the quarter labels at the corners; the planets themselves are inside.
+  const margin = hasDegrees ? { x: 0, y: rimFont + 7 } : { x: 0, y: 0 };
+  const inside = hasDegrees ? placeInsideMarks(degrees, half, direction) : [];
+  const insideByCell = new Map(inside.map((c) => [`${c.x},${c.y}`, c.marks]));
+  const width = size;
+
+  // The key: one entry per mark, in columns as wide as the longest.
+  const keyRow = rimFont + 8;
+  const keyItems = [...degrees].sort((a, b) => a.angle - b.angle);
+  const keyCol = Math.max(...keyItems.map((m) => rimTextWidth(`${shortOf(m)}  ${m.label}`, rimFont)), 0) + 26;
+  const keyCols = Math.max(1, Math.floor(width / keyCol));
+  // Below the 180° and 90° labels, with a gap so the first row never touches them.
+  const keyTop = margin.y + size + margin.y + rimFont + 4;
+  const keyHeight = hasDegrees ? Math.ceil(keyItems.length / keyCols) * keyRow + rimFont + 6 : 0;
+  const height = size + 2 * margin.y + keyHeight;
 
   const px = (x: number) => margin.x + (x + half) * cellSize;
   const py = (y: number) => margin.y + (half - y) * cellSize;
@@ -123,8 +146,8 @@ export function SquareOfNineFigure({
       height="100%"
       role="img"
       aria-label={tr('gann.square.aria', { side, origin: square.settings.originValue })}
-      // With an edge the figure is wider than a phone: its labels keep a readable size and the box scrolls.
-      style={{ maxWidth: `${width}px`, ...(degrees.length ? { minWidth: `${Math.round(width * 0.85)}px` } : {}), height: 'auto', display: 'block' }}
+      // With planets in it the figure stays wide enough on a phone for their short names to be read; the box scrolls.
+      style={{ maxWidth: `${width}px`, ...(hasDegrees ? { minWidth: `${Math.round(width * 0.85)}px` } : {}), height: 'auto', display: 'block' }}
       xmlns="http://www.w3.org/2000/svg"
     >
       <title>{tr('gann.square.title', { origin: square.settings.originValue, step: square.settings.increment })}</title>
@@ -133,7 +156,7 @@ export function SquareOfNineFigure({
       {offSquare > 0 ? (
         <text
           x={width / 2}
-          y={margin.y ? height - 4 : 12}
+          y={hasDegrees ? margin.y - 6 : 12}
           textAnchor="middle"
           fontSize={11}
           fill={colours.muted}
@@ -147,6 +170,7 @@ export function SquareOfNineFigure({
         const isCentre = cell.ring === 0;
         const marked = markByValue.get(cell.value);
         const isFocus = focusCell !== undefined && cell.value === focusCell.value;
+        const planets = insideByCell.get(`${cell.x},${cell.y}`);
 
         const fill = isFocus
           ? colours.aspects.soft
@@ -193,39 +217,63 @@ export function SquareOfNineFigure({
                 {marked}
               </text>
             ) : null}
+            {planets ? (
+              <g data-part="planets-in-cell">
+                <title>{planets.map((m) => m.label).join(', ')}</title>
+                <rect
+                  x={px(cell.x) + 1.5}
+                  y={py(cell.y) + 1.5}
+                  width={cellSize - 3}
+                  height={cellSize - 3}
+                  rx={3}
+                  fill="none"
+                  stroke={colours.aspects.hard}
+                  strokeWidth={1.6}
+                />
+                <text
+                  x={px(cell.x) + cellSize / 2}
+                  y={py(cell.y) + Math.min(cellSize * 0.22, 10.5) + 3}
+                  textAnchor="middle"
+                  fontSize={Math.min(cellSize * 0.22, 10.5)}
+                  fontWeight={700}
+                  fill={colours.ink}
+                >
+                  {cellShorts(planets)}
+                </text>
+              </g>
+            ) : null}
           </g>
         );
       })}
 
-      {rim.length ? (
+      {hasDegrees ? (
         <g data-part="degrees">
           <rect x={margin.x} y={margin.y} width={size} height={size} fill="none" stroke={colours.muted} strokeWidth={1} />
           {corners.map((c) => (
             <text
               key={c.label}
-              x={margin.x + (c.x > 0 ? size + 4 : -4)}
-              y={margin.y + (c.y > 0 ? -4 : size + rimFont)}
-              textAnchor={c.x > 0 ? 'start' : 'end'}
+              x={margin.x + (c.x > 0 ? size : 0)}
+              y={c.y > 0 ? margin.y - 6 : margin.y + size + rimFont + 3}
+              textAnchor={c.x > 0 ? 'end' : 'start'}
               fontSize={rimFont}
               fill={colours.muted}
             >
               {c.label}
             </text>
           ))}
-          {rim.map((m) => (
-            <g key={m.label}>
-              <line
-                x1={m.tick.x}
-                y1={m.tick.y}
-                x2={m.side === 'left' ? m.text.x + 2 : m.side === 'right' ? m.text.x - 2 : m.text.x}
-                y2={m.side === 'top' ? m.text.y + 2 : m.side === 'bottom' ? m.text.y - rimFont * 0.8 : m.text.y - rimFont * 0.35}
-                stroke={colours.muted}
-                strokeWidth={0.7}
-              />
-              <circle cx={m.tick.x} cy={m.tick.y} r={3.5} fill={colours.aspects.hard} stroke={colours.surface} strokeWidth={1} />
-              <text x={m.text.x} y={m.text.y} textAnchor={m.text.anchor} fontSize={rimFont} fill={colours.ink}>{m.label}</text>
-            </g>
-          ))}
+          {keyItems.map((m, i) => {
+            const x = (i % keyCols) * keyCol;
+            const y = keyTop + Math.floor(i / keyCols) * keyRow;
+            return (
+              <g key={`${m.label}-${i}`}>
+                <rect x={x + 1} y={y - rimFont + 0.5} width={rimFont + 1} height={rimFont + 1} rx={2.5} fill="none" stroke={colours.aspects.hard} strokeWidth={1.6} />
+                <text x={x + rimFont + 8} y={y + 1} fontSize={rimFont} fill={colours.ink}>
+                  <tspan fontWeight={700}>{shortOf(m)}</tspan>
+                  <tspan dx={6} fill={colours.muted}>{m.label}</tspan>
+                </text>
+              </g>
+            );
+          })}
         </g>
       ) : null}
     </svg>

@@ -14,6 +14,37 @@ import { directionOfAngle, type SpiralDirection } from '@astro/gann';
 export interface RimMark {
   readonly angle: number;
   readonly label: string;
+  /** A short name for inside a cell of the square, e.g. Su (0.77). The first two letters of the label when absent. */
+  readonly short?: string;
+}
+
+/** The marks in one cell of a Square of Nine, on lattice (x right, y up, centre 0,0). */
+export interface CellMarks {
+  readonly x: number;
+  readonly y: number;
+  readonly marks: readonly RimMark[];
+}
+
+/**
+ * 0.77: each degree inside the square, in the cell of the outer ring that the
+ * ray at that degree passes through on its way to the edge: the same ray as
+ * the edge tick, one cell in. Marks sharing a cell are listed by degree.
+ */
+export function placeInsideMarks(marks: readonly RimMark[], half: number, direction: SpiralDirection): readonly CellMarks[] {
+  const cells = new Map<string, { x: number; y: number; marks: RimMark[] }>();
+  for (const mark of marks) {
+    const { x, y } = directionOfAngle(mark.angle, direction);
+    const scale = half / Math.max(Math.abs(x), Math.abs(y));
+    // `+ 0` turns a rounded −0 into 0, so a key never splits one cell in two.
+    const cx = Math.max(-half, Math.min(half, Math.round(x * scale))) + 0;
+    const cy = Math.max(-half, Math.min(half, Math.round(y * scale))) + 0;
+    const key = `${cx},${cy}`;
+    const cell = cells.get(key) ?? { x: cx, y: cy, marks: [] };
+    cell.marks.push(mark);
+    cells.set(key, cell);
+  }
+  for (const cell of cells.values()) cell.marks.sort((a, b) => norm360(a.angle) - norm360(b.angle));
+  return [...cells.values()];
 }
 
 export interface PlacedRimMark extends RimMark {

@@ -175,8 +175,17 @@ This is the construction usually meant by "planets on the Square of Nine". The
 turn number *n* must be given, because every turn yields a different price for
 the same longitude and choosing the one nearest the current price after the
 fact is curve-fitting. What a turn adds to the root is 2 by construction; since
-0.55 the reader may set another number (or a negative one), which applies to
-every body. The page says when the result no longer sits at the body's degree.
+0.55 the reader may set another number *s* (or a negative one), which applies to
+every body. Since 0.77 *s* is what a whole 360° turn adds, so it scales the
+body's own part of a turn as well as the whole turns:
+`price = (√v₀ ± s × (longitude/360° + n))²`, + up the square, − down it (0.65).
+At *s* = 2 this is `v(longitude, n)` above, unchanged; before 0.77 *s* multiplied
+only *n*, so at turn 0 it changed nothing. The page says when the result no
+longer sits at the body's degree, which is whenever *s* is not 2.
+
+On the drawn square, each body is also shown at its own degree, inside the outer
+ring's cell that the ray at that degree passes through, with a key under the
+square (0.77; before, a dot on the edge with the name outside it).
 
 Longitudes come from `@astro/engine`, so they carry the same verified ephemeris,
 the same zodiac setting and the same fingerprint as every other number in the

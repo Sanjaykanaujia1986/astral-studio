@@ -215,6 +215,41 @@ describe('marks on the Square of Nine', () => {
     }
   });
 
+  it('puts each planet inside the square, in the outer ring at its own degree (0.77)', async () => {
+    const { placeInsideMarks } = await import('../src/gann/rim.js');
+    const cellOf = (angle: number, direction: 'clockwise' | 'anticlockwise' = 'clockwise') => {
+      const [c] = placeInsideMarks([{ angle, label: 'X' }], 5, direction);
+      return { x: c!.x, y: c!.y };
+    };
+    expect(cellOf(0)).toEqual({ x: 5, y: 5 });      // the up-right corner, where 0° is
+    expect(cellOf(45)).toEqual({ x: 5, y: 0 });     // east
+    expect(cellOf(90)).toEqual({ x: 5, y: -5 });    // lower right
+    expect(cellOf(225)).toEqual({ x: -5, y: 0 });   // west
+    expect(cellOf(0, 'anticlockwise')).toEqual({ x: 5, y: -5 });
+    // Every planet lands on the outer ring, never outside it.
+    for (let a = 0; a < 360; a += 7.3) {
+      const { x, y } = cellOf(a);
+      expect(Math.max(Math.abs(x), Math.abs(y))).toBe(5);
+    }
+    // Planets close together share a cell, in order of degree.
+    const shared = placeInsideMarks([{ angle: 46, label: 'B' }, { angle: 45, label: 'A' }], 5, 'clockwise');
+    expect(shared).toHaveLength(1);
+    expect(shared[0]!.marks.map((m) => m.label)).toEqual(['A', 'B']);
+  });
+
+  it('draws the planets in their cells with a key below, not round the outside (0.77)', async () => {
+    const { renderToStaticMarkup } = await import('react-dom/server');
+    const { buildSquare } = await import('@astro/gann');
+    const { SquareOfNineFigure } = await import('../src/gann/SquareOfNineFigure.js');
+    const svg = renderToStaticMarkup(<SquareOfNineFigure square={buildSquare({ rings: 5 })} size={520}
+      degrees={[{ angle: 45, label: 'Sun 45°', short: 'Su' }, { angle: 46, label: 'Moon 46°', short: 'Mo' }, { angle: 47, label: 'Mars 47°', short: 'Ma' }]} />);
+    expect(svg).toContain('data-part="planets-in-cell"');
+    expect(svg).toContain('>Su +2<');
+    expect(svg).toContain('Moon 46°');
+    // Nothing is drawn left of the square or right of it.
+    expect(svg).toMatch(/viewBox="0 0 520 /);
+  });
+
   it('draws the edge marks apart from the price cells, and none when not asked', async () => {
     const { renderToStaticMarkup } = await import('react-dom/server');
     const { buildSquare } = await import('@astro/gann');

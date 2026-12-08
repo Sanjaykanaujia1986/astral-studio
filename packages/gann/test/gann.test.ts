@@ -427,20 +427,22 @@ describe('planetary projections', () => {
     const at = (rootPerTurn: number | undefined, turns = 1) => projectLongitude('sun', 90, {
       method: 'square', originValue: 100, turns, ...(rootPerTurn === undefined ? {} : { rootPerTurn }),
     }, tropical);
-    // 10 + 90/180 + step × turn.
+    // 10 + step × (90/360 + turn). At the square's own 2 that is 10 + 90/180 + 2 × turn, as before 0.77.
     expect(at(undefined).price).toBeCloseTo(12.5 ** 2, 9);
-    expect(at(undefined).derivation).toBe('(√100 + 90.0000°/180° + 2×1)²');
-    expect(at(3).price).toBeCloseTo(13.5 ** 2, 9);
-    expect(at(0.25, 2).price).toBeCloseTo(11 ** 2, 9);
-    expect(at(0.25, 2).derivation).toContain('+ 0.25×2');
-    expect(at(-2).price).toBeCloseTo(8.5 ** 2, 9);
-    expect(at(-2).derivation).toContain('− 2×1');
-    // On turn 0 there is nothing to multiply.
-    expect(at(7, 0).price).toBe(at(undefined, 0).price);
+    expect(at(undefined).derivation).toBe('(√100 + 2×(90.0000°/360° + 1))²');
+    expect(at(3).price).toBeCloseTo(13.75 ** 2, 9);
+    expect(at(0.25, 2).price).toBeCloseTo(10.5625 ** 2, 9);
+    expect(at(0.25, 2).derivation).toContain('+ 0.25×(90.0000°/360° + 2)');
+    expect(at(-2).price).toBeCloseTo(7.5 ** 2, 9);
+    expect(at(-2).derivation).toContain('− 2×(');
+    // 0.77: the step scales the planet's own part of a turn, so it changes the price at turn 0 too.
+    expect(at(7, 0).price).toBeCloseTo(11.75 ** 2, 9);
+    expect(at(undefined, 0).price).toBeCloseTo(10.5 ** 2, 9);
+    expect(at(0.75, 0).price).not.toBeCloseTo(at(undefined, 0).price, 3);
     expect(() => at(-20)).toThrow(RangeError);
     // The jump uses the same step, and stops before the root goes below the centre.
-    expect(nearestTurn(90, 13.5 ** 2, 100, 60, 3)).toBe(1);
-    expect(nearestTurn(90, 8.5 ** 2, 100, 60, -2)).toBe(1);
+    expect(nearestTurn(90, 13.75 ** 2, 100, 60, 3)).toBe(1);
+    expect(nearestTurn(90, 7.5 ** 2, 100, 60, -2)).toBe(1);
   });
 
   it('reads down the square with −: the degrees and the turns are both taken from the root (0.65)', () => {
@@ -449,11 +451,11 @@ describe('planetary projections', () => {
     }, tropical);
     // At turn 0, − still changes the price: (10 − 90/180)², below the centre, where + gives (10 + 90/180)².
     expect(down(0).price).toBeCloseTo(9.5 ** 2, 9);
-    expect(down(0).derivation).toBe('(√100 − 90.0000°/180° − 2×0)²');
+    expect(down(0).derivation).toBe('(√100 − 2×(90.0000°/360° + 0))²');
     expect(projectLongitude('sun', 90, { method: 'square', originValue: 100, turns: 0 }, tropical).price).toBeCloseTo(10.5 ** 2, 9);
     expect(down(1).price).toBeCloseTo(7.5 ** 2, 9);
-    expect(down(2, 1.5).price).toBeCloseTo(6.5 ** 2, 9);
-    expect(down(2, 1.5).derivation).toContain('− 1.5×2');
+    expect(down(2, 1.5).price).toBeCloseTo(6.625 ** 2, 9);
+    expect(down(2, 1.5).derivation).toContain('− 1.5×(90.0000°/360° + 2)');
     // Below the centre of the square there is no price.
     expect(() => down(5)).toThrow(RangeError);
     // The jump reads the same way and stops at the centre.

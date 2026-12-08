@@ -210,6 +210,7 @@ if (bundle) {
     ['planet degrees follow the price chart (0.74)', 'fa.pl.following'],
     ['price scale refits for a new stock (0.75)', '|scale-fit'],
     ['one fetch-all-market-data button (0.76)', 'astro.sticky.signals.symbol'],
+    ['planets inside the Square of Nine (0.77)', 'planets-in-cell'],
     // AGPL §13: the source offer must reach the served bundle, not just the repo.
     ['licence notice', 'Affero'],
   ]) {
