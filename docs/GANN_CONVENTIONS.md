@@ -254,6 +254,20 @@ week or month was read on its first day: from 2015 to 2026 the Sun moved 28°
 on average between a month's first and last session, which is 28 × *u* in
 price lines.
 
+**Planet degrees** (the tab beside the price chart, and under Gann Lab's
+projection) samples each longitude on a clock. On its own it uses the
+Calculation moment's time and place: points a day or more apart at that
+clock time on every date (since 0.89, so a change to summer time moves none of
+them), closer points through whole days from midnight. While it follows the
+price chart it uses the exchange's clock instead (0.89): 15:30 IST on each
+date, or whole days from IST midnight, so a date there is the instant that
+date's candle is read at. Its scale is 0° to 360°, or (0.89) fitted to the
+planets shown: the circle less the largest stretch no line passes through,
+for one planet or a few close together, when a slow planet's station would
+otherwise be a few pixels high. Its files and printed page state the zodiac,
+Rahu/Ketu, the clock and the step, and give each planet's speed, below zero
+when retrograde.
+
 Longitudes come from `@astro/engine`, so they carry the same verified ephemeris,
 the same zodiac setting and the same fingerprint as every other number in the
 product. Whether the longitude is tropical or sidereal is the chart's setting

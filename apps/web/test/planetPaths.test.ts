@@ -4,7 +4,7 @@
  * ticks and the colours. No planet positions are needed here.
  */
 import { describe, expect, it } from 'vitest';
-import { LINE, MAX_POINTS, PLANET_IDS, linePath, rangeFor, stepHoursFor, timeTicks, tooFast } from '../src/components/finastro/PlanetPathsTab.js';
+import { LINE, MAX_POINTS, PLANET_IDS, degreeTicks, exchangeClock, fitWindow, followRange, linePath, nearestIndex, rangeFor, sampleJds, stepHoursFor, timeTicks, tooFast } from '../src/components/finastro/PlanetPathsTab.js';
 
 const x = (i: number): number => i * 10;
 const y = (deg: number): number => deg;
@@ -117,5 +117,66 @@ describe('five-minute points (0.68)', () => {
     const r = rangeFor(moment, '2026-01-01', '2026-01-01', 'auto');
     expect(r.stepHours).toBe(1);
     expect(r.points).toBe(25);
+  });
+});
+
+describe('points on the clock, where clocks change (0.89)', () => {
+  const london = { time: '10:00', place: { timezone: 'Europe/London', label: 'London', latitude: 51.5, longitude: -0.1 } } as Parameters<typeof rangeFor>[0];
+  const clockOf = (jd: number) => new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+    .format(Math.round((jd - 2440587.5) * 1440) * 60_000);
+  it('takes a day’s point at the clock time on every date, summer time or not', () => {
+    const r = rangeFor(london, '2026-01-01', '2026-12-31', '1d');
+    const jds = sampleJds(london, '2026-01-01', r);
+    expect(jds.length).toBe(365);
+    expect(new Set(Array.from(jds, clockOf))).toEqual(new Set(['10:00']));
+  });
+  it('never puts the last point after To', () => {
+    const r = rangeFor(london, '2026-01-01', '2026-06-30', '1d');
+    const jds = sampleJds(london, '2026-01-01', r);
+    expect(jds.length).toBe(181);
+    expect(jds[jds.length - 1]).toBeCloseTo(r.toJd, 9);
+  });
+});
+
+describe('following the Price chart on the exchange’s clock (0.89)', () => {
+  it('reads each day at the 15:30 IST close whatever the Calculation moment’s time and place', () => {
+    const elsewhere = { time: '10:00', place: { timezone: 'America/New_York', label: 'NY', latitude: 40.7, longitude: -74 } } as Parameters<typeof rangeFor>[0];
+    const clock = exchangeClock(elsewhere);
+    const f = followRange(clock, { from: '2026-11-02', to: '2026-11-06', tf: '1D', label: '' });
+    const r = rangeFor(clock, f.from, f.to, f.step);
+    // 2026-11-02 15:30 IST is 10:00 UTC.
+    expect(r.fromJd).toBeCloseTo(Date.UTC(2026, 10, 2, 10, 0) / 86_400_000 + 2440587.5, 9);
+    // Intraday candles: whole days from IST midnight, so 5-minute points land on 09:15.
+    const intra = rangeFor(clock, '2026-11-02', '2026-11-02', '5m');
+    expect(intra.fromJd).toBeCloseTo(Date.UTC(2026, 10, 1, 18, 30) / 86_400_000 + 2440587.5, 9);
+  });
+});
+
+describe('a degree scale fitted to the planets shown (0.89)', () => {
+  it('holds a slow planet crossing 0° in a narrow window round 0°', () => {
+    const saturn = Float64Array.from({ length: 30 }, (_, i) => (355 + i * 0.3) % 360);
+    const w = fitWindow([saturn])!;
+    expect(w.span).toBeGreaterThan(8.7);
+    expect(w.span).toBeLessThan(12);
+    // 355° is inside the window, just past its start.
+    expect((((355 - w.lo) % 360) + 360) % 360).toBeLessThan(2);
+  });
+  it('leaves the whole circle to lines that fill it', () => {
+    const moon = Float64Array.from({ length: 60 }, (_, i) => (i * 13) % 360);
+    expect(fitWindow([moon])).toBeNull();
+    expect(fitWindow([])).toBeNull();
+  });
+  it('counts the degrees between points, not only the points', () => {
+    // Two points 40° apart: the stretch between is passed through, so the window is at least 40° wide.
+    expect(fitWindow([Float64Array.from([100, 140])])!.span).toBeGreaterThanOrEqual(40);
+  });
+  it('labels round degrees, a sign’s start among them', () => {
+    expect(degreeTicks(355, 10)).toEqual([355, 356, 357, 358, 359, 360, 361, 362, 363, 364, 365]);
+    expect(degreeTicks(100, 60)).toEqual([100, 110, 120, 130, 140, 150, 160]);
+  });
+  it('finds the point nearest an instant', () => {
+    expect(nearestIndex([1, 2, 3, 4], 2.4)).toBe(1);
+    expect(nearestIndex([1, 2, 3, 4], 9)).toBe(3);
+    expect(nearestIndex([1, 2, 3, 4], -1)).toBe(0);
   });
 });

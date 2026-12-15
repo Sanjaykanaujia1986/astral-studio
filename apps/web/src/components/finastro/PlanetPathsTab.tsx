@@ -151,7 +151,95 @@ export function rangeFor(moment: Pick<CalcMoment, 'time' | 'place'>, from: strin
   const midnight = { time: '00:00', place: moment.place };
   const fromJd = subDay ? momentJdOn(midnight, from) : momentJdOn(moment, from);
   const toJd = subDay ? momentJdOn(midnight, addDays(to, 1)) : momentJdOn(moment, to);
-  return { ok, fromJd, toJd, stepHours, subDay, points: Math.floor((toJd - fromJd) / (stepHours / 24) + 1e-9) + 1 };
+  // Points a day or more apart are counted in dates, not hours (0.89), so a change of clocks moves none of them.
+  const points = subDay ? Math.floor((toJd - fromJd) / (stepHours / 24) + 1e-9) + 1 : Math.floor(days / (stepHours / 24) + 1e-9) + 1;
+  return { ok, fromJd, toJd, stepHours, subDay, points };
+}
+
+/**
+ * Each point's instant (0.89). Points closer than a day are a fixed number of
+ * minutes apart. Points a day or more apart are taken at the clock time on
+ * each date, as the note says: they used to be whole 24 hours apart, so where
+ * clocks change they slipped an hour (London at 10:00 read 11:00 from 29 March
+ * to 25 October 2026), and the last could fall an hour after To.
+ */
+export function sampleJds(moment: Pick<CalcMoment, 'time' | 'place'>, from: string, range: ReturnType<typeof rangeFor>): Float64Array {
+  const jds = new Float64Array(range.ok ? range.points : 0);
+  const stepDays = range.stepHours / 24;
+  for (let i = 0; i < jds.length; i++) {
+    jds[i] = range.subDay ? range.fromJd + i * stepDays : momentJdOn(moment, addDays(from, Math.round(i * stepDays)));
+  }
+  return jds;
+}
+
+/** Bins of a tenth of a degree, for finding the part of the circle no planet shown passes through. */
+const BINS = 3600;
+/** A fitted scale wider than this is not worth it: the whole circle is shown. */
+const FIT_MAX = 300;
+
+/**
+ * The degree window that holds every line given (0.89), for a scale fitted to
+ * the planets shown: the circle less its largest stretch no line passes
+ * through, including between points, with a little room either side. Null
+ * when the lines fill so much of the circle that 0° to 360° is as good.
+ */
+export function fitWindow(lines: readonly ArrayLike<number>[]): { lo: number; span: number } | null {
+  if (lines.length === 0 || lines.every((l) => l.length === 0)) return null;
+  const used = new Uint8Array(BINS);
+  const mark = (deg: number): void => { used[Math.floor((((deg % 360) + 360) % 360) * (BINS / 360)) % BINS] = 1; };
+  for (const l of lines) {
+    for (let i = 0; i < l.length; i++) {
+      mark(l[i]!);
+      if (i === 0) continue;
+      // The short way from the last point, a bin at a time.
+      const delta = ((((l[i]! - l[i - 1]!) % 360) + 540) % 360) - 180;
+      const steps = Math.floor(Math.abs(delta) * (BINS / 360));
+      for (let k = 1; k <= steps; k++) mark(l[i - 1]! + (delta * k) / (steps + 1));
+    }
+  }
+  // The longest run of empty bins, round the circle.
+  let best = 0; let bestEnd = 0; let run = 0;
+  for (let k = 0; k < 2 * BINS; k++) {
+    if (used[k % BINS]) run = 0; else { run += 1; if (run > best && run <= BINS) { best = run; bestEnd = k % BINS; } }
+  }
+  if (best >= BINS) return null;
+  const occupied = 360 - (best * 360) / BINS;
+  const pad = Math.max(0.5, occupied * 0.06);
+  const span = Math.max(2, occupied + 2 * pad);
+  if (span > FIT_MAX) return null;
+  const lo = (((((bestEnd + 1) * 360) / BINS - pad) % 360) + 360) % 360;
+  return { lo, span };
+}
+
+/** Round degrees for a fitted scale: about six to ten of them, at most 30° apart, always on a sign's start. */
+export function degreeTicks(lo: number, span: number): number[] {
+  const step = [0.5, 1, 2, 5, 10, 15, 30].find((x) => span / x <= 10) ?? 30;
+  const out: number[] = [];
+  for (let v = Math.ceil(lo / step) * step; v <= lo + span + 1e-9 && out.length < 40; v += step) out.push(Number(v.toFixed(6)));
+  return out;
+}
+
+/** The index of the point nearest an instant, the points in time order. */
+export function nearestIndex(jds: ArrayLike<number>, jd: number): number {
+  let a = 0; let b = jds.length - 1;
+  if (b < 0) return 0;
+  while (b - a > 1) { const m = (a + b) >> 1; if (jds[m]! <= jd) a = m; else b = m; }
+  return Math.abs(jds[a]! - jd) <= Math.abs(jds[b]! - jd) ? a : b;
+}
+
+/** The exchange's clock the Price chart reads its candles on (0.89): NSE and BSE, India Standard Time. */
+export const EXCHANGE_ZONE = 'Asia/Kolkata';
+/** The close, when the Price chart reads a day's (or a week's or a month's last day's) planets. */
+export const EXCHANGE_CLOSE = '15:30';
+/**
+ * The clock this chart samples on while it follows the Price chart (0.89): the
+ * close on the exchange's clock, so a date here is the same instant as that
+ * date's candle there. It used to use the Calculation moment's time and place:
+ * at 10:00 the Moon stood 3.0° (up to 3.5°) from where it was at the 15:30 close
+ * in 2026, and a place outside India started each day at its own midnight.
+ */
+export function exchangeClock(moment: Pick<CalcMoment, 'place'>): Pick<CalcMoment, 'time' | 'place'> {
+  return { time: EXCHANGE_CLOSE, place: { ...moment.place, timezone: EXCHANGE_ZONE } };
 }
 
 /**
@@ -184,7 +272,6 @@ export function PlanetPathsTab({ headingClass = 'font-semibold', linkable = true
   const { gn, gshort, rshort, signDms } = useJy();
   const moment = useMoment((s) => s.moment);
   const mode = usePageMode();
-  const zone = moment.place.timezone;
 
   // What was last entered here is kept in this browser (0.63).
   const [ownFrom, setOwnFrom] = useSticky('planets.from', () => daysBefore(moment.date, 183), isDate);
@@ -198,7 +285,11 @@ export function PlanetPathsTab({ headingClass = 'font-semibold', linkable = true
   // Following the Price chart (0.74): its days in view, until a date, step or range is chosen here.
   const view = useChartLink((s) => s.view);
   const [follow, setFollow] = useSticky('planets.follow', true, isBool);
-  const linked = linkable && follow && view ? followRange(moment, view) : null;
+  // The degree scale fitted to the planets shown (0.89), so slow planets' turns can be seen over a short range.
+  const [fit, setFit] = useSticky('planets.fit', false, isBool);
+  const linked = linkable && follow && view ? followRange(exchangeClock(moment), view) : null;
+  // The clock the points are taken on: the exchange's while following the Price chart, else the Calculation moment's.
+  const clock = linked ? exchangeClock(moment) : moment;
   const from = linked?.from ?? ownFrom;
   const to = linked?.to ?? ownTo;
   const step = linked?.step ?? ownStep;
@@ -212,7 +303,8 @@ export function PlanetPathsTab({ headingClass = 'font-semibold', linkable = true
   const setStep = (v: StepChoice): void => { unfollow(); setOwnStep(v); };
 
   const name = (id: PlanetId): string => (id === 'rahu' || id === 'ketu' ? gn(id) : t(`body.${id}` as MessageKey));
-  const range = rangeFor(moment, from, to, step);
+  const range = rangeFor(clock, from, to, step);
+  const zone = clock.place.timezone;
   const { fromJd, toJd, stepHours, subDay } = range;
   const tooMany = range.ok && range.points > MAX_POINTS;
   // Below, "rangeOk" means there is something to work out.
@@ -252,14 +344,12 @@ export function PlanetPathsTab({ headingClass = 'font-semibold', linkable = true
         const provider = await getProvider();
         const [north, south] = NODE_BODIES[moment.settings.nodeType];
         const bodies: Body[] = PLANET_IDS.map((id) => (id === 'rahu' ? north : id === 'ketu' ? south : id));
-        const stepDays = stepHours / 24;
-        const count = Math.floor((toJd - fromJd) / stepDays + 1e-9) + 1;
-        const jds = new Float64Array(count);
+        const jds = sampleJds(clock, from, range);
+        const count = jds.length;
         const lon = Object.fromEntries(PLANET_IDS.map((id) => [id, new Float64Array(count)])) as Record<PlanetId, Float64Array>;
         const speed = Object.fromEntries(PLANET_IDS.map((id) => [id, new Float64Array(count)])) as Record<PlanetId, Float64Array>;
         for (let i = 0; i < count; i++) {
-          const jd = fromJd + i * stepDays;
-          jds[i] = jd;
+          const jd = jds[i]!;
           const pos = provider.calcMany(jd, bodies, { zodiac: moment.settings.zodiac });
           PLANET_IDS.forEach((id, k) => { lon[id][i] = pos[k]!.longitude; speed[id][i] = pos[k]!.longitudeSpeed; });
           if (i % 200 === 199) { await new Promise((r) => setTimeout(r, 0)); if (!live) return; }
@@ -275,15 +365,26 @@ export function PlanetPathsTab({ headingClass = 'font-semibold', linkable = true
   const data = paths?.key === key ? paths : null;
 
 
+  const fitted = useMemo(() => (!data || !fit ? null
+    : fitWindow(PLANET_IDS.filter((id) => shown.includes(id) && !tooFast(id, data.stepHours)).map((id) => data.lon[id]))),
+  [data, fit, shown]);
   const narrow = width < 520;
   const H = narrow ? 320 : 440;
-  const M = { left: narrow ? 36 : 44, right: narrow ? 34 : 44, top: 10, bottom: 26 };
+  const M = { left: fit ? (narrow ? 50 : 60) : (narrow ? 36 : 44), right: narrow ? 34 : 44, top: 10, bottom: 26 };
   const plotW = Math.max(0, width - M.left - M.right);
   const plotH = H - M.top - M.bottom;
   const count = data?.jds.length ?? 0;
-  const x = (i: number): number => M.left + (count <= 1 ? 0 : (i / (count - 1)) * plotW);
   const xOfJd = (jd: number): number => M.left + ((jd - fromJd) / (toJd - fromJd)) * plotW;
-  const y = (deg: number): number => M.top + plotH * (1 - deg / 360);
+  // Each point where its instant falls (0.89): a day's points are not all 24 hours apart where clocks change.
+  const x = (i: number): number => (data ? xOfJd(data.jds[i]!) : M.left);
+  /*
+   * The degree scale (0.89): 0° to 360°, or fitted to the planets shown. A fitted window starts at `lo` and
+   * spans `span` degrees; a longitude is placed by how far past `lo` it is, the short way round.
+   */
+  const win = fit && fitted ? fitted : { lo: 0, span: 360 };
+  const inWin = (lon: number): number => (win.span >= 360 ? lon : (((lon - win.lo) % 360) + 360) % 360);
+  const y = (deg: number): number => M.top + plotH * (1 - deg / win.span);
+  const yLon = (lon: number): number => y(inWin(lon));
   const color = (id: PlanetId): string => LINE[id][mode];
 
   const visible = PLANET_IDS.filter((id) => shown.includes(id));
@@ -292,10 +393,12 @@ export function PlanetPathsTab({ headingClass = 'font-semibold', linkable = true
 
   const lines = useMemo(() => {
     if (!data || plotW <= 0) return [];
-    return PLANET_IDS.filter((id) => !tooFast(id, data.stepHours)).map((id) => ({ id, d: linePath(data.lon[id], x, y) }));
-  }, [data, plotW, H]); // eslint-disable-line react-hooks/exhaustive-deps
+    return PLANET_IDS.filter((id) => !tooFast(id, data.stepHours)).map((id) => ({
+      id, d: linePath(win.span >= 360 ? data.lon[id] : Float64Array.from(data.lon[id], inWin), x, y),
+    }));
+  }, [data, plotW, H, win.lo, win.span]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const ticks = useMemo(() => (rangeOk ? timeTicks(fromJd, toJd, moment.place) : []), [fromJd, toJd, moment.place, rangeOk]);
+  const ticks = useMemo(() => (rangeOk ? timeTicks(fromJd, toJd, clock.place) : []), [fromJd, toJd, clock.place.timezone, rangeOk]); // eslint-disable-line react-hooks/exhaustive-deps
   const tickLabel = (jd: number, kind: TickKind): string => {
     const iso = new Date(msAt(jd)).toISOString();
     if (kind === 'hour') return d(iso, { timeZone: zone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
@@ -307,13 +410,13 @@ export function PlanetPathsTab({ headingClass = 'font-semibold', linkable = true
   // Names at the line ends, nudged apart so none overlaps.
   const endLabels = useMemo(() => {
     if (!data || count === 0) return [];
-    const items = drawn.map((id) => ({ id, y: y(data.lon[id][count - 1]!) })).sort((a, b) => a.y - b.y);
+    const items = drawn.map((id) => ({ id, y: yLon(data.lon[id][count - 1]!) })).sort((a, b) => a.y - b.y);
     const gap = 13;
     for (let i = 1; i < items.length; i++) if (items[i]!.y - items[i - 1]!.y < gap) items[i]!.y = items[i - 1]!.y + gap;
     const over = items.length ? items[items.length - 1]!.y - (M.top + plotH) : 0;
     if (over > 0) for (const it of items) it.y -= over;
     return items;
-  }, [data, drawn.join(), count, H]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [data, drawn.join(), count, H, win.lo, win.span]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // The reading cursor: the pointer, or the arrow keys.
   const [rawCursor, setCursor] = useState<number | null>(null);
@@ -324,8 +427,8 @@ export function PlanetPathsTab({ headingClass = 'font-semibold', linkable = true
   const fromPointer = (e: ReactPointerEvent<SVGSVGElement>): void => {
     if (!data || count === 0) return;
     const rect = e.currentTarget.getBoundingClientRect();
-    const i = Math.round(((e.clientX - rect.left - M.left) / Math.max(1, plotW)) * (count - 1));
-    setCursor(Math.max(0, Math.min(count - 1, i)));
+    const jd = fromJd + ((e.clientX - rect.left - M.left) / Math.max(1, plotW)) * (toJd - fromJd);
+    setCursor(nearestIndex(data.jds, jd));
   };
   const readout = (i: number): string => `${d(new Date(msAt(data!.jds[i]!)).toISOString(), { timeZone: zone, dateStyle: 'medium', timeStyle: 'short' })}: `
     + drawn.map((id) => `${name(id)} ${signDms(data!.lon[id][i]!)}${data!.speed[id][i]! < 0 ? ' ℞' : ''}`).join('; ');
@@ -356,14 +459,56 @@ export function PlanetPathsTab({ headingClass = 'font-semibold', linkable = true
 
   // The table and the export: every sample, every planet.
   const tableEvery = Math.max(1, Math.ceil(count / 300));
+  /*
+   * What the numbers are (0.89): the zodiac, Rahu/Ketu, the clock and the step, in every file and on the
+   * printed page. The files used to hold only times and degrees, which do not say tropical or sidereal
+   * (about 24° apart), and Print opened a page with the heading alone.
+   */
+  const settingsRows = useMemo(() => [
+    { item: t('fa.pl.exp.zodiac'), value: zodiacText },
+    { item: t('fa.pl.exp.node'), value: t(`nodeType.${moment.settings.nodeType}` as MessageKey) },
+    { item: t('fa.pl.exp.range'), value: `${from} – ${to}` },
+    { item: t('fa.pl.exp.sampling'), value: t(subDay ? 'fa.pl.sampledDay' : 'fa.pl.sampled', { step: stepText, time: clock.time, zone, zodiac: zodiacText, node: t(`nodeType.${moment.settings.nodeType}` as MessageKey) }) },
+    { item: t('fa.pl.exp.clock'), value: linked ? t('fa.pl.exp.followed', { chart: view?.label ?? '' }) : `${moment.place.label} · ${zone}` },
+    { item: t('fa.pl.exp.speed'), value: t('fa.pl.exp.speedNote') },
+  ], [t, zodiacText, moment.settings.nodeType, moment.place.label, from, to, subDay, stepText, clock.time, zone, linked, view]); // eslint-disable-line react-hooks/exhaustive-deps
   const sheets: readonly Sheet[] = useMemo(() => (!data ? [] : [{
     name: t('fa.pl.sheet'),
     columns: [
       { key: 'time', label: `${t('fa.pl.time')} (${zone})`, layer: 'input' as const },
       ...PLANET_IDS.map((id) => ({ key: id, label: `${id === 'rahu' || id === 'ketu' ? gn(id) : t(`body.${id}` as MessageKey)} (°)`, layer: 'measurement' as const })),
+      // Speed in degrees a day: below zero is retrograde, as ℞ marks it in the table.
+      ...PLANET_IDS.map((id) => ({ key: `${id}Speed`, label: t('fa.pl.exp.speedCol', { planet: id === 'rahu' || id === 'ketu' ? gn(id) : t(`body.${id}` as MessageKey) }), layer: 'measurement' as const })),
     ],
-    rows: Array.from(data.jds, (jd, i) => ({ time: stampIn(jd, zone), ...Object.fromEntries(PLANET_IDS.map((id) => [id, Number(data.lon[id][i]!.toFixed(4))])) })),
-  }]), [data, t, gn, zone]);
+    rows: Array.from(data.jds, (jd, i) => ({
+      time: stampIn(jd, zone),
+      ...Object.fromEntries(PLANET_IDS.map((id) => [id, Number(data.lon[id][i]!.toFixed(4))])),
+      ...Object.fromEntries(PLANET_IDS.map((id) => [`${id}Speed`, Number(data.speed[id][i]!.toFixed(4))])),
+    })),
+  }, {
+    name: t('fa.pl.exp.settings'),
+    columns: [{ key: 'item', label: t('fa.pl.exp.item'), layer: 'input' as const }, { key: 'value', label: t('fa.pl.exp.value'), layer: 'input' as const }],
+    rows: settingsRows,
+  }]), [data, t, gn, zone, settingsRows]);
+  // The printed page: the settings, then the table as on screen (planets shown, at most about 300 rows).
+  const sections = useMemo(() => (!data ? [] : [
+    { heading: t('fa.pl.exp.settings'), paragraphs: settingsRows.map((r) => `${r.item}: ${r.value}`) },
+    {
+      heading: t('fa.pl.sheet'),
+      ...(tableEvery > 1 ? { paragraphs: [t('fa.pl.tableCut', { k: tableEvery, n: count })] } : {}),
+      sheet: {
+        name: t('fa.pl.sheet'),
+        columns: [
+          { key: 'time', label: `${t('fa.pl.time')} (${zone})`, layer: 'input' as const },
+          ...drawn.map((id) => ({ key: id, label: gshort(id), layer: 'measurement' as const })),
+        ],
+        rows: Array.from({ length: Math.ceil(count / tableEvery) }, (_, r) => r * tableEvery).map((i) => ({
+          time: stampIn(data.jds[i]!, zone),
+          ...Object.fromEntries(drawn.map((id) => [id, `${signDms(data.lon[id][i]!)}${data.speed[id][i]! < 0 ? ' ℞' : ''}`])),
+        })),
+      },
+    },
+  ]), [data, t, settingsRows, tableEvery, count, zone, drawn.join(), gshort, signDms]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div className="space-y-4">
@@ -441,13 +586,31 @@ export function PlanetPathsTab({ headingClass = 'font-semibold', linkable = true
               );
             })}
           </div>
+          {/* The degree scale: the whole circle, or fitted to the planets shown (0.89). */}
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+            <button type="button" role="switch" aria-checked={fit} aria-labelledby={`${uid}fit`} onClick={() => setFit(!fit)} data-part="fit-switch"
+              className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-full pr-2 font-medium">
+              <span id={`${uid}fit`}>{t('fa.pl.fit')}</span>
+              <span aria-hidden="true" className="relative inline-block h-6 w-11 shrink-0 rounded-full border transition-colors duration-150"
+                style={{ background: fit ? 'var(--as-accent)' : 'var(--as-raised)', borderColor: fit ? 'var(--as-accent)' : 'var(--as-border-strong)' }}>
+                <span className="absolute top-[2px] h-[18px] w-[18px] rounded-full shadow transition-[left] duration-150"
+                  style={{ left: fit ? 'calc(100% - 20px)' : '2px', background: fit ? 'var(--as-surface)' : 'var(--as-ink-muted)' }} />
+              </span>
+              <span className={`min-w-[2.5em] text-left ${fit ? '' : 'as-text-muted'}`}>{t(fit ? 'fa.ch.overlayOn' : 'fa.ch.overlayOff')}</span>
+            </button>
+            <p className="text-xs as-text-muted" aria-live="polite">
+              {!fit ? t('fa.pl.fitOff') : fitted
+                ? t('fa.pl.fitOn', { from: signDms(fitted.lo), to: signDms((fitted.lo + fitted.span) % 360), span: n(fitted.span, { maximumFractionDigits: 1 }) })
+                : t('fa.pl.fitWhole')}
+            </p>
+          </div>
         </div>
       </section>
 
       <section className={CARD} aria-labelledby={ids.chart}>
         <h3 id={ids.chart} className="sr-only">{t('fa.pl.heading')}</h3>
         {rangeOk && data ? (
-          <p className="text-xs as-text-muted">{t(subDay ? 'fa.pl.sampledDay' : 'fa.pl.sampled', { step: stepText, time: moment.time, zone, zodiac: zodiacText, node: t(`nodeType.${moment.settings.nodeType}` as MessageKey) })}</p>
+          <p className="text-xs as-text-muted">{t(subDay ? 'fa.pl.sampledDay' : 'fa.pl.sampled', { step: stepText, time: clock.time, zone, zodiac: zodiacText, node: t(`nodeType.${moment.settings.nodeType}` as MessageKey) })}</p>
         ) : null}
         {fast.length > 0 ? <p className="text-xs" role="status">{t('fa.pl.tooFast', { list: fast.map(name).join(', ') })}</p> : null}
         {failed ? <p role="alert" className="text-xs text-red-700 dark:text-red-400">{t('fa.pl.failed')}</p> : null}
@@ -463,16 +626,29 @@ export function PlanetPathsTab({ headingClass = 'font-semibold', linkable = true
               className="rounded-md focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--as-accent)]">
               <svg width={width} height={H} className="block touch-pan-y select-none" onPointerMove={fromPointer} onPointerDown={fromPointer}
                 onPointerLeave={(e) => { if (e.pointerType === 'mouse') setCursor(null); }} aria-hidden="true">
-                {/* Sign bands: a hairline every 30°, the sign named at the left of its band. */}
-                {Array.from({ length: 13 }, (_, k) => (
-                  <g key={k}>
-                    <line x1={M.left} x2={M.left + plotW} y1={y(k * 30)} y2={y(k * 30)} stroke="var(--as-border)" strokeWidth={k % 3 === 0 ? 1 : 0.75} />
-                    <text x={M.left - 6} y={y(k * 30)} dy="0.32em" textAnchor="end" fontSize="11" fill="var(--as-ink-muted)" style={{ fontVariantNumeric: 'tabular-nums' }}>{k * 30}°</text>
-                    {k < 12 && plotH / 12 >= 14 ? (
-                      <text x={M.left + 4} y={y(k * 30 + 15)} dy="0.32em" fontSize="10" fill="var(--as-ink-muted)" opacity="0.8">{rshort(k)}</text>
-                    ) : null}
-                  </g>
-                ))}
+                <defs><clipPath id={`${uid}clip`}><rect x={M.left} y={M.top} width={plotW} height={plotH} /></clipPath></defs>
+                {win.span >= 360 ? (
+                  /* Sign bands: a hairline every 30°, the sign named at the left of its band. */
+                  Array.from({ length: 13 }, (_, k) => (
+                    <g key={k}>
+                      <line x1={M.left} x2={M.left + plotW} y1={y(k * 30)} y2={y(k * 30)} stroke="var(--as-border)" strokeWidth={k % 3 === 0 ? 1 : 0.75} />
+                      <text x={M.left - 6} y={y(k * 30)} dy="0.32em" textAnchor="end" fontSize="11" fill="var(--as-ink-muted)" style={{ fontVariantNumeric: 'tabular-nums' }}>{k * 30}°</text>
+                      {k < 12 && plotH / 12 >= 14 ? (
+                        <text x={M.left + 4} y={y(k * 30 + 15)} dy="0.32em" fontSize="10" fill="var(--as-ink-muted)" opacity="0.8">{rshort(k)}</text>
+                      ) : null}
+                    </g>
+                  ))
+                ) : (
+                  /* A fitted scale (0.89): round degrees, named by sign; a sign's start drawn stronger. */
+                  degreeTicks(win.lo, win.span).map((v) => (
+                    <g key={v} data-part="fit-tick">
+                      <line x1={M.left} x2={M.left + plotW} y1={yLon(v)} y2={yLon(v)} stroke="var(--as-border)" strokeWidth={v % 30 === 0 ? 1.25 : 0.75} />
+                      <text x={M.left - 6} y={yLon(v)} dy="0.32em" textAnchor="end" fontSize="11" fill="var(--as-ink-muted)" style={{ fontVariantNumeric: 'tabular-nums' }}>
+                        {`${n(((v % 30) + 30) % 30, { maximumFractionDigits: 1 })}° ${rshort(Math.floor((((v % 360) + 360) % 360) / 30))}`}
+                      </text>
+                    </g>
+                  ))
+                )}
                 {ticks.map((tk) => (
                   <g key={tk.jd}>
                     <line x1={xOfJd(tk.jd)} x2={xOfJd(tk.jd)} y1={M.top} y2={M.top + plotH} stroke="var(--as-border)" strokeWidth="0.75" />
@@ -485,11 +661,13 @@ export function PlanetPathsTab({ headingClass = 'font-semibold', linkable = true
                     <text x={xOfJd(calcJd) + 4} y={M.top + 10} fontSize="10" fill="var(--as-ink-muted)">{t('fa.pl.calcDate')}</text>
                   </g>
                 ) : null}
+                <g clipPath={`url(#${uid}clip)`}>
                 {lines.filter((l) => drawn.includes(l.id)).map((l) => (
                   <path key={l.id} d={l.d} fill="none" stroke={color(l.id)} strokeWidth={focus === l.id ? 3 : 2} strokeLinejoin="round"
                     strokeLinecap="round" strokeDasharray={LINE[l.id].dash} opacity={focus && focus !== l.id ? 0.18 : 1}
                     style={{ transition: 'opacity 150ms ease-out' }} />
                 ))}
+                </g>
                 {endLabels.map((it) => (
                   <g key={it.id} opacity={focus && focus !== it.id ? 0.3 : 1}>
                     <circle cx={M.left + plotW + 6} cy={it.y} r="3" fill={color(it.id)} />
@@ -500,7 +678,7 @@ export function PlanetPathsTab({ headingClass = 'font-semibold', linkable = true
                   <g>
                     <line x1={x(cursor)} x2={x(cursor)} y1={M.top} y2={M.top + plotH} stroke="var(--as-ink)" strokeWidth="1" opacity="0.5" />
                     {drawn.map((id) => (
-                      <circle key={id} cx={x(cursor)} cy={y(data.lon[id][cursor]!)} r="4" fill={color(id)} stroke="var(--as-raised)" strokeWidth="2" />
+                      <circle key={id} cx={x(cursor)} cy={yLon(data.lon[id][cursor]!)} r="4" fill={color(id)} stroke="var(--as-raised)" strokeWidth="2" />
                     ))}
                   </g>
                 ) : null}
@@ -528,7 +706,7 @@ export function PlanetPathsTab({ headingClass = 'font-semibold', linkable = true
 
         {data ? (
           <>
-            <ExportBar baseName={`planet-degrees-${from}-${to}`} sheets={sheets} title={t('fa.pl.heading')} sections={[]} />
+            <ExportBar baseName={`planet-degrees-${from}-${to}`} sheets={sheets} title={t('fa.pl.heading')} sections={sections} />
             <details className="text-sm">
               <summary className="min-h-[40px] cursor-pointer py-2">{t('fa.pl.table')}</summary>
               {tableEvery > 1 ? <p className="text-xs as-text-muted">{t('fa.pl.tableCut', { k: tableEvery, n: count })}</p> : null}
