@@ -453,12 +453,69 @@ describe('the calculation date (0.50)', () => {
   it('counts time from it with no series loaded', async () => {
     const user = userEvent.setup();
     renderPanel();
-    const section = screen.getByRole('heading', { name: 'Time counts from the calculation date' }).closest('section')!;
-    await user.selectOptions(within(section).getByRole('combobox'), 'calendarDays');
+    const section = screen.getByRole('heading', { name: 'Time counts' }).closest('section')!;
+    await user.selectOptions(within(section).getByLabelText('Count in'), 'calendarDays');
     // 45 calendar days after 2026-06-01, by hand: 29 left in June, then 16.
     expect(section.textContent).toContain('Jul 16, 2026');
-    await user.selectOptions(within(section).getByRole('combobox'), 'bars');
+    await user.selectOptions(within(section).getByLabelText('Count in'), 'bars');
     expect(section.textContent).toContain('outside the loaded series');
+    // No series, so no fan anchor to count from.
+    expect(within(section).getByRole('option', { name: /Fan anchor/ })).toBeDisabled();
+  });
+
+  it('counts from the fan’s anchor when asked, and dates every bar count (0.83)', async () => {
+    const user = userEvent.setup();
+    useMoment.setState({ moment: { ...defaultMoment(), date: '2024-01-03' } });
+    // 200 daily bars from Jan 1, 2024, lowest on bar 10 (Jan 11).
+    const long = Array.from({ length: 200 }, (_, i) => ({
+      date: new Date(Date.UTC(2024, 0, 1 + i)).toISOString().slice(0, 10), close: 100 + Math.abs(i - 10) * 2,
+    }));
+    useSeriesStore.setState({ series: makeSeries('TEST', long) });
+    renderPanel();
+    await user.click(screen.getByRole('button', { name: /lowest close/i }));
+    const section = screen.getByRole('heading', { name: 'Time counts' }).closest('section')!;
+    await user.selectOptions(within(section).getByLabelText('Count from'), 'anchor');
+    await user.selectOptions(within(section).getByLabelText('Count in'), 'bars');
+    // From bar 10, Jan 11: 45 bars on is bar 55, Feb 25; 360 bars on is past the 200 loaded.
+    const row = (label: string) => within(section).getByRole('row', { name: new RegExp(`^${label}`) }).textContent;
+    expect(within(section).getByLabelText('Count from')).toHaveValue('anchor');
+    expect(section.textContent).toContain('Fan anchor (Jan 11, 2024)');
+    expect(row('45 bars')).toContain('bar 55 · Feb 25, 2024');
+    expect(row('360 bars')).toContain('bar 370, past the loaded prices');
+    await user.selectOptions(within(section).getByLabelText('Count in'), 'calendarDays');
+    expect(row('45 days')).toContain('Feb 25, 2024');
+  });
+
+  it('starts the fan on the same bar as the close on a holiday: the trading day before (0.83)', () => {
+    useMoment.setState({ moment: { ...defaultMoment(), date: '2024-01-06' } });
+    useSeriesStore.setState({ series: makeSeries('TEST', BARS.filter((b) => b.date !== '2024-01-06')) });
+    renderPanel();
+    const section = screen.getByRole('heading', { name: 'Time counts' }).closest('section')!;
+    // It used to start the fan on Jan 7, the next trading day, while the close was Jan 5's.
+    expect(section.textContent).toContain('Fan anchor (Jan 5, 2024)');
+  });
+
+  it('names the equinoxes and solstices by season, as they are tropical in any chart (0.83)', async () => {
+    useMoment.setState({ moment: { ...defaultMoment(), date: '2026-06-01' } });
+    renderPanel();
+    expect((await screen.findAllByText(/June solstice \(the Sun at 0° tropical Cancer\)/)).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/Sun enters/)).not.toBeInTheDocument();
+  });
+
+  it('says when the scale lays every fan line flat, and only offers round numbers (0.83)', async () => {
+    const user = userEvent.setup();
+    useSeriesStore.setState({ series: makeSeries('IDX', BARS.map((b, i) => ({ ...b, close: 20000 + 250 * i }))) });
+    renderPanel();
+    const note = await screen.findByText(/lie almost flat/);
+    // 1 per bar over 20 bars rises 20 where the closes span 5,000: offered 200, 250 and 500 per bar.
+    expect(note.textContent).toContain('rises only 20');
+    const box = note.closest('[data-part="flat-scale"]')!;
+    expect([...box.querySelectorAll('button')].map((b) => b.textContent)).toEqual(['200 per bar', '250 per bar', '500 per bar']);
+    // Nothing is set until the reader picks one.
+    expect(screen.getByLabelText('Price units')).toHaveValue(1);
+    await user.click(within(box as HTMLElement).getByRole('button', { name: '250 per bar' }));
+    expect(screen.getByLabelText('Price units')).toHaveValue(250);
+    expect(screen.queryByText(/lie almost flat/)).not.toBeInTheDocument();
   });
 });
 

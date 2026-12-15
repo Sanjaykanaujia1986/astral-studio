@@ -143,6 +143,14 @@ computed later without re-anchoring by hand.
 **Direction** is part of the fan: a fan from a low rises, a fan from a high
 falls. Both arms can be drawn from one anchor; neither is assumed.
 
+The page starts at 1 price unit per bar only so the fields are not empty. When
+that (or any) scale makes the 1×1 rise less than a tenth of the series' close
+range over all its bars, every line lies flat, and since 0.83 the page says so
+and offers three round prices per bar (1, 2, 2.5, 5 × a power of ten) near the
+slope at which the 1×1 would cross that range over the series. It sets nothing:
+the scale stays the reader's choice, and the offers depend on the size of the
+prices' moves, not on any turn in them.
+
 ---
 
 ## 4. Angle measurement between two points
@@ -168,6 +176,9 @@ Converting a planetary longitude to a price requires a stated mapping. Two are
 implemented; neither is a default.
 
 **Linear.** `price = basePrice + (longitude − baseLongitude) × unitsPerDegree`.
+The difference is the degrees travelled forward from the base, 0° to 360°: a body
+at 10° with the base at 300° has gone 70°, not −290° (0.83; before, it was the
+plain difference). With the base at 0° this changes nothing.
 Three inputs, all the user's: an anchor price, the longitude at that anchor, and
 how many price units one degree is worth.
 
@@ -347,8 +358,14 @@ with Financial astrology, and never the chart open in Chart Studio.
   and the nearest turn): the close on the calculation date, or the one before
   it on a holiday. A date after the series takes the last close, a date before
   it the first.
-- **Fan anchor**: the bar of the calculation date (the next trading day for a
-  holiday) when there are bars after it, else the lowest close, said so. A bar
-  the reader picks overrides it.
-- **Time counts and seasonal dates** run from the calculation date. A count in
-  bars needs that date to be inside the series.
+- **Fan anchor**: the bar of the calculation date (on a holiday the trading day
+  before, the same bar as the reference price; before 0.83 the next one) when
+  there are bars after it, else the lowest close, said so. A bar the reader
+  picks overrides it.
+- **Time counts and seasonal dates** run from the calculation date or, since
+  0.83, from the fan's anchor, as the reader chooses. A count in bars from the
+  calculation date needs that date to be inside the series; each bar count
+  shows the date of its bar, or says it falls past the loaded prices.
+- **Equinoxes and solstices** are the Sun's tropical ingresses whatever zodiac
+  the chart uses, and since 0.83 they are named by season (March equinox …),
+  not "Sun enters Aries", which in a sidereal chart is about 24 days later.

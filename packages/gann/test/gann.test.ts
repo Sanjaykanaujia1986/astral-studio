@@ -498,6 +498,19 @@ describe('planetary projections', () => {
     expect(prices.map((p) => p.price)).toEqual([100, 200]);
   });
 
+  it('counts the linear mapping forward from the base, through 0° Aries (0.83)', () => {
+    const settings = { method: 'linear', basePrice: 1000, baseLongitude: 300, unitsPerDegree: 2 } as const;
+    // 10° is 70° on from 300°, not 290° back.
+    const p = projectLongitude('sun', 10, settings, tropical);
+    expect(p.price).toBeCloseTo(1140, 9);
+    expect(p.derivation).toBe('1000 + (10.0000° + 360° − 300°) × 2');
+    expect(projectLongitude('sun', 310, settings, tropical).price).toBeCloseTo(1020, 9);
+    expect(projectLongitude('sun', 300, settings, tropical).price).toBeCloseTo(1000, 9);
+    // A base of 0° is unchanged, and a base of 360° is the same as 0°.
+    expect(projectLongitude('sun', 359, { ...settings, baseLongitude: 0 }, tropical).price).toBeCloseTo(1718, 9);
+    expect(projectLongitude('sun', 359, { ...settings, baseLongitude: 360 }, tropical).price).toBeCloseTo(1718, 9);
+  });
+
   it('normalises longitude so 370° and 10° project alike', () => {
     const settings = {
       method: 'linear', basePrice: 0, baseLongitude: 0, unitsPerDegree: 1,

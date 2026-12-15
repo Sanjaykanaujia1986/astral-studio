@@ -85,7 +85,14 @@ export function projectLongitude(
   const lon = norm360(longitude);
 
   if (settings.method === 'linear') {
-    const delta = lon - settings.baseLongitude;
+    /*
+     * Degrees travelled forward from the base longitude, 0° to 360° (0.83). Before, a planet that had
+     * passed 0° Aries since the base (base 300°, planet 10°) counted 290° backwards instead of 70°
+     * forwards. With the base at 0° nothing changes.
+     */
+    const base = norm360(settings.baseLongitude);
+    const passedZero = lon < base;
+    const delta = lon - base + (passedZero ? 360 : 0);
     const price = settings.basePrice + delta * settings.unitsPerDegree;
     return {
       body,
@@ -94,7 +101,7 @@ export function projectLongitude(
       method: 'linear',
       zodiac,
       derivation:
-        `${readable(settings.basePrice)} + (${lon.toFixed(4)}° − ${readable(settings.baseLongitude)}°)`
+        `${readable(settings.basePrice)} + (${lon.toFixed(4)}°${passedZero ? ' + 360°' : ''} − ${readable(base)}°)`
         + ` × ${readable(settings.unitsPerDegree)}`,
     };
   }

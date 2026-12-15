@@ -30,6 +30,7 @@ import {
   GannFanFigure, SquareOfNineFigure, RadialLayoutFigure, wheelGeometry, WHEEL_SMALL_FONT, type GannFanPoint,
 } from '@astro/ui';
 import { useSeriesStore, extremeBars } from '../state/series.js';
+import { flatScale } from './gann/scaleHint.js';
 import {
   useGannWorkspace, readProjection, type GannTemplateSettings, type GannTemplate, type GannAnnotation,
 } from '../state/gann-workspace.js';
@@ -159,6 +160,8 @@ export function GannPanel(): JSX.Element {
   } = useGannWorkspace();
   const [templateName, setTemplateName] = useState('');
   const [countUnit, setCountUnit] = useState<'bars' | 'calendarDays'>('calendarDays');
+  /** Where the counts start (0.83): the calculation date, or the fan's anchor bar. */
+  const [countFrom, setCountFrom] = useState<'moment' | 'anchor'>('moment');
   const [seasonal, setSeasonal] = useState<readonly { date: string; label: string }[]>([]);
   // A failed ephemeris lookup is said on the page, not only in the console (0.48).
   const [seasonalFailed, setSeasonalFailed] = useState(false);
@@ -237,14 +240,17 @@ export function GannPanel(): JSX.Element {
 
   const clampBar = (i: number): number => Math.max(0, Math.min(bars.length - 1, Math.round(i)));
   /*
-   * The bar the calculation date falls on (the next trading day for a holiday);
-   * null when the date is outside the series. The last bar cannot anchor a fan:
-   * there is nothing after it to draw over.
+   * The bar the calculation date falls on, or on a holiday the trading day before it: the same bar as
+   * the close above (0.83; it used to take the next trading day, so the fan started on a different bar
+   * from the close it was drawn from). Null when the date is outside the series. The last bar cannot
+   * anchor a fan: there is nothing after it to draw over.
    */
   const momentBar = useMemo(() => {
     const first = bars[0]?.date; const last = bars[bars.length - 1]?.date;
     if (first === undefined || last === undefined || moment.date < first || moment.date > last) return null;
-    return bars.findIndex((b) => b.date >= moment.date);
+    let at = 0;
+    for (let i = 0; i < bars.length && bars[i]!.date <= moment.date; i += 1) at = i;
+    return at;
   }, [bars, moment.date]);
   const momentAnchors = momentBar !== null && momentBar < bars.length - 1;
   // A template saved on a longer series can carry a bar this one does not have.
@@ -425,13 +431,16 @@ export function GannPanel(): JSX.Element {
           fromJd: fromJd - 183,
           toJd: fromJd + 549,
           bodies: ['sun'],
+          // Equinoxes and solstices are the tropical ingresses, whatever zodiac the chart uses (0.83).
+          zodiac: { kind: 'tropical' },
         }).filter((event) => ['aries', 'cancer', 'libra', 'capricorn'].includes(event.sign));
         if (live) {
           setSeasonalFailed(false);
           setSeasonal(found.map((event) => ({
             // The day it falls on at the place, not in UTC.
             date: localDateOf(event.utcIso, moment.place.timezone),
-            label: t(`sign.${event.sign}` as 'sign.aries'),
+            // Named by season, not "Sun enters Aries", which in a sidereal chart happens ~24 days later (0.83).
+            label: t(`gann.counts.season.${event.sign}` as 'gann.counts.season.aries'),
           })));
         }
       } catch (cause) {
@@ -442,12 +451,23 @@ export function GannPanel(): JSX.Element {
     return () => { live = false; };
   }, [moment, t]);
 
-  // Counted from the calculation date. A count in bars needs that date to be a bar of the series.
-  const countsPossible = countUnit === 'calendarDays' || momentBar !== null;
-  const counts = countsPossible
-    ? timeCounts({ barIndex: momentBar ?? 0, date: moment.date }, COMMON_COUNTS, countUnit)
-    : [];
-  const seasonalFromAnchor = seasonalCounts({ barIndex: momentBar ?? 0, date: moment.date }, seasonal);
+  /*
+   * Counted from the calculation date or, since 0.83, from the fan's anchor bar. A count in bars from the
+   * calculation date needs that date to be a bar of the series.
+   */
+  const fromAnchor = countFrom === 'anchor' && anchorBar !== undefined;
+  const countStart = fromAnchor ? { barIndex: resolvedAnchor, date: anchorBar.date } : { barIndex: momentBar ?? 0, date: moment.date };
+  const countStartDate = d(`${countStart.date}T00:00:00Z`, { dateStyle: 'medium', timeZone: 'UTC' });
+  const countsPossible = countUnit === 'calendarDays' || fromAnchor || momentBar !== null;
+  const counts = countsPossible ? timeCounts(countStart, COMMON_COUNTS, countUnit) : [];
+  const seasonalFromAnchor = seasonalCounts(countStart, seasonal);
+  /** A bar count's own date, or null past the loaded prices (0.83; it used to say only "bar N"). */
+  const barDateOf = (i: number): string | null => {
+    const b = bars[i];
+    return b ? d(`${b.date}T00:00:00Z`, { dateStyle: 'medium', timeZone: 'UTC' }) : null;
+  };
+  // The fan's scale draws every line flat: said, with round numbers offered, never set (0.83).
+  const flat = useMemo(() => (scaleUsable ? flatScale(bars.map((b) => b.close), priceUnits / timeUnits) : null), [bars, priceUnits, timeUnits, scaleUsable]);
 
   const chartNotes = annotations.filter((note) => note.kind === 'chart');
   const squareNotes = annotations.filter((note) => note.kind === 'square');
@@ -830,6 +850,25 @@ export function GannPanel(): JSX.Element {
                 {t('gann.fan.scaleRequired')}
               </p>
             ) : null}
+            {flat ? (
+              <div className="as-body mb-3" role="status" data-part="flat-scale">
+                <p className="mb-2">
+                  {t('gann.fan.flat', {
+                    price: n(priceUnits / timeUnits, { maximumFractionDigits: 4 }),
+                    rise: n(flat.rise, { maximumFractionDigits: 2 }),
+                    range: n(flat.range, { maximumFractionDigits: 2 }),
+                  })}
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {flat.offers.map((v) => (
+                    <button key={v} type="button" className="as-button-secondary"
+                      onClick={() => setPriceUnits(Number((v * timeUnits).toPrecision(6)))}>
+                      {t('gann.fan.flatOffer', { price: n(v) })}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : null}
 
             <div ref={chartRef}>
             <GannFanFigure
@@ -1067,18 +1106,37 @@ export function GannPanel(): JSX.Element {
           <h2 className="as-h2">{t('gann.counts.heading')}</h2>
           <p className="as-body mb-3">{t('gann.counts.whatTheyAre')}</p>
 
-          <label className={`${LABEL} mb-3 block sm:max-w-xs`}>
-            <span className="block font-medium">{t('gann.counts.unit')}</span>
-            <select
-              className={`mt-1 ${FIELD}`}
-              style={fieldStyle}
-              value={countUnit}
-              onChange={(e) => setCountUnit(e.target.value as 'bars' | 'calendarDays')}
-            >
-              <option value="calendarDays">{t('gann.counts.unit.days')}</option>
-              <option value="bars">{t('gann.counts.unit.bars')}</option>
-            </select>
-          </label>
+          <div className="mb-3 grid gap-3 sm:grid-cols-2 sm:max-w-2xl">
+            <label className={`${LABEL} block`}>
+              <span className="block font-medium">{t('gann.counts.from')}</span>
+              <select
+                className={`mt-1 ${FIELD}`}
+                style={fieldStyle}
+                value={fromAnchor ? 'anchor' : 'moment'}
+                onChange={(e) => setCountFrom(e.target.value as 'moment' | 'anchor')}
+                data-part="count-from"
+              >
+                <option value="moment">{t('gann.counts.from.moment', { date: d(`${moment.date}T00:00:00Z`, { dateStyle: 'medium', timeZone: 'UTC' }) })}</option>
+                <option value="anchor" disabled={!anchorBar}>
+                  {anchorBar
+                    ? t('gann.counts.from.anchor', { date: d(`${anchorBar.date}T00:00:00Z`, { dateStyle: 'medium', timeZone: 'UTC' }) })
+                    : t('gann.counts.from.noAnchor')}
+                </option>
+              </select>
+            </label>
+            <label className={`${LABEL} block`}>
+              <span className="block font-medium">{t('gann.counts.unit')}</span>
+              <select
+                className={`mt-1 ${FIELD}`}
+                style={fieldStyle}
+                value={countUnit}
+                onChange={(e) => setCountUnit(e.target.value as 'bars' | 'calendarDays')}
+              >
+                <option value="calendarDays">{t('gann.counts.unit.days')}</option>
+                <option value="bars">{t('gann.counts.unit.bars')}</option>
+              </select>
+            </label>
+          </div>
 
           {countsPossible ? null : <p className="as-body mb-3" role="status" style={alertStyle}>{t('gann.counts.noBar', { date: moment.date })}</p>}
           <div className="overflow-x-auto">
@@ -1096,7 +1154,9 @@ export function GannPanel(): JSX.Element {
                     <td className={TD}>
                       {entry.date
                         ? d(`${entry.date}T00:00:00Z`, { dateStyle: 'medium', timeZone: 'UTC' })
-                        : t('gann.counts.bar', { bar: n(entry.barIndex ?? 0) })}
+                        : barDateOf(entry.barIndex ?? 0) !== null
+                          ? t('gann.counts.barOn', { bar: n(entry.barIndex ?? 0), date: barDateOf(entry.barIndex ?? 0)! })
+                          : t('gann.counts.barPast', { bar: n(entry.barIndex ?? 0) })}
                     </td>
                   </tr>
                 ))}
@@ -1121,12 +1181,12 @@ export function GannPanel(): JSX.Element {
                       {d(`${entry.date}T00:00:00Z`, { dateStyle: 'medium', timeZone: 'UTC' })}
                     </span>
                     {' — '}
-                    {t('gann.counts.sunEnters', { sign: entry.label })}
+                    {entry.label}
                     <span style={mutedStyle}>
                       {' '}
                       ({entry.daysFromAnchor < 0
-                        ? t('gann.counts.daysBefore', { days: n(-entry.daysFromAnchor) })
-                        : t('gann.counts.daysFrom', { days: n(entry.daysFromAnchor) })})
+                        ? t('gann.counts.daysBefore', { days: n(-entry.daysFromAnchor), date: countStartDate })
+                        : t('gann.counts.daysFrom', { days: n(entry.daysFromAnchor), date: countStartDate })})
                     </span>
                   </li>
                 ))}

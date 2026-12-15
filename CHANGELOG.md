@@ -2,6 +2,13 @@
 
 Newest first.
 
+## 0.83.0 — 2026-12-15
+- FIX: **Gann Lab, linear projection: degrees are counted forward from the anchor longitude, through 0° Aries.** With the anchor at 300°, a planet at 10° had gone 290° backwards in the arithmetic instead of 70° forwards, landing far below the anchor price. The line of arithmetic shows the + 360° when it is added. With the anchor at 0° nothing changes.
+- FIX: **On a holiday, the fan starts on the same bar as the close it is drawn from.** The reference close was the trading day before the calculation date while the fan began on the trading day after it.
+- NEW: **The fan says when its scale lays every line flat.** If the 1×1 rises less than a tenth of the series' price range across all its bars (for example a fraction of a point per bar on an index), a note says so and offers three round prices per bar of the size of the prices' moves. Nothing is set until you pick one; the scale stays yours.
+- NEW: **Time counts can start from the fan's anchor** as well as from the calculation date ("Count from"), and a count in bars now shows its bar's date, or says it falls past the loaded prices, instead of only "bar N".
+- FIX: **Equinoxes and solstices are named by season** ("March equinox (the Sun at 0° tropical Aries)" …), not "Sun enters Aries", which in a sidereal chart happens about 24 days later. The dates were already the true equinoxes and solstices; they are now asked for in the tropical zodiac explicitly.
+
 ## 0.82.0 — 2026-12-15
 - FIX: **Gann Lab, Planetary projection: "Jump to the turn" finds the right turn.** It stopped at turn 60, so with a small centre any index price was sent far below the close (centre 1, close 25,900: turn 60, about 14,900, where turn 79 gives about 25,700), and it looked only at the Sun. It now works out the turn at any distance, and goes to the turn on which any planet on the chart comes nearest the close. It is still a way to find your place on the square, not a forecast.
 - FIX: **"Value at 90° on turn N" uses the projection's own rule.** It always read up the square by the standard step of 2, whatever the Root step per turn and + / − said, so it disagreed with the table (centre 22,650, step 0.5, −: it showed 22,800.7 where the rule gives 22,612.4). The rule is printed under the value.
