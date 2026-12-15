@@ -25,7 +25,7 @@ import { daysInView, useChartLink } from '../../state/chartLink.js';
 import { candleJd, candlesFor, clockSeconds, dailyCandles, keptRange, nseTrading, SOURCE, STEP_HOURS, TIMEFRAMES, useCandles, type Candle, type Timeframe } from '../../state/candles.js';
 import { useJy } from '../vedic/shared.js';
 import { GRAHAS, LINE, PLANET_IDS, SLOW, tooFast, type PlanetId } from './planetLines.js';
-import { MAX_HARMONICS, PlanetOverlay, SignScaleLabels, nearestLevel, type DrawAs } from './planetOverlay.js';
+import { PlanetOverlay, SignScaleLabels, linesWithBreaks, nearestLevel, type DrawAs } from './planetOverlay.js';
 import { InstrumentPicker, pickerCode } from './InstrumentPicker.js';
 import { BUTTON, CARD, TD, TH } from './shared.js';
 
@@ -160,15 +160,19 @@ export function ChartTab(): JSX.Element {
     return () => { live = false; };
   }, [posKey, wantPlanets]); // eslint-disable-line react-hooks/exhaustive-deps
   const pos = positions?.key === posKey ? positions : null;
-  // Price lines too close to read: more repeats of one planet than the overlay draws across the candles in view.
-  const tooDense = useMemo(() => {
-    if (drawAs !== 'prices' || candles.length === 0) return false;
-    let lo = Infinity; let hi = -Infinity;
-    for (const c of candles.slice(-IN_VIEW[tf])) { if (c.low < lo) lo = c.low; if (c.high > hi) hi = c.high; }
-    return (hi - lo) / (360 * perDegree) > MAX_HARMONICS;
-  }, [drawAs, candles, tf, perDegree]);
+  /*
+   * Price lines too close to read (0.87): the overlay says which planets it left out for the prices on
+   * screen. The page used to guess from the last year's prices, so a zoom could hide lines without a word.
+   */
+  const [skipped, setSkipped] = useState<readonly string[]>([]);
+  const tooDense = overlay && drawAs === 'prices' && skipped.length > 0;
   const fast = planets.filter((id) => tooFast(id, STEP_HOURS[tf]));
   const drawn = PLANET_IDS.filter((id) => planets.includes(id) && !fast.includes(id));
+  // Planets whose line breaks where a weekend or holiday lets them move over 45° between candles (0.87).
+  const broken = useMemo(
+    () => (pos ? linesWithBreaks(drawn.map((id) => ({ id, lon: pos.lon[id] }))) as PlanetId[] : []),
+    [pos, drawn.join()], // eslint-disable-line react-hooks/exhaustive-deps
+  );
 
   // The chart: made once, given new colours with the theme and new candles with the choice.
   const host = useRef<HTMLDivElement>(null);
@@ -217,6 +221,7 @@ export function ChartTab(): JSX.Element {
     chart.panes()[0]?.setStretchFactor(4);
     chart.panes()[1]?.setStretchFactor(1);
     const overlay = new PlanetOverlay(degrees);
+    overlay.onSkipped = setSkipped;
     price.attachPrimitive(overlay);
     const signs = new SignScaleLabels();
     degrees.attachPrimitive(signs);
@@ -332,7 +337,9 @@ export function ChartTab(): JSX.Element {
   const when = (c: Candle): string => (c.time.length > 10
     ? d(`${c.time.replace(' ', 'T')}:00Z`, { timeZone: 'UTC', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
     : tf === '1M' ? d(`${c.time}T00:00:00Z`, { timeZone: 'UTC', month: 'long', year: 'numeric' })
-      : d(`${c.time}T00:00:00Z`, { timeZone: 'UTC', dateStyle: 'medium' }));
+      // A week is dated by its first session: say it is a week, not that day (0.87).
+      : tf === '1W' ? t('fa.ch.weekOf', { date: d(`${c.time}T00:00:00Z`, { timeZone: 'UTC', dateStyle: 'medium' }) })
+        : d(`${c.time}T00:00:00Z`, { timeZone: 'UTC', dateStyle: 'medium' }));
   const code = pickerCode(pick);
   const first = candles[0]; const last = candles[candles.length - 1];
   const summary = first && last
@@ -496,6 +503,7 @@ export function ChartTab(): JSX.Element {
         {posFailed ? <p role="alert" className="text-xs text-red-700 dark:text-red-400">{t('fa.pl.failed')}</p> : null}
         {tooDense ? <p role="status" className="text-xs">{t('fa.ch.tooDense')}</p> : null}
         {fast.length > 0 ? <p role="status" className="text-xs">{t('fa.ch.tooFast', { list: fast.map(planetName).join(', ') })}</p> : null}
+        {broken.length > 0 ? <p className="text-xs as-text-muted" data-part="line-breaks">{t('fa.ch.breaks', { list: broken.map(planetName).join(', ') })}</p> : null}
         {recent.length > 0 ? (
           <details className="text-sm">
             <summary className="min-h-[40px] cursor-pointer py-2">{t('fa.ch.table', { k: n(recent.length) })}</summary>

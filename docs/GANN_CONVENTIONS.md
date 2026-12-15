@@ -237,7 +237,15 @@ mapping above with a base of 0 at 0° Aries, repeated every turn:
 view, with *u* the reader's price per degree (1 by default). Here every turn is
 drawn rather than one chosen, so nothing is picked after the fact; the legend
 gives each body's level nearest the close. Too small a *u* for the prices in
-view (over 240 repeats a body) draws nothing and says why.
+view (over 240 repeats a body) draws nothing and says why; since 0.88 that is
+judged from the prices on screen, as the drawing is, so a zoom shows or hides
+the note with the lines.
+
+A line is not joined across a move of over 45° from one candle to the next
+(0.88). Candles are not evenly spaced in time: a weekend or holiday lets the
+Moon move 46° to 75° between daily candles (92 times from 2015 to 2026), and a
+joined line would draw that gap as one candle's motion. The line breaks there
+and the chart names the planets that break.
 
 Each candle's planets are read at one instant: an intraday candle at its start
 on the exchange's clock, a day at the 15:30 IST close, and since 0.87 a week or

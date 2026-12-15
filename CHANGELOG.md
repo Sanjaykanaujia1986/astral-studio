@@ -2,6 +2,12 @@
 
 Newest first.
 
+## 0.88.0 — 2026-12-15
+- FIX: **Price chart: no line drawn across a long gap.** A planet line is no longer joined where it moves over 45° from one candle to the next. A weekend or holiday lets the Moon move 46° to 75° between daily candles (92 times from 2015 to 2026), and the joined line drew that gap as one candle's motion. The line now breaks there, in degrees and in price lines, and the chart names the planets that break. The "too fast" note says "usually over 45°", since it judges by the usual spacing of candles.
+- FIX: **Price lines: the "too dense" note matches what is drawn.** The note was judged from the last year's prices, while the lines were judged from the prices on screen, so a zoom could hide lines without a word, or show the note while they were drawn. Now the drawing itself reports which planets it left out.
+- FIX: **INDmoney 5-minute candles end at 15:25.** Bars starting from 15:30 to 15:59 IST, the closing price and the post-close session at that price, are left out: a 15:30 bar was a single price drawn as an extra candle every day, and its own 15-minute candle. An evening Muhurat session is kept.
+- CHANGED: **Weekly candles say they are weeks.** The legend, the table and the chart's description read "Week of 14 Dec 2026", not a single date.
+
 ## 0.87.0 — 2026-12-15
 - FIX: **Price chart keeps your place.** Switching between light and dark, Fetch all market data or a refresh of the same prices used to jump the chart back to the latest candles. Now the same dates stay in view, and a view that showed the latest candle keeps showing the latest. Another instrument or candle size still opens on the latest candles.
 - FIX: **Intraday prices stay current, and say when they were fetched.** 5-minute, 15-minute and hourly candles were fetched once and then went stale without a word. While NSE is trading (09:15 to just after 15:30 IST on a session day) they are now fetched again every 5 minutes while the tab is on screen, and once more after the close. Under the legend: "Prices fetched 15 Dec, 13:57 IST", for daily candles too.

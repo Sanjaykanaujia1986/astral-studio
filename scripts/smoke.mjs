@@ -221,6 +221,7 @@ if (bundle) {
     ['out-of-sample verdict, sky read at the close (0.85)', 'oos-note'],
     ['vedha test, classical Venus orbs (0.86)', 'venus-combustion-classical'],
     ['price chart: fetched-at, kept view (0.87)', 'fetched-at'],
+    ['price chart: line breaks across gaps (0.88)', 'line-breaks'],
     // AGPL §13: the source offer must reach the served bundle, not just the repo.
     ['licence notice', 'Affero'],
   ]) {

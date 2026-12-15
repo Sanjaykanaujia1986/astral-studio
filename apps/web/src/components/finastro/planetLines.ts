@@ -34,7 +34,7 @@ const MAX_SPEED: Readonly<Record<PlanetId, number>> = {
   sun: 1.02, moon: 15.4, mercury: 2.2, venus: 1.26, mars: 0.8, jupiter: 0.25, saturn: 0.13,
   uranus: 0.07, neptune: 0.04, pluto: 0.04, rahu: 0.3, ketu: 0.3,
 };
-const MAX_STEP_DEGREES = 45;
+export const MAX_STEP_DEGREES = 45;
 
 /** Whether a planet moves too far between two samples to be drawn as a line. */
 export const tooFast = (id: PlanetId, stepHours: number): boolean => MAX_SPEED[id] * (stepHours / 24) > MAX_STEP_DEGREES;

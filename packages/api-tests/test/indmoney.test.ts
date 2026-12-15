@@ -62,6 +62,11 @@ describe('INDstocks candles as CSV (0.73)', () => {
       '2026-10-08 09:20,100.5,102,100,101,0',
     ]);
   });
+  it('leaves out the closing-price bars from 15:30 to 15:59 IST, and keeps an evening Muhurat session (0.87)', () => {
+    const bar = (t: string) => ({ ts: ist(`2026-11-08T${t}:00`), o: 100, h: 101, l: 99, c: 100.5, v: 10 });
+    const csv = ind.candlesToCsv(['15:25', '15:30', '15:35', '15:55', '18:00'].map(bar), { minutes: 5 }, Date.parse('2026-11-09T00:00:00Z'))!;
+    expect(csv.split('\n').slice(1).map((l) => l.slice(11, 16))).toEqual(['15:25', '18:00']);
+  });
   it('dates daily bars by the IST day and leaves out today until 15:30 IST', () => {
     const bars = [
       { ts: Date.parse('2026-10-07T00:00:00Z') / 1000, o: 10, h: 11, l: 9, c: 10.5, v: 5 },

@@ -219,8 +219,16 @@ const istMidnight = (ms: number): number => Math.floor((ms + IST_MS) / DAY_MS) *
  *
  * Daily: a bar dated today is dropped until 15:30 IST, as the Yahoo path
  * drops a session still trading. Intraday: a bar off the session's grid
- * (09:15 plus whole intervals) is dropped; the bar still forming is kept.
+ * (09:15 plus whole intervals) is dropped; the bar still forming is kept. A
+ * bar starting from 15:30 to 15:59 IST is dropped too (0.87): the closing
+ * price is set then and the post-close session trades only at it, so a 15:30
+ * bar is a single price drawn as an extra candle after the 15:25 one. A
+ * Muhurat session in the evening is kept.
  */
+/** 15:30 IST, the close, and 16:00, the end of the post-close session, in minutes after midnight. */
+const CLOSE_MIN = 15 * 60 + 30;
+const POST_CLOSE_END_MIN = 16 * 60;
+
 export function candlesToCsv(candles: readonly RawCandle[], kind: 'daily' | { minutes: number }, now: number): string | null {
   const rows = new Map<string, string>();
   const today = istDay(now);
@@ -238,6 +246,7 @@ export function candlesToCsv(candles: readonly RawCandle[], kind: 'daily' | { mi
     } else {
       const minutes = Number(ist.slice(11, 13)) * 60 + Number(ist.slice(14, 16));
       if (ts % 60 !== 0 || minutes < 555 || (minutes - 555) % kind.minutes !== 0) continue;
+      if (minutes >= CLOSE_MIN && minutes < POST_CLOSE_END_MIN) continue;
       const time = `${ist.slice(0, 10)} ${ist.slice(11, 16)}`;
       rows.set(time, `${time},${tail}`);
     }

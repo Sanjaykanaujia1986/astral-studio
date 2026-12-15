@@ -47,6 +47,22 @@ export interface OverlayState {
 
 /** Most price lines drawn for one planet; past it the price per degree is too small for the prices in view. */
 export const MAX_HARMONICS = 240;
+/**
+ * The most a line may move from one candle to the next and still be joined
+ * (0.87), as in planetLines' tooFast. Candles are not evenly spaced in time: a
+ * weekend or a holiday lets the Moon move 46° to 75° between daily candles
+ * (92 times from 2015 to 2026), so the line breaks there rather than draw a
+ * jump that looks like a day's motion.
+ */
+export const MAX_JOIN_DEGREES = 45;
+
+/** Whether two longitudes (0°–360°) are too far apart, the short way round, to join. */
+export const tooFarToJoin = (a: number, b: number): boolean => Math.abs((((b - a) % 360) + 540) % 360 - 180) > MAX_JOIN_DEGREES;
+
+/** The planets with at least one break in the candles given (0.87). */
+export function linesWithBreaks(lines: readonly { readonly id: string; readonly lon: ArrayLike<number> }[]): string[] {
+  return lines.filter((l) => { for (let i = 1; i < l.lon.length; i += 1) if (tooFarToJoin(l.lon[i - 1]!, l.lon[i]!)) return true; return false; }).map((l) => l.id);
+}
 
 /** Longitudes made continuous: 359° then 1° becomes 359° then 361°, a retrograde 1° then 359° becomes 1° then −1°. */
 export function unwrapDegrees(lon: ArrayLike<number>): Float64Array {
@@ -135,6 +151,8 @@ class Renderer implements IPrimitivePaneRenderer {
   draw(target: CanvasRenderingTarget2D): void {
     const o = this.overlay; const s = o.state;
     const chart = o.chart; const series = o.series;
+    // Only price lines can be left out as too dense: anything else reports none (0.87).
+    if (!s || s.drawAs !== 'prices' || s.lines.length === 0) o.report([]);
     if (!s || !chart || !series || s.lines.length === 0) return;
     const ts = chart.timeScale();
     const range = ts.getVisibleLogicalRange();
@@ -164,6 +182,7 @@ class Renderer implements IPrimitivePaneRenderer {
           ctx.setLineDash(line.dash as number[]);
           ctx.beginPath();
           for (let i = i0; i < i1; i += 1) {
+            if (tooFarToJoin(line.lon[i]!, line.lon[i + 1]!)) continue;
             const xa = xs[i - i0]!; const xb = xs[i + 1 - i0]!;
             for (const [a, b] of degreeSegments(line.lon[i]!, line.lon[i + 1]!)) {
               ctx.moveTo(xa, band.y(a)); ctx.lineTo(xb, band.y(b));
@@ -184,12 +203,13 @@ class Renderer implements IPrimitivePaneRenderer {
       ctx.lineWidth = 1.5;
       const high = series.coordinateToPrice(0); const low = series.coordinateToPrice(mediaSize.height);
       if (high === null || low === null || !(s.perDegree > 0)) { ctx.restore(); return; }
+      const skipped: string[] = [];
       for (const line of s.lines) {
         const u = o.unwrapped(line);
         let min = Infinity; let max = -Infinity;
         for (let i = i0; i <= i1; i += 1) { if (u[i]! < min) min = u[i]!; if (u[i]! > max) max = u[i]!; }
         const [from, to] = harmonicRange(min, max, low, high, s.perDegree);
-        if (to - from + 1 > MAX_HARMONICS) continue;
+        if (to - from + 1 > MAX_HARMONICS) { skipped.push(line.id); continue; }
         ctx.strokeStyle = line.colour;
         ctx.setLineDash(line.dash as number[]);
         for (let n = from; n <= to; n += 1) {
@@ -198,6 +218,7 @@ class Renderer implements IPrimitivePaneRenderer {
           for (let i = i0; i <= i1; i += 1) {
             const y = series.priceToCoordinate((u[i]! + 360 * n) * s.perDegree);
             if (y === null) { started = false; continue; }
+            if (started && Math.abs(u[i]! - u[i - 1]!) > MAX_JOIN_DEGREES) started = false;
             if (started) ctx.lineTo(xs[i - i0]!, y); else { ctx.moveTo(xs[i - i0]!, y); started = true; }
           }
           ctx.stroke();
@@ -209,6 +230,7 @@ class Renderer implements IPrimitivePaneRenderer {
       ctx.save();
       drawLabels(ctx, labels, 0, mediaSize.height, s.surface, mediaSize.width);
       ctx.restore();
+      o.report(skipped);
     });
   }
 }
@@ -227,6 +249,13 @@ export class PlanetOverlay implements ISeriesPrimitive<Time> {
   private request: (() => void) | null = null;
   private readonly views: readonly IPrimitivePaneView[] = [new View(this)];
   private readonly cache = new WeakMap<ArrayLike<number>, Float64Array>();
+  private skipped = '';
+  /**
+   * Told which planets' price lines were left out as too dense for the prices
+   * on screen (0.87), whenever that changes. The page used to judge it from the
+   * last year's prices, so a zoom could hide lines without a word.
+   */
+  onSkipped: ((ids: readonly string[]) => void) | null = null;
 
   /** `degrees` is the series on the left scale that holds 0° to 360°. */
   constructor(private readonly degrees: ISeriesApi<'Line'>) {}
@@ -242,6 +271,15 @@ export class PlanetOverlay implements ISeriesPrimitive<Time> {
   paneViews(): readonly IPrimitivePaneView[] { return this.views; }
 
   set(state: OverlayState): void { this.state = state; this.request?.(); }
+
+  /** From the renderer: the planets left out on this frame. Passed on after the frame, and only on a change. */
+  report(ids: readonly string[]): void {
+    const key = ids.join();
+    if (key === this.skipped) return;
+    this.skipped = key;
+    const cb = this.onSkipped;
+    if (cb) queueMicrotask(() => cb(ids));
+  }
 
   unwrapped(line: OverlayLine): Float64Array {
     let u = this.cache.get(line.lon);

@@ -3,7 +3,7 @@
  * 0°/360° instead of stopping short, and Gann's planetary price lines.
  */
 import { describe, expect, it } from 'vitest';
-import { MAX_HARMONICS, degreeSegments, harmonicRange, nearestLevel, unwrapDegrees } from '../src/components/finastro/planetOverlay.js';
+import { MAX_HARMONICS, PlanetOverlay, degreeSegments, harmonicRange, linesWithBreaks, nearestLevel, tooFarToJoin, unwrapDegrees } from '../src/components/finastro/planetOverlay.js';
 
 describe('a line through 0°/360° (0.81)', () => {
   it('draws an ordinary move as one piece', () => {
@@ -45,5 +45,34 @@ describe('planetary price lines (0.81)', () => {
     expect(nearestLevel(238.18, 25931.5, 1)).toBeCloseTo(25798.18, 6);
     expect(nearestLevel(10, 100, 2)).toBeCloseTo(20, 9);
     expect(nearestLevel(10, 700, 2)).toBeCloseTo(740, 9);
+  });
+});
+
+describe('a line broken across a gap (0.87)', () => {
+  it('joins up to 45° the short way round, through 0°/360° too, and no further', () => {
+    expect(tooFarToJoin(10, 55)).toBe(false);
+    expect(tooFarToJoin(10, 56)).toBe(true);
+    expect(tooFarToJoin(340, 20)).toBe(false); // 40° through 0°
+    expect(tooFarToJoin(330, 20)).toBe(true); // 50°
+    expect(tooFarToJoin(20, 330)).toBe(true); // retrograde the other way
+  });
+  it('names the planets that break somewhere in the candles', () => {
+    // A Moon over a Friday-to-Tuesday holiday gap: 13°, 13°, then 60°.
+    expect(linesWithBreaks([
+      { id: 'moon', lon: [100, 113, 126, 186] },
+      { id: 'sun', lon: [250, 251, 252, 256] },
+    ])).toEqual(['moon']);
+  });
+});
+
+describe('the overlay says which price lines it left out (0.87)', () => {
+  it('passes the list on after the frame, only when it changes', async () => {
+    const overlay = new PlanetOverlay({} as never);
+    const told: string[] = [];
+    overlay.onSkipped = (ids) => told.push(ids.join() || '-');
+    overlay.report(['moon']); overlay.report(['moon']); overlay.report([]);
+    expect(told).toEqual([]); // not inside the drawing
+    await Promise.resolve();
+    expect(told).toEqual(['moon', '-']);
   });
 });
