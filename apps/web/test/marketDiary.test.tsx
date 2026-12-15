@@ -168,6 +168,50 @@ describe('market diary: one day, any chart, prices on their own (0.58)', () => {
   }, 60_000);
 });
 
+describe('days with no session, and what the files and print carry (0.92)', () => {
+  const eventRows = (card: HTMLElement): HTMLElement[] => within(within(card).getByRole('table', { name: /aspects/i })).getAllByRole('row').slice(1);
+
+  it('names an NSE holiday and puts none of its events in market hours', async () => {
+    useMoment.setState({ moment: { ...defaultMoment(), date: '2026-10-02' } });
+    show();
+    const card = await screen.findByRole('region', { name: /October 2, 2026/ }, { timeout: 30_000 });
+    expect(within(card).getAllByText('No session: Mahatma Gandhi Jayanti, an NSE holiday').length).toBeGreaterThan(0);
+    expect(within(card).queryByText(/Market hours/)).toBeNull();
+    expect(eventRows(card).some((r) => r.dataset.session === 'true')).toBe(false);
+  }, 60_000);
+
+  it('says a Saturday is a weekend, even with no prices for it', async () => {
+    useMoment.setState({ moment: { ...defaultMoment(), date: '2026-10-10' } });
+    show();
+    const card = await screen.findByRole('region', { name: /October 10, 2026/ }, { timeout: 30_000 });
+    expect(within(card).getAllByText('No session: weekend').length).toBeGreaterThan(0);
+    expect(eventRows(card).some((r) => r.dataset.session === 'true')).toBe(false);
+  }, 60_000);
+
+  it('prints the settings and the day as its card shows it, not a bare heading', async () => {
+    show();
+    const card = await screen.findByRole('region', { name: /October 8, 2026/ }, { timeout: 30_000 });
+    await waitFor(() => expect(within(card).getByText('20,036.00')).toBeTruthy(), { timeout: 10_000 });
+    let html = '';
+    vi.stubGlobal('open', () => ({ document: { open() {}, write(h: string) { html += h; }, close() {} }, focus() {}, print() {} }));
+    await userEvent.click(screen.getByRole('button', { name: 'Printable report' }));
+    const doc = new DOMParser().parseFromString(html, 'text/html');
+    const headings = [...doc.querySelectorAll('h2')].map((h) => h.textContent);
+    expect(headings).toEqual(['Settings', 'Thursday, October 8, 2026']);
+    const text = doc.body.textContent ?? '';
+    expect(text).toContain('Zodiac: Sidereal');
+    expect(text).toContain('India Standard Time (IST)');
+    // The day's prices and pañcāṅga, and its events with the price then.
+    expect(text).toContain('NIFTY 50: Close 20,050.00 · −50.00 (−0.25%) · At 15:15 20,036.00');
+    expect(text).toMatch(/Tithi: /);
+    // The sky in the chosen varga, every graha named (Rāhu and Ketu too).
+    expect(text).toMatch(/Sky at 15:15: Lagna \S+, /);
+    expect(text).not.toContain('body.');
+    expect(doc.querySelectorAll('table')).toHaveLength(1);
+    expect([...doc.querySelectorAll('th')].map((h) => h.firstChild?.textContent)).toEqual(['Time', 'Part of the day', 'Event', 'Kind', 'NIFTY 50 · then']);
+  }, 60_000);
+});
+
 describe('index or stock picker (0.60)', () => {
   const rows: PickerRow[] = [
     { id: 'nifty50', code: 'NIFTY 50', name: 'NIFTY 50', quote: '^NSEI', kind: 'index' },

@@ -2,6 +2,11 @@
 
 Newest first.
 
+## 0.92.0 — 2026-12-15
+- FIX: **Market diary: no market hours on a day with no session.** On an NSE holiday or a weekend the price tiles said there was no session, yet the day's events between 09:15 and 15:30 were still set in bold under "Market hours", each with a dash for a price (2 October 2026, Gandhi Jayanti: the 14:24 and 14:44 aspects). Such a day now lists its events plainly under one line that says why: the holiday by name from NSE's published calendar, a weekend, or no session in the loaded prices.
+- FIX: **The price then is the nearest edge of its 5-minute bar.** It was always the bar's open, up to 4 minutes 59 seconds before the event; half of NIFTY's 5-minute bars move more than 9.7 points and one in ten more than 28.8. A time in the first half of a bar now reads its open and one in the second half its close, at most 2½ minutes away, and an event at exactly 15:30 reads the last bar's close instead of nothing. The At 15:15 price is unchanged.
+- FIX: **Market diary exports and Print say what the numbers are.** Print opened a page with the heading alone; it now gives the settings and each day as its card shows it: session, closes and changes, the price at the chosen time, the pañcāṅga, the sky in the chosen varga, and the events with the price then. The CSV and Excel files add a Days sheet (pañcāṅga, sky and prices of each day) and a Settings sheet (zodiac and ayanāṁśa, Rāhu, the place for sunrise and the ascendant, the IST clock, the chart and price times, the varga, the instruments and the rules), and each event says which part of the day it fell in.
+
 ## 0.91.0 — 2026-12-15
 - FIX: **"Centre the square on the close" puts the close on the square.** It rounded the close, so NIFTY's 25,900.6 gave a centre of 25,901: the close was then below the square, the page still said it was not on it, its cell was not outlined, and its spiral angle read "None at this centre". It now cuts toward the side the square grows from (25,900), so the close sits on it, here at 0.335°.
 - FIX: **The close is on the square by the same rule as every mark.** A price within half a step of a cell is marked on it, but the close counted only between the first and last values, so a close a little below the centre was refused.

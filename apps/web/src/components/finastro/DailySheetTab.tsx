@@ -23,7 +23,7 @@
  */
 import { useEffect, useMemo, useRef, useState, type JSX } from 'react';
 import type { Body } from '@astro/engine';
-import { instrumentById } from '@astro/research';
+import { instrumentById, isShut, NSE_CALENDAR } from '@astro/research';
 import {
   marketDay, vargaSignIndex, ASPECT_DEGREES, TITHI_NAMES, YOGA_NAMES, SEVEN, VARGAS,
   type MarketDay, type DayEvent, type VedicChart, type Varga,
@@ -229,7 +229,7 @@ export function DailySheetTab(): JSX.Element {
   }, [dates, chartTime, place, exchangeClock, zodiac.kind, (zodiac as { ayanamsha?: string }).ayanamsha, moment.settings.nodeType]);
 
   /** A body by the name the diary would use. */
-  const bodyName = (id: string): string => (id === 'meanNode' || id === 'trueNode' ? gn('rahu')
+  const bodyName = (id: string): string => (id === 'meanNode' || id === 'trueNode' || id === 'rahu' ? gn('rahu') : id === 'ketu' ? gn('ketu')
     : (SEVEN as readonly string[]).includes(id) ? gn(id) : t(`body.${id}` as MessageKey));
   const eventText = (e: DayEvent): { main: string; kind: string } => {
     if (e.kind === 'parallel' || e.kind === 'contraParallel') {
@@ -272,25 +272,148 @@ export function DailySheetTab(): JSX.Element {
   const signed = (v: number): string => `${v > 0 ? '+' : v < 0 ? '−' : ''}${n(Math.abs(v), { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   const price = (v: number): string => n(v, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-  const sheets: readonly Sheet[] = useMemo(() => (days ?? []).length === 0 ? [] : [{
-    name: t('fa.day.sheetName'),
-    columns: [
-      { key: 'date', label: t('fa.day.date'), layer: 'input' },
-      { key: 'time', label: t('fa.day.time'), layer: 'measurement' },
-      { key: 'event', label: t('fa.day.event'), layer: 'measurement' },
-      { key: 'kind', label: t('fa.day.kind'), layer: 'measurement' },
-      ...tiles.map((id) => ({ key: id, label: `${pickerCode(id)} · ${t('fa.day.then')}`, layer: 'outcome' as const })),
-    ],
-    rows: (days ?? []).flatMap((day) => day.sheet.events.map((e) => {
-      const time = clockAfter(e.jd, day.midnightJd);
-      const text = eventText(e);
-      const then = Object.fromEntries(tiles.map((id, i) => {
-        const bars = intraday.bars[tileSymbols[i]!];
-        return [id, bars ? priceAt(bars, day.date, time) : null];
-      }));
-      return { date: day.date, time, event: text.main, kind: text.kind, ...then };
+  /** Why the exchange did not trade on a day (0.92): its own calendar first, else the loaded prices. Null when it traded. */
+  const closedWhy = (date: string, traded: boolean, noSession: boolean): string | null => {
+    if (traded) return null;
+    if (isShut(NSE_CALENDAR, date)) {
+      const holiday = NSE_CALENDAR.holidays[date];
+      return holiday ? t('fa.day.phase.closedHoliday', { name: holiday }) : t('fa.day.phase.closedWeekend');
+    }
+    return noSession ? t('fa.day.phase.closedNoPrices') : null;
+  };
+
+  /** Everything one day's card shows, so the screen, the files and the printed page say the same (0.92). */
+  const describe = (day: DayView) => {
+    const s = day.sheet;
+    const paksha = s.tithi.index < 15 ? 'shukla' : 'krishna';
+    const tithiName = (i: number): string => (i === 29 ? t('tithi.amavasya') : t(`tithi.${TITHI_NAMES[i % 15]!}` as MessageKey));
+    const limbLine = (name: string, next: number | undefined, at: number | undefined, nextName: (i: number) => string): string =>
+      (next === undefined || at === undefined ? name : t('fa.day.until', { name, time: clockAfter(at, day.midnightJd), next: nextName(next) }));
+    const rows = tiles.map((id) => ({ id, ...prices(id, day.date) }));
+    const traded = rows.some((r) => r.traded);
+    // Past the last day any price reaches: nothing is known yet, which is not the same as no session.
+    const notYet = !traded && knownUntil !== null && day.date > knownUntil;
+    const noSession = !traded && !notYet && knownUntil !== null;
+    // Older than the provider's 5-minute history: say so, rather than a bare dash.
+    const tooOld = fiveSpan !== null && day.date < fiveSpan.first;
+    /*
+     * A day with no session has no market hours (0.92): a weekend or an NSE holiday by the exchange's calendar,
+     * or a day the loaded prices show untraded. Before, its events between 09:15 and 15:30 were still set in
+     * bold under "Market hours", each with a dash for a price.
+     */
+    const closed = closedWhy(day.date, traded, noSession);
+    const placements = {
+      lagnaSignIndex: vargaSignIndex(day.lagnaLon, varga),
+      bodies: day.bodies.map((b) => ({ body: b.body, signIndex: vargaSignIndex(b.longitude, varga), retrograde: b.retrograde })),
+    };
+    // The "then" column follows the choice.
+    const lead = rows.find((r) => r.id === pick) ?? rows[0]!;
+    const phases: readonly { phase: 'before' | 'session' | 'after' | 'closed'; events: readonly DayEvent[] }[] = closed !== null
+      ? (s.events.length ? [{ phase: 'closed' as const, events: s.events }] : [])
+      : (['before', 'session', 'after'] as const).map((phase) => ({
+        phase,
+        events: s.events.filter((e) => phaseOf(clockAfter(e.jd, day.midnightJd)) === phase),
+      })).filter((p) => p.events.length > 0);
+    return { s, paksha, tithiName, limbLine, rows, traded, notYet, noSession, tooOld, placements, lead, phases, closed };
+  };
+
+  /*
+   * The files and the printed page (0.92). They used to hold the events alone, with no zodiac, Rāhu, place or
+   * clock to say what the times and signs are, and Print opened a page with nothing but its heading.
+   */
+  const zodiacText = `${t('zodiac.sidereal')} · ${t(`ayanamsha.${(zodiac as { ayanamsha?: string }).ayanamsha ?? 'lahiri'}` as MessageKey)}${tropical ? ` (${t('fa.day.tropicalNote')})` : ''}`;
+  const settingsRows = [
+    { item: t('fa.pl.exp.zodiac'), value: zodiacText },
+    { item: t('fa.pl.exp.node'), value: t(`nodeType.${moment.settings.nodeType}` as MessageKey) },
+    { item: t('fa.day.exp.place'), value: `${place.label} (${n(place.latitude, { maximumFractionDigits: 4 })}°, ${n(place.longitude, { maximumFractionDigits: 4 })}°)` },
+    { item: t('fa.pl.exp.clock'), value: t('fa.day.exp.ist') },
+    { item: t('fa.day.chartTime'), value: `${chartTime} · ${varga} · ${t(`varga.sig.${varga}` as MessageKey)}` },
+    { item: t('fa.day.priceTime'), value: priceTime },
+    { item: t('fa.pick.label'), value: tiles.map((id) => `${pickerCode(id)} (${instrumentById(id)!.name})`).join(', ') },
+    { item: t('fa.day.rulesTitle'), value: t('fa.day.rules') },
+    { item: t('fa.day.exp.thenRule'), value: t('fa.day.boldNote') },
+  ];
+  const phaseText = (phase: 'before' | 'session' | 'after' | 'closed', closed: string | null): string =>
+    (phase === 'closed' ? closed ?? '' : t(`fa.day.phase.${phase}` as MessageKey));
+  const described = (days ?? []).map((day) => ({ day, v: describe(day) }));
+  const pct = (value: number, base: number): string => `${signed(value)} (${signed((value / base) * 100)}%)`;
+  const dayRow = ({ day, v }: (typeof described)[number]): Record<string, string | null> => ({
+    date: day.date,
+    status: v.closed ?? (v.notYet ? t('fa.day.notYet') : v.traded ? t('fa.day.exp.traded') : ''),
+    month: `${t(`fa.day.masa.${v.s.masa}` as MessageKey)}${v.s.adhika ? ` (${t('fa.day.adhika')})` : ''} ${t(`fa.day.paksha.${v.paksha}` as MessageKey)} ${(v.s.tithi.index % 15) + 1}`,
+    tithi: v.limbLine(v.tithiName(v.s.tithi.index), v.s.tithi.next, v.s.tithi.nextAtJd, v.tithiName),
+    nakshatra: v.limbLine(nak(v.s.nakshatra.index), v.s.nakshatra.next, v.s.nakshatra.nextAtJd, nak),
+    moonSign: v.limbLine(rn(v.s.moonSign.index), v.s.moonSign.next, v.s.moonSign.nextAtJd, rn),
+    yoga: v.limbLine(t(`yoga.${YOGA_NAMES[v.s.yoga.index]!}` as MessageKey), v.s.yoga.next, v.s.yoga.nextAtJd, (i) => t(`yoga.${YOGA_NAMES[i]!}` as MessageKey)),
+    sunrise: clockAfter(v.s.sunriseJd, day.midnightJd),
+    sky: [`${t('fa.day.lagna')} ${rn(v.placements.lagnaSignIndex)}`,
+      ...v.placements.bodies.map((b) => `${bodyName(b.body)} ${rn(b.signIndex)}${b.retrograde ? ' ℞' : ''}`)].join(', '),
+    ...Object.fromEntries(v.rows.flatMap((r) => {
+      const main = r.close ?? r.latest?.value;
+      return [
+        [`${r.id}Close`, main === undefined ? null : price(main)],
+        [`${r.id}Change`, main !== undefined && r.prevClose !== undefined ? pct(main - r.prevClose, r.prevClose) : null],
+        [`${r.id}At`, r.at === null ? null : price(r.at)],
+      ];
     })),
-  }], [days, intraday.bars, t, tiles, tileSymbols]);
+  });
+  const dayColumns = [
+    { key: 'date', label: t('fa.day.date'), layer: 'input' as const },
+    { key: 'status', label: t('fa.day.exp.status'), layer: 'outcome' as const },
+    { key: 'month', label: t('fa.day.month'), layer: 'measurement' as const },
+    { key: 'tithi', label: t('fa.day.tithi'), layer: 'measurement' as const },
+    { key: 'nakshatra', label: t('fa.day.nakshatra'), layer: 'measurement' as const },
+    { key: 'moonSign', label: t('fa.day.moonSign'), layer: 'measurement' as const },
+    { key: 'yoga', label: t('fa.day.yoga'), layer: 'measurement' as const },
+    { key: 'sunrise', label: t('fa.day.sunrise'), layer: 'measurement' as const },
+    { key: 'sky', label: `${varga} · ${t('fa.day.chartAt', { time: chartTime })}`, layer: 'measurement' as const },
+    ...tiles.flatMap((id) => [
+      { key: `${id}Close`, label: `${pickerCode(id)} · ${t('fa.day.close')}`, layer: 'outcome' as const },
+      { key: `${id}Change`, label: `${pickerCode(id)} · ${t('fa.day.exp.change')}`, layer: 'outcome' as const },
+      { key: `${id}At`, label: `${pickerCode(id)} · ${t('fa.day.at', { time: priceTime })}`, layer: 'outcome' as const },
+    ]),
+  ];
+  const eventRows = ({ day, v }: (typeof described)[number], ids: readonly string[]) => v.phases.flatMap(({ phase, events }) => events.map((e) => {
+    const time = clockAfter(e.jd, day.midnightJd);
+    const text = eventText(e);
+    const then = Object.fromEntries(ids.map((id) => {
+      const bars = intraday.bars[instrumentById(id)!.symbol];
+      return [id, phase === 'session' && bars ? priceAt(bars, day.date, time) : null];
+    }));
+    return { date: day.date, time, phase: phaseText(phase, v.closed), event: text.main, kind: text.kind, ...then };
+  }));
+  const eventColumns = (ids: readonly string[], withDate: boolean) => [
+    ...(withDate ? [{ key: 'date', label: t('fa.day.date'), layer: 'input' as const }] : []),
+    { key: 'time', label: t('fa.day.time'), layer: 'measurement' as const },
+    { key: 'phase', label: t('fa.day.exp.phase'), layer: 'measurement' as const },
+    { key: 'event', label: t('fa.day.event'), layer: 'measurement' as const },
+    { key: 'kind', label: t('fa.day.kind'), layer: 'measurement' as const },
+    ...ids.map((id) => ({ key: id, label: `${pickerCode(id)} · ${t('fa.day.then')}`, layer: 'outcome' as const })),
+  ];
+  const sheets: readonly Sheet[] = described.length === 0 ? [] : [
+    { name: t('fa.day.sheetName'), columns: eventColumns(tiles, true), rows: described.flatMap((x) => eventRows(x, tiles)) },
+    { name: t('fa.day.exp.days'), columns: dayColumns, rows: described.map(dayRow) },
+    { name: t('fa.pl.exp.settings'), columns: [{ key: 'item', label: t('fa.pl.exp.item'), layer: 'input' as const }, { key: 'value', label: t('fa.pl.exp.value'), layer: 'input' as const }], rows: settingsRows },
+  ];
+  // Printed: the settings, then each day as its card shows it, with its events table.
+  const sections = described.length === 0 ? [] : [
+    { heading: t('fa.pl.exp.settings'), paragraphs: settingsRows.map((r) => `${r.item}: ${r.value}`) },
+    ...described.map((x) => {
+      const r = dayRow(x);
+      const lead = x.v.lead.id;
+      return {
+        heading: d(`${x.day.date}T00:00:00Z`, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }),
+        paragraphs: [
+          ...(r.status ? [`${t('fa.day.exp.status')}: ${r.status}`] : []),
+          ...tiles.map((id) => `${pickerCode(id)}: ${t('fa.day.close')} ${r[`${id}Close`] ?? '—'}${r[`${id}Change`] ? ` · ${r[`${id}Change`]}` : ''} · ${t('fa.day.at', { time: priceTime })} ${r[`${id}At`] ?? '—'}`),
+          `${t('fa.day.month')}: ${r.month} · ${t('fa.day.tithi')}: ${r.tithi} · ${t('fa.day.nakshatra')}: ${r.nakshatra} · ${t('fa.day.moonSign')}: ${r.moonSign} · ${t('fa.day.yoga')}: ${r.yoga} · ${t('fa.day.sunrise')}: ${r.sunrise}`,
+          `${varga} · ${t('fa.day.chartAt', { time: chartTime })}: ${r.sky}`,
+          ...(x.v.phases.length === 0 ? [t('fa.day.noEvents')] : []),
+        ],
+        ...(x.v.phases.length ? { sheet: { name: t('fa.day.events'), columns: eventColumns([lead], false), rows: eventRows(x, [lead]) } } : {}),
+      };
+    }),
+  ];
 
   return (
     <div className="space-y-4">
@@ -368,7 +491,7 @@ export function DailySheetTab(): JSX.Element {
           <p key={symbol} role="alert" className="text-xs" style={{ color: 'var(--as-danger-ink)' }}>{t('fa.day.intradayFailed', { symbol, code })}</p>
         ))}
         <div className="border-t as-border-hair pt-3">
-          <ExportBar baseName={mode === 'single' ? `market-diary-${date}` : `market-diary-${from}-${to}`} sheets={sheets} title={t('fa.tab.daily')} sections={[]} disabled={!days || days.length === 0} />
+          <ExportBar baseName={mode === 'single' ? `market-diary-${date}` : `market-diary-${from}-${to}`} sheets={sheets} title={t('fa.tab.daily')} sections={sections} disabled={!days || days.length === 0} />
         </div>
       </section>
 
@@ -382,28 +505,7 @@ export function DailySheetTab(): JSX.Element {
       ) : null}
 
       {(days ?? []).map((day) => {
-        const s = day.sheet;
-        const paksha = s.tithi.index < 15 ? 'shukla' : 'krishna';
-        const tithiName = (i: number): string => (i === 29 ? t('tithi.amavasya') : t(`tithi.${TITHI_NAMES[i % 15]!}` as MessageKey));
-        const limbLine = (name: string, next: number | undefined, at: number | undefined, nextName: (i: number) => string): string =>
-          (next === undefined || at === undefined ? name : t('fa.day.until', { name, time: clockAfter(at, day.midnightJd), next: nextName(next) }));
-        const rows = tiles.map((id) => ({ id, ...prices(id, day.date) }));
-        const traded = rows.some((r) => r.traded);
-        // Past the last day any price reaches: nothing is known yet, which is not the same as no session.
-        const notYet = !traded && knownUntil !== null && day.date > knownUntil;
-        const noSession = !traded && !notYet && knownUntil !== null;
-        // Older than the provider's 5-minute history: say so, rather than a bare dash.
-        const tooOld = fiveSpan !== null && day.date < fiveSpan.first;
-        const placements = {
-          lagnaSignIndex: vargaSignIndex(day.lagnaLon, varga),
-          bodies: day.bodies.map((b) => ({ body: b.body, signIndex: vargaSignIndex(b.longitude, varga), retrograde: b.retrograde })),
-        };
-        // The "then" column follows the choice.
-        const lead = rows.find((r) => r.id === pick) ?? rows[0]!;
-        const phases = (['before', 'session', 'after'] as const).map((phase) => ({
-          phase,
-          events: s.events.filter((e) => phaseOf(clockAfter(e.jd, day.midnightJd)) === phase),
-        })).filter((p) => p.events.length > 0);
+        const { s, paksha, tithiName, limbLine, rows, traded, notYet, tooOld, placements, lead, phases, closed } = describe(day);
         return (
           <section key={day.date} className={`${CARD} space-y-4`} aria-label={d(`${day.date}T00:00:00Z`, { dateStyle: 'full', timeZone: 'UTC' })}>
             <h3 className="text-base font-semibold">{d(`${day.date}T00:00:00Z`, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })}</h3>
@@ -411,8 +513,8 @@ export function DailySheetTab(): JSX.Element {
             <div>
               <h4 className="sr-only">{t('fa.day.prices')}</h4>
               {!traded && !rows.some((r) => r.loaded || r.five) ? <p className="text-sm as-text-muted">{loadingPrices ? t('fa.day.loadingPrices') : t('fa.day.noData')}</p>
-                : notYet ? <p className="text-sm as-text-muted">{t('fa.day.notYet')}</p>
-                  : noSession ? <p className="text-sm">{t('fa.day.noSession')}</p> : (
+                : closed !== null ? <p className="text-sm" data-part="diary-closed">{closed}</p>
+                  : notYet ? <p className="text-sm as-text-muted">{t('fa.day.notYet')}</p> : (
                     <div className="grid grid-cols-1 gap-2 min-[400px]:grid-cols-2">
                       {rows.map((r) => {
                         const main = r.close ?? r.latest?.value;
@@ -475,7 +577,7 @@ export function DailySheetTab(): JSX.Element {
                 </tr></thead>
                 {phases.length === 0 ? <tbody><tr><td className={TD} colSpan={3}>{t('fa.day.noEvents')}</td></tr></tbody> : phases.map(({ phase, events }) => (
                   <tbody key={phase}>
-                    <tr><th scope="colgroup" colSpan={3} className="px-2 pb-1 pt-3 text-left text-xs font-medium as-text-muted">{t(`fa.day.phase.${phase}` as MessageKey)}</th></tr>
+                    <tr><th scope="colgroup" colSpan={3} className="px-2 pb-1 pt-3 text-left text-xs font-medium as-text-muted">{phaseText(phase, closed)}</th></tr>
                     {events.map((e) => {
                       const time = clockAfter(e.jd, day.midnightJd);
                       const inSession = phase === 'session';

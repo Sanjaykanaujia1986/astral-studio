@@ -41,16 +41,23 @@ export function parseIntradayCsv(csv: string): IntradayBars {
 }
 
 /**
- * The price at a clock time: the open of the five-minute bar that starts
- * then, or starts at the five minutes before it. Null when there is no such
- * bar (no session, or older than the provider keeps).
+ * The price at a clock time from 5-minute bars (0.92): the nearest edge of the bar the time falls in. A bar
+ * gives prices only at its edges, its open at the start and its close at the end, so a time in the first
+ * half of the bar (0 to 2 minutes in) reads the open and one in the second half (3 or 4 minutes in) the
+ * close. A time on an edge with no bar starting there (15:30, after the last bar) reads the close of the
+ * bar that ends there. Until 0.92 it was always the open, up to 4 minutes 59 seconds before the time, and
+ * 15:30 read nothing.
  */
 export function priceAt(bars: IntradayBars, date: string, time: string): number | null {
   const [h, m] = time.split(':').map(Number);
   if (!Number.isFinite(h) || !Number.isFinite(m)) return null;
-  const minutes = h! * 60 + m! - ((h! * 60 + m!) % 5);
-  const key = `${date} ${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
-  return bars.get(key)?.open ?? null;
+  const total = h! * 60 + m!;
+  const into = total % 5;
+  const keyOf = (minutes: number): string => `${date} ${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
+  const bar = bars.get(keyOf(total - into));
+  if (bar) return into <= 2 ? bar.open : bar.close;
+  // On an edge with no bar starting there: the bar that ends there.
+  return into === 0 ? bars.get(keyOf(total - 5))?.close ?? null : null;
 }
 
 interface State {

@@ -225,6 +225,7 @@ if (bundle) {
     ['planet degrees: fitted scale, exchange clock (0.89)', 'fit-switch'],
     ['gann lab: every projected price on the fan chart (0.90)', 'fan-price-lines'],
     ['square of nine: close on its own square, downward angles (0.91)', 'spiral-angle'],
+    ['market diary: closed days named, full exports (0.92)', 'diary-closed'],
     // AGPL §13: the source offer must reach the served bundle, not just the repo.
     ['licence notice', 'Affero'],
   ]) {

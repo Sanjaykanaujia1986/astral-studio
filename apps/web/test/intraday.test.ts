@@ -1,6 +1,6 @@
 /**
- * The market diary's price at a clock time (0.57): the open of the
- * five-minute bar that starts then (how the diary reads SENSEX at 15:15).
+ * The market diary's price at a clock time (0.57; the nearest bar edge since
+ * 0.92): at 15:15 the open of the bar that starts then.
  * The bars are synthetic.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -18,10 +18,18 @@ const CSV = [
 describe('the price at a clock time', () => {
   const bars = parseIntradayCsv(CSV);
   it('reads the bars and skips a row that does not parse', () => { expect(bars.size).toBe(3); });
-  it('is the open of the bar starting then, or at the five minutes before', () => {
+  it('is the nearest edge of the bar the time falls in (0.92)', () => {
     expect(priceAt(bars, '2026-10-08', '15:15')).toBeCloseTo(1000.22, 2);
-    expect(priceAt(bars, '2026-10-08', '15:19')).toBeCloseTo(1000.22, 2);
+    // 0 to 2 minutes in: the bar's open; 3 or 4 minutes in: its close (it was the open, up to 4:59 early).
+    expect(priceAt(bars, '2026-10-08', '15:17')).toBeCloseTo(1000.22, 2);
+    expect(priceAt(bars, '2026-10-08', '15:18')).toBe(999.4);
+    expect(priceAt(bars, '2026-10-08', '15:19')).toBe(999.4);
     expect(priceAt(bars, '2026-10-08', '15:20')).toBe(999.4);
+    // After the last bar: on its closing edge, its close; later, nothing.
+    expect(priceAt(bars, '2026-10-08', '15:25')).toBe(999.8);
+    expect(priceAt(bars, '2026-10-08', '15:26')).toBeNull();
+    // Before the first bar, nothing: an edge reads a bar that ends there, never one that starts later.
+    expect(priceAt(bars, '2026-10-08', '15:05')).toBeNull();
     expect(priceAt(bars, '2026-10-09', '15:15')).toBeNull();
     expect(priceAt(bars, '2026-10-08', 'x')).toBeNull();
   });
