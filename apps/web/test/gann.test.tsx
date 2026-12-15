@@ -293,15 +293,35 @@ describe('the planetary projection', () => {
     useMoment.setState({ moment: JANUARY });
     renderPanel();
     await user.selectOptions(await screen.findByLabelText('Mapping'), 'square');
-    const centre = screen.getByLabelText('Centre value');
-    await user.clear(centre); await user.type(centre, '22650');
+    const start = screen.getByLabelText('Start price');
+    await user.clear(start); await user.type(start, '22650');
     const step = screen.getByLabelText('Root step per turn');
     await user.clear(step); await user.type(step, '0.5');
     await user.selectOptions(screen.getByLabelText('+ or −'), 'minus');
-    const value = screen.getByText('Value at 90° on turn 0').nextElementSibling!;
-    // (√22650 − 0.5×(90/360 + 0))² = 22,612.4; the line used to say 22,800.7, read up by 2.
-    expect(value.textContent).toContain('22,612.391');
-    expect(value.querySelector('[data-part="angle-rule"]')!.textContent).toBe('(√22,650 − 0.5×(90°/360° + 0))²');
+    const value = screen.getByText('90° round the square from 22,650, turn 0').nextElementSibling!;
+    // 0.84: down keeps the degree, (√22650 − 0.5×(0 + 270/360))² = 22,537.27 (0.82 read 22,612.39, the mirror).
+    expect(value.textContent).toContain('22,537.266');
+    expect(value.querySelector('[data-part="angle-rule"]')!.textContent).toBe('(√22650 − 0.5×(0 + (360° − 90°)/360°))²');
+  });
+
+  it('projects from its own start price, the close by default, not the square’s centre (0.84)', async () => {
+    const user = userEvent.setup();
+    useMoment.setState({ moment: { ...JANUARY, date: '2024-01-05' } });
+    loadSeries();
+    renderPanel();
+    await user.selectOptions(await screen.findByLabelText('Mapping'), 'square');
+    // The close of Jan 5 in the test series is 112.
+    expect(screen.getByLabelText('Start price')).toHaveValue(112);
+    expect((await projected(/^Sun/)).textContent).toMatch(/\(√112 \+ 2×/);
+    // The centre value draws the square only.
+    const centre = screen.getByLabelText('Centre value');
+    await user.clear(centre); await user.type(centre, '250');
+    expect((await projected(/^Sun/)).textContent).toMatch(/\(√112 \+ 2×/);
+    const start = screen.getByLabelText('Start price');
+    await user.clear(start); await user.type(start, '400');
+    expect((await projected(/^Sun/)).textContent).toMatch(/\(√400 \+ 2×/);
+    await user.click(screen.getByRole('button', { name: /Use the close of/ }));
+    expect(screen.getByLabelText('Start price')).toHaveValue(112);
   });
 
   it('keeps the projection in a template (0.82)', async () => {
@@ -313,6 +333,8 @@ describe('the planetary projection', () => {
     await user.clear(step); await user.type(step, '0.75');
     const turn = screen.getByLabelText('Turn');
     await user.clear(turn); await user.type(turn, '3');
+    const start = screen.getByLabelText('Start price');
+    await user.clear(start); await user.type(start, '500');
     await user.type(screen.getByLabelText('Template name'), 'proj');
     await user.click(screen.getByRole('button', { name: 'Save current settings' }));
     await user.selectOptions(screen.getByLabelText('Mapping'), 'linear');
@@ -320,6 +342,7 @@ describe('the planetary projection', () => {
     expect(screen.getByLabelText('Mapping')).toHaveValue('square');
     expect(screen.getByLabelText('Root step per turn')).toHaveValue(0.75);
     expect(screen.getByLabelText('Turn')).toHaveValue(3);
+    expect(screen.getByLabelText('Start price')).toHaveValue(500);
   });
 
   it('applies the number added per turn to every planet, after Turn (0.55)', async () => {
@@ -349,17 +372,17 @@ describe('the planetary projection', () => {
     expect(sums.length).toBeGreaterThan(11);
     expect(sums.every((s) => /\+ 3×\(.*°\/360° \+ 1\)\)²$/.test(s))).toBe(true);
     expect((await projected(/^Moon/)).textContent).not.toBe(before);
-    expect(screen.getByText(/no longer at the planets/)).toBeInTheDocument();
+    expect(screen.getByText(/no longer the planets’ degrees round the square/)).toBeInTheDocument();
     // The sign is its own box (0.56), and a minus typed with the number sets it too.
     const sign = screen.getByLabelText('+ or −');
     expect(sign).toHaveValue('plus');
     await user.selectOptions(sign, 'minus');
-    expect([...table.querySelectorAll('tbody tr')].filter((r) => /− 3×\(.*\+ 1\)\)²$/.test(r.textContent ?? ''))).toHaveLength(sums.length);
+    expect([...table.querySelectorAll('tbody tr')].filter((r) => /− 3×\(1 \+ \(360° − .*°\)\/360°\)\)²$/.test(r.textContent ?? ''))).toHaveLength(sums.length);
     await user.selectOptions(sign, 'plus');
     expect([...table.querySelectorAll('tbody tr')].filter((r) => /\+ 3×\(.*\+ 1\)\)²$/.test(r.textContent ?? ''))).toHaveLength(sums.length);
     await user.clear(step); await user.type(step, '-1.5');
     expect(sign).toHaveValue('minus');
-    expect((await projected(/^Moon/)).textContent).toMatch(/ − 1\.5×\(.*\+ 1\)\)²$/);
+    expect((await projected(/^Moon/)).textContent).toMatch(/ − 1\.5×\(1 \+ \(360° − .*°\)\/360°\)\)²$/);
     await user.clear(step); await user.type(step, '900');
     expect(screen.getByText(/must not take the root below 0/)).toBeInTheDocument();
   });

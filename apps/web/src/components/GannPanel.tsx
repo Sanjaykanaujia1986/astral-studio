@@ -21,7 +21,7 @@ import { Link } from 'react-router-dom';
 import { useTranslator } from '@astro/i18n';
 import { findIngresses } from '@astro/engine';
 import {
-  buildSquare, buildFan, priceAt, measure, spiralAngle, squareValue, ROOT_PER_TURN,
+  buildSquare, buildFan, priceAt, measure, spiralAngle, squareValue, squareDerivation, ROOT_PER_TURN,
   projectAll, nearestTurnOfAny, buildCircle, buildPolygon, buildGrid,
   timeCounts, seasonalCounts, COMMON_COUNTS,
   type FanDirection, type GannScale, type ProjectionSettings, type SpiralDirection,
@@ -195,6 +195,12 @@ export function GannPanel(): JSX.Element {
    * printed derivation correct and the user interface a half-truth.
    */
   const [basePrice, setBasePrice] = useState<number | null>(null);
+  /*
+   * 0.84: the square method's own start price, whose root the degrees and turns move. Until then it was the
+   * drawn square's centre value, which played two parts, so a centre like 22,650 put each projected price on a
+   * cell at another angle of the drawing. Null follows the close (or, with no prices, the centre value).
+   */
+  const [startPrice, setStartPrice] = useState<number | null>(null);
   const [baseLongitude, setBaseLongitude] = useState(0);
 
   // Built only for the construction on screen, and never allowed to throw into the page.
@@ -314,9 +320,11 @@ export function GannPanel(): JSX.Element {
    */
   const resolvedBasePrice = basePrice
     ?? (refClose === undefined ? 0 : Number(refClose.toFixed(4)));
+  const resolvedStart = startPrice
+    ?? (refClose === undefined ? originValue : Number(refClose.toFixed(4)));
   const projectionSettings: ProjectionSettings = method === 'linear'
     ? { method: 'linear', basePrice: resolvedBasePrice, baseLongitude, unitsPerDegree }
-    : { method: 'square', originValue, turns, rootPerTurn, direction: readDirection };
+    : { method: 'square', originValue: resolvedStart, turns, rootPerTurn, direction: readDirection };
 
   /** Every body at the moment, with the place's ascendant and midheaven. */
   const skyPoints = useMemo(() => (chart ? [
@@ -344,7 +352,7 @@ export function GannPanel(): JSX.Element {
       projectionSettings,
       zodiac,
     ));
-  }, [chart, skyPoints, method, unitsPerDegree, turns, rootPerTurn, readDirection, originValue, resolvedBasePrice, baseLongitude]);
+  }, [chart, skyPoints, method, unitsPerDegree, turns, rootPerTurn, readDirection, resolvedStart, resolvedBasePrice, baseLongitude]);
   const projections = projectionResult ?? [];
   // 0.77: the step scales each planet's part of a turn too, so only the square's own 2 keeps every price at its planet's degree.
   const offDegree = Math.abs(rootPerTurn - ROOT_PER_TURN) > 1e-9;
@@ -363,8 +371,9 @@ export function GannPanel(): JSX.Element {
   const closeOnSquare = refClose !== undefined && squareRange !== null && refClose >= squareRange.min && refClose <= squareRange.max;
   const spiral = refClose === undefined ? null : attempt(() => spiralAngle(Math.max(refClose, 0), originValue));
   // 0.82: by the projection's own rule, so the step and + / − apply here too (it used to read only up, by 2).
-  const angleValue = originValue < 0 ? null : attempt(() => squareValue(90, turns, originValue, rootPerTurn, readDirection));
-  const angleRule = `(√${n(originValue)} ${readDirection === 'down' ? '−' : '+'} ${n(rootPerTurn)}×(90°/360° + ${n(turns)}))²`;
+  // 0.84: from the projection's start price, and printed by the projection's own arithmetic.
+  const angleValue = resolvedStart < 0 ? null : attempt(() => squareValue(90, turns, resolvedStart, rootPerTurn, readDirection));
+  const angleRule = squareDerivation(90, turns, resolvedStart, rootPerTurn, readDirection).replace('90.0000°', '90°');
   const centreOnClose = (): void => {
     if (refClose === undefined) return;
     setOriginValue(Number(refClose.toFixed(refClose >= 100 ? 0 : 2)));
@@ -384,7 +393,7 @@ export function GannPanel(): JSX.Element {
     priceUnits, timeUnits, fanDirection, anchorIndex, showGrid,
     pricePerCell: resolvedPricePerCell, barsPerCell: resolvedBarsPerCell, gridSize,
     // 0.82: the planetary projection too, which templates used to leave out.
-    projection: { method, unitsPerDegree, turns, rootStep, rootSign, basePrice, baseLongitude },
+    projection: { method, unitsPerDegree, turns, rootStep, rootSign, basePrice, baseLongitude, startPrice },
   };
 
   const applyTemplate = (settings: GannTemplateSettings) => {
@@ -413,6 +422,7 @@ export function GannPanel(): JSX.Element {
       setRootSign(p.rootSign);
       setBasePrice(p.basePrice);
       setBaseLongitude(p.baseLongitude);
+      setStartPrice(p.startPrice);
     }
   };
 
@@ -669,10 +679,10 @@ export function GannPanel(): JSX.Element {
           )}
           <div>
             <dt className="text-xs uppercase tracking-wide" style={mutedStyle}>
-              {t('gann.angle.valueAt', { angle: n(90), turns: n(turns) })}
+              {t('gann.angle.valueAt', { angle: n(90), start: n(resolvedStart), turns: n(turns) })}
             </dt>
             <dd className="tabular-nums">
-              {angleValue === null ? t('gann.angle.none') : n(angleValue, { maximumFractionDigits: 3 })}
+              {angleValue === null ? t('gann.angle.belowZero') : n(angleValue, { maximumFractionDigits: 3 })}
               <span className="block text-xs" style={mutedStyle} data-part="angle-rule">{angleRule}</span>
             </dd>
           </div>
@@ -1005,6 +1015,22 @@ export function GannPanel(): JSX.Element {
                 </>
               ) : (
                 <>
+                  <div>
+                    <NumberField
+                      label={t('gann.projection.startPrice')} value={resolvedStart}
+                      onChange={setStartPrice} step={1} min={0}
+                      hint={startPrice !== null
+                        ? t('gann.projection.startOwn')
+                        : refClose !== undefined
+                          ? t('gann.projection.startClose', { date: refDate })
+                          : t('gann.projection.startCentre')}
+                    />
+                    {startPrice !== null && refClose !== undefined ? (
+                      <button type="button" className="as-button-secondary mt-2" data-part="start-close" onClick={() => setStartPrice(null)}>
+                        {t('gann.projection.useClose', { date: refDate })}
+                      </button>
+                    ) : null}
+                  </div>
                   <NumberField
                     label={t('gann.projection.turns')} value={turns}
                     onChange={(v) => setTurns(Math.max(0, Math.round(v)))} min={0}
@@ -1041,7 +1067,7 @@ export function GannPanel(): JSX.Element {
                     onClick={() => setTurns(nearestTurnOfAny(
                       skyPoints.map((p) => p.longitude),
                       refClose,
-                      Math.max(originValue, 0),
+                      Math.max(resolvedStart, 0),
                       rootPerTurn,
                       readDirection,
                     ))}

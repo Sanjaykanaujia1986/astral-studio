@@ -217,6 +217,7 @@ if (bundle) {
     ['planets as price lines on the chart (0.81)', 'chart.drawAs'],
     ['the value at 90° by the projection rule (0.82)', 'angle-rule'],
     ['counts from the fan anchor, flat-scale note (0.83)', 'count-from'],
+    ['projection start price (0.84)', 'start-close'],
     // AGPL §13: the source offer must reach the served bundle, not just the repo.
     ['licence notice', 'Affero'],
   ]) {

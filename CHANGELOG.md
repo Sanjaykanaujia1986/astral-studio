@@ -2,6 +2,10 @@
 
 Newest first.
 
+## 0.84.0 — 2026-12-15
+- CHANGED: **Gann Lab, Square of Nine projection: the "−" reading keeps the planet's own degree.** It used to take the planet's degrees away as well as the turns, which read the square backwards: a planet at 90° was read at 270°, and one at 232° at 128°. Now − goes down by whole turns on the same degree, as + goes up: turn 0 is the first value at or below the start price on the planet's degree. Every − price changes. With a start of 25,921, step 2 and the Sun at 231.85°, turn 0 was 25,507.91 and is now 25,692.2.
+- CHANGED: **The projection has its own Start price.** It is the close on the calculation date unless you type another (with no prices loaded, the Square of Nine's centre value), and "Use the close" puts it back. The Square of Nine's Centre value now only draws the square. Before, one number did both, so a centre like 22,650 put each projected price on a cell of the drawing at some other angle than the text said. Each price is the planet's degrees round the square from the start price, and the notes under the square and the wheel now say so. "90° round the square from …" and the jump to the nearest turn use the start price too. Templates keep it.
+
 ## 0.83.0 — 2026-12-15
 - FIX: **Gann Lab, linear projection: degrees are counted forward from the anchor longitude, through 0° Aries.** With the anchor at 300°, a planet at 10° had gone 290° backwards in the arithmetic instead of 70° forwards, landing far below the anchor price. The line of arithmetic shows the + 360° when it is added. With the anchor at 0° nothing changes.
 - FIX: **On a holiday, the fan starts on the same bar as the close it is drawn from.** The reference close was the trading day before the calculation date while the fan began on the trading day after it.

@@ -446,8 +446,9 @@ describe('planetary projections', () => {
     expect(at(3).price).toBeCloseTo(13.75 ** 2, 9);
     expect(at(0.25, 2).price).toBeCloseTo(10.5625 ** 2, 9);
     expect(at(0.25, 2).derivation).toContain('+ 0.25×(90.0000°/360° + 2)');
-    expect(at(-2).price).toBeCloseTo(7.5 ** 2, 9);
-    expect(at(-2).derivation).toContain('− 2×(');
+    // A negative step reads down the square, on the same degree (0.84): 10 − 2 × (1 + 0.75).
+    expect(at(-2).price).toBeCloseTo(6.5 ** 2, 9);
+    expect(at(-2).derivation).toBe('(√100 − 2×(1 + (360° − 90.0000°)/360°))²');
     // 0.77: the step scales the planet's own part of a turn, so it changes the price at turn 0 too.
     expect(at(7, 0).price).toBeCloseTo(11.75 ** 2, 9);
     expect(at(undefined, 0).price).toBeCloseTo(10.5 ** 2, 9);
@@ -455,24 +456,36 @@ describe('planetary projections', () => {
     expect(() => at(-20)).toThrow(RangeError);
     // The jump uses the same step, and stops before the root goes below the centre.
     expect(nearestTurn(90, 13.75 ** 2, 100, 60, 3)).toBe(1);
-    expect(nearestTurn(90, 7.5 ** 2, 100, 60, -2)).toBe(1);
+    expect(nearestTurn(90, 6.5 ** 2, 100, 60, -2)).toBe(1);
   });
 
-  it('reads down the square with −: the degrees and the turns are both taken from the root (0.65)', () => {
+  it('reads down the square with −, on the planet’s own degree (0.65; same degree since 0.84)', () => {
     const down = (turns: number, rootPerTurn?: number) => projectLongitude('sun', 90, {
       method: 'square', originValue: 100, turns, direction: 'down', ...(rootPerTurn === undefined ? {} : { rootPerTurn }),
     }, tropical);
-    // At turn 0, − still changes the price: (10 − 90/180)², below the centre, where + gives (10 + 90/180)².
-    expect(down(0).price).toBeCloseTo(9.5 ** 2, 9);
-    expect(down(0).derivation).toBe('(√100 − 2×(90.0000°/360° + 0))²');
+    // Turn 0 down is the first value at or below the start on 90°: the rest of the turn, 270°, below it.
+    // Before 0.84 it took the 90° itself away, (10 − 0.5)², which sits on 270°, the mirror.
+    expect(down(0).price).toBeCloseTo(8.5 ** 2, 9);
+    expect(down(0).derivation).toBe('(√100 − 2×(0 + (360° − 90.0000°)/360°))²');
     expect(projectLongitude('sun', 90, { method: 'square', originValue: 100, turns: 0 }, tropical).price).toBeCloseTo(10.5 ** 2, 9);
-    expect(down(1).price).toBeCloseTo(7.5 ** 2, 9);
-    expect(down(2, 1.5).price).toBeCloseTo(6.625 ** 2, 9);
-    expect(down(2, 1.5).derivation).toContain('− 1.5×(90.0000°/360° + 2)');
-    // Below the centre of the square there is no price.
+    expect(down(1).price).toBeCloseTo(6.5 ** 2, 9);
+    expect(down(2, 1.5).price).toBeCloseTo(5.875 ** 2, 9);
+    expect(down(2, 1.5).derivation).toBe('(√100 − 1.5×(2 + (360° − 90.0000°)/360°))²');
+    // At 0° down starts at the start price itself, as up does.
+    expect(projectLongitude('sun', 0, { method: 'square', originValue: 100, turns: 0, direction: 'down' }, tropical).price).toBeCloseTo(100, 9);
+    // Up and down on one degree are whole turns apart on the root, so on the same ray of the square.
+    for (const lon of [0, 17, 90, 231.85, 359]) {
+      const root = (direction: 'up' | 'down', turns: number) => Math.sqrt(projectLongitude('sun', lon, { method: 'square', originValue: 25921, turns, direction }, tropical).price);
+      const apart = (root('up', 0) - root('down', 3)) / 2;
+      expect(apart).toBeCloseTo(Math.round(apart), 9);
+    }
+    // The example the reader chose it by: start 25,921, Sun at 231.85°, step 2: (161 − 2 + 231.85/180)².
+    expect(projectLongitude('sun', 231.85, { method: 'square', originValue: 25921, turns: 0, direction: 'down' }, tropical).price)
+      .toBeCloseTo((159 + 231.85 / 180) ** 2, 9);
+    // Below a root of 0 there is no price.
     expect(() => down(5)).toThrow(RangeError);
-    // The jump reads the same way and stops at the centre.
-    expect(nearestTurn(90, 7.5 ** 2, 100, 60, 2, 'down')).toBe(1);
+    // The jump reads the same way and stops at the last price there is.
+    expect(nearestTurn(90, 6.5 ** 2, 100, 60, 2, 'down')).toBe(1);
     expect(nearestTurn(90, 0, 100, 60, 2, 'down')).toBe(4);
   });
 

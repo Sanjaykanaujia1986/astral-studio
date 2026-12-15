@@ -30,6 +30,7 @@ export interface LinearProjectionSettings {
 
 export interface SquareProjectionSettings {
   readonly method: 'square';
+  /** The start price, whose root the degrees and turns are added to or taken from (0.84: no longer the drawn square's centre). */
   readonly originValue: number;
   /** Which revolution of the square to read. Required; see the conventions. */
   readonly turns: number;
@@ -42,9 +43,12 @@ export interface SquareProjectionSettings {
    */
   readonly rootPerTurn?: number;
   /**
-   * 0.65. Which way from the centre the square is read. `up` (the default)
+   * 0.65. Which way from the start price the square is read. `up` (the default)
    * adds the planet's degrees and the turns to the root, giving prices above
-   * the centre; `down` takes both away, giving prices below it.
+   * it; `down` gives prices below it on the SAME degree (0.84): the first value
+   * at or below the start on that degree is turn 0, each turn one step lower,
+   * (√start − step × (turns + (360° − longitude)/360°))². Before 0.84 `down`
+   * took the degrees away as well, which read 90° at 270° and 232° at 128°.
    */
   readonly direction?: 'up' | 'down';
 }
@@ -109,17 +113,13 @@ export function projectLongitude(
   const rootPerTurn = settings.rootPerTurn ?? ROOT_PER_TURN;
   const direction = settings.direction ?? 'up';
   const price = squareValue(lon, settings.turns, settings.originValue, rootPerTurn, direction);
-  // The sign the reader sees: + up the square, − down it, flipped by a negative step.
-  const adds = (direction === 'up') === (rootPerTurn >= 0);
   return {
     body,
     longitude: lon,
     price,
     method: 'square',
     zodiac,
-    derivation:
-      `(√${readable(settings.originValue)} ${adds ? '+' : '−'} ${readable(Math.abs(rootPerTurn))}`
-      + `×(${lon.toFixed(4)}°/360° + ${settings.turns}))²`,
+    derivation: squareDerivation(lon, settings.turns, settings.originValue, rootPerTurn, direction),
   };
 }
 
@@ -129,8 +129,23 @@ export function projectLongitude(
  * pass below the centre of the square.
  */
 function squareRoot(longitude: Degrees, turns: number, originValue: number, rootPerTurn: number, direction: 'up' | 'down'): number {
-  const move = rootPerTurn * (norm360(longitude) / 360 + turns);
-  return Math.sqrt(originValue) + (direction === 'down' ? -move : move);
+  // A negative step reads the other way; the size of a step is its magnitude.
+  const down = (direction === 'down') !== (rootPerTurn < 0);
+  const step = Math.abs(rootPerTurn);
+  const part = norm360(longitude) / 360;
+  // Down keeps the planet's degree (0.84): what is left of the turn below, not the degrees themselves.
+  const move = down ? step * (turns + (part === 0 ? 0 : 1 - part)) : step * (part + turns);
+  return Math.sqrt(originValue) + (down ? -move : move);
+}
+
+/** The arithmetic of a square-method price, as the reader checks it by hand (0.84: one place for it). */
+export function squareDerivation(longitude: Degrees, turns: number, originValue: number, rootPerTurn = ROOT_PER_TURN, direction: 'up' | 'down' = 'up'): string {
+  const down = (direction === 'down') !== (rootPerTurn < 0);
+  const step = readable(Math.abs(rootPerTurn));
+  const lon = norm360(longitude).toFixed(4);
+  if (!down) return `(√${readable(originValue)} + ${step}×(${lon}°/360° + ${turns}))²`;
+  if (norm360(longitude) === 0) return `(√${readable(originValue)} − ${step}×${turns})²`;
+  return `(√${readable(originValue)} − ${step}×(${turns} + (360° − ${lon}°)/360°))²`;
 }
 
 /** The price at a longitude on the given turn, read up or down the square from the centre value. */

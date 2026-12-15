@@ -43,6 +43,8 @@ export interface GannProjectionSettings {
   /** Null: the base price follows the square's centre. */
   readonly basePrice: number | null;
   readonly baseLongitude: number;
+  /** The square method's start price (0.84); null follows the close. Absent before 0.84: null. */
+  readonly startPrice: number | null;
 }
 
 const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
@@ -54,9 +56,11 @@ export function readProjection(raw: unknown): GannProjectionSettings | undefined
   if ((p.method !== 'linear' && p.method !== 'square') || (p.rootSign !== 'plus' && p.rootSign !== 'minus')) return undefined;
   if (!finite(p.unitsPerDegree) || !finite(p.turns) || !Number.isInteger(p.turns) || !finite(p.rootStep) || p.rootStep < 0 || !finite(p.baseLongitude)) return undefined;
   if (p.basePrice !== null && !finite(p.basePrice)) return undefined;
+  const startPrice = p.startPrice === undefined || p.startPrice === null ? null : p.startPrice;
+  if (startPrice !== null && (!finite(startPrice) || startPrice < 0)) return undefined;
   return {
     method: p.method, unitsPerDegree: p.unitsPerDegree, turns: p.turns, rootStep: p.rootStep,
-    rootSign: p.rootSign, basePrice: p.basePrice as number | null, baseLongitude: p.baseLongitude,
+    rootSign: p.rootSign, basePrice: p.basePrice as number | null, baseLongitude: p.baseLongitude, startPrice,
   };
 }
 

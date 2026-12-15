@@ -196,6 +196,25 @@ At *s* = 2 this is `v(longitude, n)` above, unchanged; before 0.77 *s* multiplie
 only *n*, so at turn 0 it changed nothing. The page says when the result no
 longer sits at the body's degree, which is whenever *s* is not 2. The page's jump to the nearest turn is navigation only, and since 0.82 it looks at every body on the chart (the turn on which any of them comes nearest the close) and at any number of turns; before, it used the first body only and stopped at turn 60. The square's "value at 90° on turn n" uses this same rule, step and sign included (0.82).
 
+**The start price** (0.84). `v₀` here is the projection's own start price, the
+close on the calculation date unless the reader types another (with no prices
+loaded, the drawn square's centre value). Until 0.84 it was the drawn square's
+centre value, which then played two parts: the first cell of the drawing and
+the root of the arithmetic, and the two agree only for a square drawn from 1 in
+steps of 1. The degrees are counted round the square *from the start price*:
+on the natural square (1, 2, 3 …) the price lies `longitude` degrees on from
+where the start price itself sits, so it lies on the body's own degree only when
+the start price sits at 0° (1, 9, 25, 49 …).
+
+**Down** (0.84). − reads below the start price on the body's *same* degree: turn 0
+is the first value at or below the start on that degree, and each turn is one
+step lower, `price = (√v₀ − s × (n + (360° − longitude)/360°))²` (at 0°,
+`(√v₀ − s × n)²`). Up and down at one degree are therefore whole turns apart on
+the root. From 0.65 to 0.83, − took the degrees away as well,
+`(√v₀ − s × (longitude/360° + n))²`, which lands on the mirrored degree
+(360° − longitude): 90° was read at 270° and 232° at 128°. A negative step reads
+the other way, with the step's size.
+
 On the drawn square, each body is also shown at its own degree, inside the outer
 ring's cell that the ray at that degree passes through, with a key under the
 square (0.77; before, a dot on the edge with the name outside it). On the
@@ -355,7 +374,7 @@ with Financial astrology, and never the chart open in Chart Studio.
   and midheaven. Positions are geocentric: the place sets the clock and the
   angles, and does not move a planet. Mean or true moves Rāhu and Ketu only.
 - **Reference price** (the spiral angle, the marked cell, the projection's base
-  and the nearest turn): the close on the calculation date, or the one before
+  and start price, and the nearest turn): the close on the calculation date, or the one before
   it on a holiday. A date after the series takes the last close, a date before
   it the first.
 - **Fan anchor**: the bar of the calculation date (on a holiday the trading day
