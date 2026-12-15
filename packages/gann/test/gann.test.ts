@@ -191,6 +191,15 @@ describe('the spiral angle', () => {
     expect(() => totalRotation(25_500, 26_000)).toThrow(NegativeRootError);
     expect(spiralAngle(26_000, 26_000)).toBe(0);
   });
+
+  it('reads a square that counts down outward from its origin, and gives nothing above it (0.91)', () => {
+    const angle = spiralAngle(25_900.6, 26_000, true);
+    expect(angle).toBeCloseTo(180 * (Math.sqrt(26_000) - Math.sqrt(25_900.6)), 9);
+    expect(angle).toBeGreaterThan(0);
+    expect(angle).toBeLessThan(60);
+    expect(() => spiralAngle(26_000.5, 26_000, true)).toThrow(NegativeRootError);
+    expect(spiralAngle(26_000, 26_000, true)).toBe(0);
+  });
 });
 
 describe('the spiral angle is not the grid angle', () => {

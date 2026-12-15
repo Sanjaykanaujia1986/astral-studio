@@ -86,7 +86,16 @@ the square root**:
 with `v₀` the origin value. Consequently all odd squares sit at θ = 0° and all
 even squares at θ = 180° when `v₀ = 1`. A value below `v₀` has no angle (0.90):
 the spiral starts at its origin and runs outward. Before 0.90 the negative
-rotation wrapped round, so 25,500 on an origin of 26,000 read 79.6°.
+rotation wrapped round, so 25,500 on an origin of 26,000 read 79.6°. A square
+with a negative step runs outward *down* from its origin, and there (0.91) a
+value's angle is `180° × (√v₀ − √v)`, with none above the origin.
+
+On the page (0.91), "Centre the square on the close" cuts the close to a whole
+number (two decimals under 100) toward the side the square grows from, so the
+close is on the square it centres; it used to round, and a close of 25,900.6
+got a centre of 25,901 and was left off the square. The close counts as on the
+square within half a step of a cell, the rule every mark follows, and the
+values print with as many decimals as the centre or the step has.
 
 The inverse, for a given angle and a given number of complete turns *n*:
 

@@ -32,13 +32,21 @@ export class NegativeRootError extends RangeError {
  * Spiral angle of a value, clockwise from the origin, in [0, 360).
  *
  * With origin 1 every odd square lands on 0° and every even square on 180°,
- * which is the property the construction exists for.
+ * which is the property the construction exists for. `downward` reads a
+ * square that counts down from its origin (a negative step).
  */
-export function spiralAngle(value: number, originValue = 1): Degrees {
-  // Below the origin there is no angle (0.90): until then the negative rotation wrapped round, so 25,500 on an
-  // origin of 26,000 read 79.6°, though the spiral starts at its origin and runs only outward.
-  if (value < originValue || originValue < 0) throw new NegativeRootError(value, originValue);
-  return norm360(DEGREES_PER_ROOT * (Math.sqrt(value) - Math.sqrt(originValue)));
+export function spiralAngle(value: number, originValue = 1, downward = false): Degrees {
+  /*
+   * The spiral starts at its origin and runs only outward (0.90): until then a value on the wrong side wrapped
+   * round, so 25,500 on an origin of 26,000 read 79.6°. Outward is up from the origin, or down from it for a
+   * square whose step is negative (0.91), measured then as 180° × (√origin − √value); before 0.91 every value
+   * on such a square had no angle.
+   */
+  if (value < 0 || originValue < 0 || (downward ? value > originValue : value < originValue)) {
+    throw new NegativeRootError(value, originValue);
+  }
+  const rotation = DEGREES_PER_ROOT * (Math.sqrt(value) - Math.sqrt(originValue));
+  return norm360(downward ? -rotation : rotation);
 }
 
 /** Total rotation including completed turns, so 25 reads 720° rather than 0°. */

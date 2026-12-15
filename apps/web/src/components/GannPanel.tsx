@@ -31,6 +31,7 @@ import {
 } from '@astro/ui';
 import { useSeriesStore, extremeBars, anchorPrice } from '../state/series.js';
 import { flatScale } from './gann/scaleHint.js';
+import { centreFor, figureDecimals, onSquare } from './gann/squareRules.js';
 import {
   useGannWorkspace, readProjection, type GannTemplateSettings, type GannTemplate, type GannAnnotation,
 } from '../state/gann-workspace.js';
@@ -375,16 +376,21 @@ export function GannPanel(): JSX.Element {
     return { min, max };
   }, [square]);
   // Only marked when it is on the square: the edge cell is not "nearest" to a price far beyond it.
-  const closeOnSquare = refClose !== undefined && squareRange !== null && refClose >= squareRange.min && refClose <= squareRange.max;
-  // A price below the centre has no spiral angle (0.90; it used to wrap round, 25,500 on a centre of 26,000 read 79.6°).
-  const spiral = refClose === undefined ? null : attempt(() => spiralAngle(refClose, originValue));
+  // Within half a step of a cell, the rule every mark on the square follows (0.91).
+  const closeOnSquare = refClose !== undefined && squareRange !== null && onSquare(refClose, squareRange.min, squareRange.max, increment);
+  /*
+   * Only outward from the centre has a spiral angle (0.90; it used to wrap round, 25,500 on a centre of 26,000
+   * read 79.6°): up from it, or down from it on a square with a negative step (0.91).
+   */
+  const spiral = refClose === undefined ? null : attempt(() => spiralAngle(refClose, originValue, increment < 0));
   // 0.82: by the projection's own rule, so the step and + / − apply here too (it used to read only up, by 2).
   // 0.84: from the projection's start price, and printed by the projection's own arithmetic.
   const angleValue = resolvedStart < 0 ? null : attempt(() => squareValue(90, turns, resolvedStart, rootPerTurn, readDirection));
   const angleRule = squareDerivation(90, turns, resolvedStart, rootPerTurn, readDirection).replace('90.0000°', '90°');
   const centreOnClose = (): void => {
     if (refClose === undefined) return;
-    setOriginValue(Number(refClose.toFixed(refClose >= 100 ? 0 : 2)));
+    // Cut toward the side the square grows from, so the close is on it (0.91; it was rounded, often past it).
+    setOriginValue(centreFor(refClose, increment));
   };
   const barDate = (i: number): string | undefined => bars[i]?.date;
 
@@ -509,7 +515,8 @@ export function GannPanel(): JSX.Element {
     // Its drawn symbol beside the short name (0.78); the ascendant and midheaven have none.
     body: p.body,
   }));
-  const decimals = Number.isInteger(increment) && Number.isInteger(originValue) ? 0 : 2;
+  // As many decimals as the centre or the step has (0.91; it was 0 or 2, so 0.005 steps printed in pairs).
+  const decimals = figureDecimals(originValue, increment);
 
   const wheelIsSmall = layout === 'circle' && circle !== null && wheelGeometry(circle, decimals, 520).fontSize < WHEEL_SMALL_FONT;
 
@@ -682,7 +689,7 @@ export function GannPanel(): JSX.Element {
               <dt className="text-xs uppercase tracking-wide" style={mutedStyle}>
                 {t('gann.angle.of', { value: n(refClose, { maximumFractionDigits: 2 }) })}
               </dt>
-              <dd className="tabular-nums">
+              <dd className="tabular-nums" data-part="spiral-angle">
                 {spiral === null ? t('gann.angle.none') : `${n(spiral, { maximumFractionDigits: 3 })}°`}
               </dd>
             </div>

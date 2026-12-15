@@ -247,6 +247,41 @@ describe('the fan', () => {
   });
 });
 
+describe('centring the square on a close with decimals (0.91)', () => {
+  it('puts the close on the square it centres, with an angle and its cell outlined', async () => {
+    const user = userEvent.setup();
+    // The same V, every close .6 above a whole number: the last is 120.6.
+    useSeriesStore.setState({ series: makeSeries('TEST', BARS.map((b) => ({ ...b, close: b.close + 0.6 }))) });
+    renderPanel();
+    // Out of reach first, so the button is offered.
+    const origin = screen.getByLabelText('Centre value');
+    await user.clear(origin);
+    await user.type(origin, '500');
+    expect(screen.getByText(/is not on this square/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Centre the square on the close/ }));
+    // Rounded it was 121, above the close: still "not on this square", and no angle.
+    expect(screen.getByLabelText('Centre value')).toHaveValue(120);
+    expect(screen.queryByText(/is not on this square/)).not.toBeInTheDocument();
+    expect(screen.queryByText('None at this centre')).not.toBeInTheDocument();
+  });
+
+  it('gives an angle on a square that counts down', async () => {
+    const user = userEvent.setup();
+    loadSeries();
+    renderPanel();
+    const origin = screen.getByLabelText('Centre value');
+    await user.clear(origin);
+    await user.type(origin, '130');
+    const step = screen.getByLabelText('Step per cell');
+    await user.clear(step);
+    await user.type(step, '-1');
+    await user.tab();
+    // 120 is on the square from 130 down: 180 × (√130 − √120) = 80.515°.
+    expect(screen.queryByText(/is not on this square/)).not.toBeInTheDocument();
+    expect(screen.getByText('80.515°')).toBeInTheDocument();
+  });
+});
+
 describe('the fan from a bar’s low or high (0.90)', () => {
   /*
    * The same V with highs and lows: each bar 3 above and 5 below its close, except bar 12, whose low (90) is

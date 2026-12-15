@@ -2,6 +2,12 @@
 
 Newest first.
 
+## 0.91.0 — 2026-12-15
+- FIX: **"Centre the square on the close" puts the close on the square.** It rounded the close, so NIFTY's 25,900.6 gave a centre of 25,901: the close was then below the square, the page still said it was not on it, its cell was not outlined, and its spiral angle read "None at this centre". It now cuts toward the side the square grows from (25,900), so the close sits on it, here at 0.335°.
+- FIX: **The close is on the square by the same rule as every mark.** A price within half a step of a cell is marked on it, but the close counted only between the first and last values, so a close a little below the centre was refused.
+- FIX: **A square that counts down has angles.** With a negative step the square runs down from its centre, but since 0.90 every value on it read "None at this centre". Its angle is now measured outward, 180° × (√centre − √price); a price above such a square has none.
+- FIX: **Square, wheel and polygon values print as themselves.** They printed with 0 or 2 decimals, so a step of 0.005 from 1.1 showed 1.10, 1.10, 1.11, 1.11, and a step of 0.125 showed 1.125 as 1.13. They now print with as many decimals as the centre or the step has.
+
 ## 0.90.0 — 2026-12-15
 - FIX: **Gann Lab fans start at the low or the high, not the close.** A rising fan now starts at its bar's low and a falling one at its high, and the anchor buttons find the lowest low and the highest high. Every fan used to start at the close: at NIFTY's 27 October 2008 low that was 2,524.20 against a low of 2,252.75, 271 points (11%) above the low. The Square of 144 and the measured move start there too. A close-only series still starts from the close, and the page says so.
 - FIX: **Fan lines run forward from the anchor only.** They were also drawn back to the series' first bar, so a fan from the 2008 low ran through the nine months before it. The grid's diagonal is drawn the same way.
