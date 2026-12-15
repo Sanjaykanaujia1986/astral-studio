@@ -51,7 +51,7 @@ const FULL_MOON: SignalSpec = {
   fromDegrees: 170, toDegrees: 190,
 };
 const SUN_IN_LEO: SignalSpec = {
-  id: 'sun-leo', kind: 'sign-occupancy', body: 'sun', sign: 'leo',
+  id: 'sun-leo', kind: 'sign-occupancy', body: 'sun', sign: 'leo', zodiac: { kind: 'tropical' },
 };
 
 describe('signal evaluation against the ephemeris', () => {
@@ -67,6 +67,16 @@ describe('signal evaluation against the ephemeris', () => {
     const share = signal.activeDays / signal.totalDays;
     expect(share).toBeGreaterThan(0.15);
     expect(share).toBeLessThan(0.23);
+  });
+
+  it('counts a sign in the zodiac the signal names (0.86)', () => {
+    // Lahiri's Leo starts about 24° later than the tropical one: mid-August, not late July.
+    const dates = dateRange('2024-07-01', '2024-09-30');
+    const tropical = evaluateSignal(provider, SUN_IN_LEO, dates);
+    const lahiri = evaluateSignal(provider, { ...SUN_IN_LEO, zodiac: { kind: 'sidereal', ayanamsha: 'lahiri' } }, dates);
+    const first = (active: readonly boolean[]): string => dates[active.indexOf(true)]!;
+    expect(first(tropical.active)).toBe('2024-07-23');
+    expect(first(lahiri.active)).toBe('2024-08-17');
   });
 
   it('puts the Sun in Leo for about a twelfth of the year, in August', () => {
@@ -136,7 +146,7 @@ describe('a study of a random walk', () => {
       MERCURY_RX, FULL_MOON, SUN_IN_LEO,
       { id: 'venus-rx', kind: 'retrograde', body: 'venus' },
       { id: 'mars-rx', kind: 'retrograde', body: 'mars' },
-      { id: 'sun-aries', kind: 'sign-occupancy', body: 'sun', sign: 'aries' },
+      { id: 'sun-aries', kind: 'sign-occupancy', body: 'sun', sign: 'aries', zodiac: { kind: 'tropical' } },
     ];
     const result = runStudy(provider, series, specs, { iterations: 2000 });
 

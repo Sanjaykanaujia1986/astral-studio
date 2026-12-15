@@ -46,6 +46,13 @@ export interface CombustionPreset {
    * Contiguous by construction, so validation only has to check the order.
    */
   readonly bands: readonly CombustionBand[];
+  /**
+   * The outer bound while Venus is retrograde, round an inferior conjunction,
+   * when it differs from the last bounded band (0.86). Without it one bound
+   * serves both kinds of episode. The classical rule usually given is 10°
+   * for Venus direct and 8° for Venus retrograde.
+   */
+  readonly retrogradeOrb?: number;
 }
 
 /** The research preset proposed in the brief, version 1. */
@@ -62,6 +69,29 @@ export const VENUS_COMBUSTION_V1: CombustionPreset = {
   ],
 };
 
+/**
+ * The classical orbs (0.86): combust within 10° of the Sun while Venus is
+ * direct (a superior conjunction) and within 8° while it is retrograde (an
+ * inferior one). The inner bands and their research weights are the
+ * research preset's; only the outer bounds follow the classical figure.
+ */
+export const VENUS_COMBUSTION_CLASSICAL: CombustionPreset = {
+  id: 'venus-combustion-classical',
+  version: '1.0.0',
+  name: 'Venus combustion, classical orbs (10° direct, 8° retrograde)',
+  bands: [
+    { id: 'very-strong', upTo: 1, score: -90 },
+    { id: 'strong', upTo: 3, score: -70 },
+    { id: 'moderate', upTo: 5, score: -40 },
+    { id: 'transition', upTo: 10, score: -20 },
+    { id: 'outside', upTo: null, score: 0 },
+  ],
+  retrogradeOrb: 8,
+};
+
+/** The presets offered by name; an edited copy keeps its base's id. */
+export const COMBUSTION_PRESETS: readonly CombustionPreset[] = [VENUS_COMBUSTION_V1, VENUS_COMBUSTION_CLASSICAL];
+
 export type PresetProblem =
   | { readonly code: 'NO_BANDS' }
   | { readonly code: 'LAST_BAND_NOT_OPEN' }
@@ -70,7 +100,8 @@ export type PresetProblem =
   | { readonly code: 'NEGATIVE_BOUND'; readonly index: number }
   | { readonly code: 'SCORE_NOT_FINITE'; readonly index: number }
   | { readonly code: 'DUPLICATE_ID'; readonly index: number }
-  | { readonly code: 'NO_VERSION' };
+  | { readonly code: 'NO_VERSION' }
+  | { readonly code: 'BAD_RETROGRADE_ORB' };
 
 /** Every problem with a preset; empty when it is usable. Gaps and overlaps show up as bounds out of order. */
 export function validatePreset(preset: CombustionPreset): PresetProblem[] {
@@ -93,6 +124,7 @@ export function validatePreset(preset: CombustionPreset): PresetProblem[] {
     previous = band.upTo;
   });
   if (bands[bands.length - 1]!.upTo !== null) out.push({ code: 'LAST_BAND_NOT_OPEN' });
+  if (preset.retrogradeOrb !== undefined && !(Number.isFinite(preset.retrogradeOrb) && preset.retrogradeOrb > 0)) out.push({ code: 'BAD_RETROGRADE_ORB' });
   return out;
 }
 
@@ -106,6 +138,11 @@ export function bandFor(separation: number, preset: CombustionPreset): Combustio
 export function windowOrb(preset: CombustionPreset): number {
   const bounded = preset.bands.filter((b) => b.upTo !== null);
   return bounded[bounded.length - 1]!.upTo!;
+}
+
+/** The outer bound of an episode: the retrograde one round an inferior conjunction, when the preset has one (0.86). */
+export function episodeOrb(preset: CombustionPreset, retrograde: boolean): number {
+  return retrograde && preset.retrogradeOrb !== undefined ? preset.retrogradeOrb : windowOrb(preset);
 }
 
 export type CombustionEventKind = 'entry' | 'band-entry' | 'exact' | 'band-exit' | 'exit';
@@ -157,20 +194,39 @@ export function combustionEpisodes(
   toJd: number,
   profile: CombustionProfile,
 ): CombustionEpisode[] {
-  const orb = windowOrb(profile.preset);
-  const { zodiac } = profile;
-  const outer = findAspectWindows(provider, { fromJd, toJd, sideA: SUN, sideB: VENUS, aspects: ['conjunction'], orbs: orb, zodiac });
-  const inner = profile.preset.bands.filter((b) => b.upTo !== null && b.upTo < orb);
-  const stateAt = (jd: number): AspectState => aspectStateAt(provider, jd, SUN, VENUS, 'conjunction', orb, zodiac);
+  const { zodiac, preset } = profile;
+  const direct = episodeOrb(preset, false);
+  const widest = Math.max(direct, episodeOrb(preset, true));
+  const outer = findAspectWindows(provider, { fromJd, toJd, sideA: SUN, sideB: VENUS, aspects: ['conjunction'], orbs: widest, zodiac });
 
-  return outer.map((w) => {
+  return outer.flatMap((wide) => {
+    /*
+     * Each episode runs to its own bound (0.86): with the classical preset an
+     * inferior conjunction, Venus retrograde, ends at 8° while a superior one
+     * runs to 10°. Venus's motion at the closest approach says which; it is
+     * retrograde for weeks either side of an inferior conjunction, so the
+     * whole 8° window shares it.
+     */
+    const retrograde = wide.exacts[0]?.retrogradeB ?? provider.calc(wide.closestJd, 'venus', { zodiac }).retrograde;
+    const orb = episodeOrb(preset, retrograde);
+    let w = wide;
+    if (orb < widest) {
+      const narrow = findAspectWindows(provider, {
+        fromJd: wide.entryJd ?? fromJd, toJd: wide.exitJd ?? toJd, sideA: SUN, sideB: VENUS, aspects: ['conjunction'], orbs: orb, zodiac,
+      });
+      const found = narrow.find((x) => (x.entryJd ?? -Infinity) <= wide.closestJd && wide.closestJd <= (x.exitJd ?? Infinity)) ?? narrow[0];
+      if (!found) return [];
+      w = found;
+    }
+    const inner = preset.bands.filter((b) => b.upTo !== null && b.upTo < orb);
+    const stateAt = (jd: number): AspectState => aspectStateAt(provider, jd, SUN, VENUS, 'conjunction', orb, zodiac);
     const anchor = w.exacts[0]?.jd ?? w.closestJd;
     const id = episodeIdOf(anchor);
     const events: CombustionEvent[] = [];
     const push = (kind: CombustionEventKind, jd: number, band?: string): void => {
       events.push({ kind, jd, utcIso: julianDayToIsoUtc(jd), episodeId: id, ...(band ? { band } : {}), state: stateAt(jd) });
     };
-    if (w.entryJd !== null) push('entry', w.entryJd, bandFor(orb, profile.preset).id);
+    if (w.entryJd !== null) push('entry', w.entryJd, bandFor(orb, preset).id);
     // Each inner bound crossed on the way in and out.
     const from = w.entryJd ?? fromJd; const to = w.exitJd ?? toJd;
     if (to > from) {
@@ -183,10 +239,10 @@ export function combustionEpisodes(
       }
     }
     for (const e of w.exacts) push('exact', e.jd);
-    if (w.exitJd !== null) push('exit', w.exitJd, bandFor(orb, profile.preset).id);
+    if (w.exitJd !== null) push('exit', w.exitJd, bandFor(orb, preset).id);
     events.sort((a, b) => a.jd - b.jd);
     const first = w.exacts[0];
-    return {
+    return [{
       id,
       entryJd: w.entryJd,
       exitJd: w.exitJd,
@@ -195,7 +251,7 @@ export function combustionEpisodes(
       closestJd: w.closestJd,
       closestSeparation: w.closestOrb,
       events,
-    };
+    }];
   });
 }
 
@@ -216,10 +272,12 @@ export function sampleCombustion(
   episodes: readonly CombustionEpisode[],
   profile: CombustionProfile,
 ): CombustionSample[] {
-  const orb = windowOrb(profile.preset);
+  const orb = Math.max(episodeOrb(profile.preset, false), episodeOrb(profile.preset, true));
+  const outside = profile.preset.bands[profile.preset.bands.length - 1]!;
   return jds.map((jd) => {
     const state = aspectStateAt(provider, jd, SUN, VENUS, 'conjunction', orb, profile.zodiac);
     const episode = episodes.find((e) => (e.entryJd ?? -Infinity) <= jd && jd <= (e.exitJd ?? Infinity));
-    return { jd, utcIso: julianDayToIsoUtc(jd), state, band: bandFor(state.separation, profile.preset), episodeId: episode?.id ?? null };
+    // Outside every episode is outside, even at 9° from a retrograde Venus whose bound is 8° (0.86).
+    return { jd, utcIso: julianDayToIsoUtc(jd), state, band: episode ? bandFor(state.separation, profile.preset) : outside, episodeId: episode?.id ?? null };
   });
 }

@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url';
 import native from 'sweph';
 import { SwissEphWasmProvider, julianDay, norm180 } from '@astro/engine';
 import {
-  VENUS_COMBUSTION_V1, validatePreset, bandFor, combustionEpisodes, sampleCombustion,
+  VENUS_COMBUSTION_V1, VENUS_COMBUSTION_CLASSICAL, validatePreset, bandFor, combustionEpisodes, sampleCombustion,
   type CombustionPreset,
 } from '../src/combustion/venus.js';
 import { episodeObservations, dailyStateObservations, sweepOrbs, sweepCandidates, dailySampleJds } from '../src/combustion/study.js';
@@ -132,6 +132,38 @@ describe('combustion episodes', () => {
     const samples = sampleCombustion(provider, days.map((d) => d.jd), episodes, profile);
     const c = sweepCandidates(days.map((d) => d.date), samples, [1, 8]);
     expect(c[0]!.observations.length).toBeLessThan(c[1]!.observations.length);
+  });
+
+  it('offers the classical orbs: 10° round a superior conjunction, 8° round an inferior one (0.86)', () => {
+    const classical = { ...profile, preset: VENUS_COMBUSTION_CLASSICAL };
+    expect(validatePreset(VENUS_COMBUSTION_CLASSICAL)).toEqual([]);
+    expect(validatePreset({ ...VENUS_COMBUSTION_CLASSICAL, retrogradeOrb: -1 }).map((p) => p.code)).toEqual(['BAD_RETROGRADE_ORB']);
+    const research = combustionEpisodes(provider, from, to, profile);
+    const wide = combustionEpisodes(provider, from, to, classical);
+    expect(wide.map((e) => [e.id, e.conjunction])).toEqual(research.map((e) => [e.id, e.conjunction]));
+    research.forEach((r, i) => {
+      const c = wide[i]!;
+      const entry = c.events.find((x) => x.kind === 'entry')!;
+      if (c.conjunction === 'inferior') {
+        // Venus retrograde: the same 8° episode as the research preset.
+        expect(c.entryJd!).toBeCloseTo(r.entryJd!, 6);
+        expect(c.exitJd!).toBeCloseTo(r.exitJd!, 6);
+        expect(entry.state.separation).toBeCloseTo(8, 5);
+      } else {
+        // Venus direct: entered at 10°, weeks earlier than at 8°.
+        expect(entry.state.separation).toBeCloseTo(10, 5);
+        expect(r.entryJd! - c.entryJd!).toBeGreaterThan(5);
+        expect(c.exitJd! - r.exitJd!).toBeGreaterThan(5);
+      }
+    });
+    // A sample 9° from a retrograde Venus is outside: its bound is 8°.
+    const inferior = wide.find((e) => e.conjunction === 'inferior')!;
+    const nineBefore = combustionEpisodes(provider, inferior.entryJd! - 3, inferior.entryJd! - 0.01, { ...profile, preset: { ...VENUS_COMBUSTION_V1, bands: [{ id: 'x', upTo: 9.5, score: 0 }, { id: 'outside', upTo: null, score: 0 }] } });
+    expect(nineBefore.length).toBeGreaterThan(0);
+    const [sample] = sampleCombustion(provider, [nineBefore[0]!.entryJd! + 0.01], wide, classical);
+    expect(sample!.state.separation).toBeGreaterThan(8);
+    expect(sample!.episodeId).toBeNull();
+    expect(sample!.band.id).toBe('outside');
   });
 
   it('runs fifteen years in reasonable time and finds every conjunction', () => {

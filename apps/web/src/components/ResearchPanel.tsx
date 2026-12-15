@@ -57,7 +57,11 @@ function signalLabel(spec: SignalSpec, t: Translator['t']): string {
   }
   switch (spec.kind) {
     case 'retrograde': return t('research.signal.retrograde', { body: b(spec.body) });
-    case 'sign-occupancy': return t('research.signal.sign', { body: b(spec.body), sign: t(`sign.${spec.sign}` as MessageKey) });
+    // A sign names its zodiac (0.86): Leo is a month apart in the two.
+    case 'sign-occupancy': return t('research.signal.sign', {
+      body: b(spec.body), sign: t(`sign.${spec.sign}` as MessageKey),
+      zodiac: spec.zodiac.kind === 'tropical' ? t('zodiac.tropical') : `${t('zodiac.sidereal')} · ${t(`ayanamsha.${spec.zodiac.ayanamsha}` as MessageKey)}`,
+    });
     // The aspect is a common noun mid-sentence: "Sun conjunction Saturn", not "Sun Conjunction Saturn".
     case 'aspect-window': return t('research.signal.aspect', { a: b(spec.bodyA), aspect: t(`aspect.${spec.aspect}` as MessageKey).toLocaleLowerCase(), b: b(spec.bodyB), days: spec.windowDays });
     case 'phase-range': return t('research.signal.phase', { fast: b(spec.fast), slow: b(spec.slow), from: spec.fromDegrees, to: spec.toDegrees });

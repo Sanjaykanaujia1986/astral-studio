@@ -13,6 +13,7 @@ import { useMemo, useRef, useState, type JSX } from 'react';
 import type { EphemerisProvider } from '@astro/engine';
 import {
   allChartRecords, instrumentById, deriveChartFacts, dailyRows, closeJdOn, NSE_CALENDAR,
+  rotationTest, rotationPValueFloor, holmBonferroni,
   type ChartFacts, type ChartRecord, type DailyRow,
 } from '@astro/research';
 import {
@@ -43,6 +44,8 @@ const TRADITIONS: readonly SbcTradition[] = [SBC_HORARATNA_V1, SBC_ALL_THREE_V1,
 const BASE_PRICE_IDS: readonly string[] = ['nifty50', 'gold', 'silver'];
 /** Days per run. A longer range is cut here and the cut is said, never silent. */
 const MAX_DAYS = 400;
+/** Fewer valid sessions than this and the hit/no-hit test is not run (0.86). */
+const VEDHA_MIN_SESSIONS = 30;
 
 const CONSONANTS: readonly string[] = [...new Set(SARVATOBHADRA.flat().flatMap((c, i) => {
   const r = Math.floor(i / 9); const col = i % 9;
@@ -227,25 +230,21 @@ export function VedhaTab(): JSX.Element {
     return `${r.close!.toFixed(2)} ${r.direction === 'up' ? '▲' : r.direction === 'down' ? '▼' : '='} ${r.changePct!.toFixed(2)}%${r.irregular ? ' *' : ''}`;
   };
 
-  // A comparison over the record's own instrument's valid sessions: days with at least one malefic hit on any target, by method, against the day's direction.
+  /*
+   * A comparison over the record's own instrument's valid sessions (0.86).
+   * Before, every day with at least one malefic hit on any target was set
+   * against days with none: with Method B and three targets that was 78% of
+   * 2024's days against 22%, and a count with no test. Now the sessions are
+   * split by how many malefic grahas hit the target (0, 1, 2, 3 or more),
+   * and days with any hit are tested against days with none by rotating the
+   * hit days through the sessions, as the Signal study does, so the hits'
+   * own rhythm is kept. The two methods are two tests: Holm-corrected.
+   */
   const runCompareId = run ? run.facts.record.instrumentId : compareId;
-  const comparison = useMemo(() => {
+  const comparison = useMemo(() => (
     // A count of one day is not a comparison.
-    if (!run || run.days.length < 2) return null;
-    const sessions = new Map((prices[runCompareId] ?? []).map((r) => [r.date, r]));
-    return (['A', 'B'] as const).map((method) => {
-      const cells = { hit: { up: 0, down: 0, flat: 0 }, none: { up: 0, down: 0, flat: 0 }, notEvaluated: 0 };
-      for (const d of run.days) {
-        const p = sessions.get(d.date);
-        if (!p || p.status !== 'session' || p.irregular || p.direction === null) continue;
-        const evals = d.evaluations.filter((e) => e.method === method && e.target.cell && (compareTarget === 'any' || e.target.kind === compareTarget));
-        if (evals.length === 0 || evals.every((e) => e.outcome === 'not-evaluated')) { cells.notEvaluated += 1; continue; }
-        const malefic = evals.some((e) => e.outcome === 'hit' && e.classification === 'malefic');
-        cells[malefic ? 'hit' : 'none'][p.direction] += 1;
-      }
-      return { method, ...cells };
-    });
-  }, [run, prices, compareTarget, runCompareId]);
+    !run || run.days.length < 2 ? null : vedhaComparison(run.days, prices[runCompareId] ?? [], compareTarget)
+  ), [run, prices, compareTarget, runCompareId]);
 
   const sheets = useMemo<Sheet[]>(() => {
     if (!run) return [];
@@ -472,17 +471,36 @@ export function VedhaTab(): JSX.Element {
               <option value="any">{t('fa.vedha.anyTarget')}</option>
               {TARGET_KINDS.map((k) => <option key={k} value={k}>{t(`fa.target.${k}` as MessageKey)}</option>)}
             </select></label>
+          <div className="overflow-x-auto" data-part="vedha-compare">
           <table className="text-sm">
-            <thead><tr><th className={TH}>{t('fa.vedha.method')}</th><th className={TH}>{t('fa.vedha.maleficHit')}</th><th className={TH}>{t('fa.vedha.noMalefic')}</th><th className={TH}>{t('fa.vedha.notEvaluated')}</th></tr></thead>
-            <tbody>{comparison.map((c) => (
-              <tr key={c.method} className="border-t as-border-hair">
-                <td className={TD}>{c.method}</td>
-                <td className={TD}>▲{c.hit.up} ▼{c.hit.down} ={c.hit.flat}</td>
-                <td className={TD}>▲{c.none.up} ▼{c.none.down} ={c.none.flat}</td>
-                <td className={TD}>{c.notEvaluated}</td>
-              </tr>
-            ))}</tbody>
+            <thead><tr>
+              <th className={TH}>{t('fa.vedha.method')}</th><th className={TH}>{t('fa.vedha.hitCount')}</th><th className={TH}>{t('fa.vedha.sessions')}</th>
+              <th className={TH}>▲ ▼ =</th><th className={TH}>{t('fa.vedha.meanChange')}</th>
+            </tr></thead>
+            {comparison.map((c) => (
+              <tbody key={c.method} className="border-t as-border-strong">
+                {c.buckets.map((b) => (
+                  <tr key={b.hits} className="border-t as-border-hair">
+                    {b.hits === 0 ? <th scope="rowgroup" rowSpan={4} className={`${TD} text-left align-top`}>{c.method}</th> : null}
+                    <td className={TD}>{b.hits === 3 ? '3+' : b.hits}</td>
+                    <td className={TD}>{b.n}</td>
+                    <td className={TD}>▲{b.up} ▼{b.down} ={b.flat}</td>
+                    <td className={TD}>{b.mean === null ? '—' : `${b.mean >= 0 ? '+' : '−'}${Math.abs(b.mean).toFixed(3)}%`}</td>
+                  </tr>
+                ))}
+                <tr className="border-t as-border-hair"><td colSpan={4} className="px-2 pb-2 text-xs as-text-muted" data-part="vedha-test">
+                  {c.test
+                    ? t('fa.vedha.test', {
+                      diff: `${c.test.difference >= 0 ? '+' : '−'}${Math.abs(c.test.difference).toFixed(3)}%`, p: c.test.p.toFixed(4),
+                      holm: (c.holm ?? 1).toFixed(4), floor: c.test.floor.toFixed(4), hit: c.hitDays, none: c.sessions - c.hitDays,
+                    })
+                    : t('fa.vedha.testTooFew', { n: c.sessions, min: VEDHA_MIN_SESSIONS })}
+                  {c.notEvaluated > 0 ? ` ${t('fa.vedha.notEvaluatedCount', { n: c.notEvaluated })}` : ''}
+                </td></tr>
+              </tbody>
+            ))}
           </table>
+          </div>
           </>)}
         </section>
       ) : null}
@@ -558,4 +576,41 @@ function Row({ d, open, onToggle, a, b, prices, nak28, targetLabel, time }: {
       ) : null}
     </>
   );
+}
+
+/**
+ * Method A and B against an instrument's direction (0.86): valid sessions
+ * split by how many malefic grahas hit the target (0, 1, 2, 3 or more), and
+ * a rotation test of days with any hit against days with none, Holm-corrected
+ * across the two methods. Null test below VEDHA_MIN_SESSIONS sessions or
+ * without at least two days on each side.
+ */
+export function vedhaComparison(days: readonly VedhaDay[], rows: readonly DailyRow[], compareTarget: TargetKind | 'any') {
+  const sessions = new Map(rows.map((r) => [r.date, r]));
+  const methods = (['A', 'B'] as const).map((method) => {
+    const buckets = [0, 1, 2, 3].map(() => ({ n: 0, up: 0, down: 0, flat: 0, sum: 0 }));
+    const values: number[] = []; const active: boolean[] = [];
+    let notEvaluated = 0;
+    for (const d of days) {
+      const p = sessions.get(d.date);
+      if (!p || p.status !== 'session' || p.irregular || p.direction === null || p.changePct === null) continue;
+      const evals = d.evaluations.filter((e) => e.method === method && e.target.cell && (compareTarget === 'any' || e.target.kind === compareTarget));
+      if (evals.length === 0 || evals.every((e) => e.outcome === 'not-evaluated')) { notEvaluated += 1; continue; }
+      const hits = new Set(evals.filter((e) => e.outcome === 'hit' && e.classification === 'malefic').map((e) => e.graha)).size;
+      const b = buckets[Math.min(hits, 3)]!;
+      b.n += 1; b[p.direction] += 1; b.sum += p.changePct;
+      values.push(Math.log1p(p.changePct / 100)); active.push(hits > 0);
+    }
+    const hitDays = active.filter(Boolean).length;
+    const testable = values.length >= VEDHA_MIN_SESSIONS && hitDays >= 2 && values.length - hitDays >= 2;
+    const test = testable ? rotationTest(values, active, { iterations: 2000 }) : null;
+    return {
+      method, notEvaluated, sessions: values.length, hitDays,
+      buckets: buckets.map((b, hits) => ({ hits, ...b, mean: b.n > 0 ? b.sum / b.n : null })),
+      test: test ? { difference: Math.expm1(test.observed) * 100, p: test.pValue, floor: rotationPValueFloor(active) } : null,
+    };
+  });
+  const tested = methods.filter((m) => m.test);
+  const holm = holmBonferroni(tested.map((m) => m.test!.p));
+  return methods.map((m) => ({ ...m, holm: m.test ? holm[tested.indexOf(m)]!.adjusted : null }));
 }

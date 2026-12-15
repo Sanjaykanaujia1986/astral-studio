@@ -147,9 +147,14 @@ Missing, and Blocked (missing evidence).
    - whether volume exists;
    - the price basis;
    - the dataset fingerprint.
-3. **Check the band preset** (*Venus combustion, research preset* 1.0.0). Edit
-   bounds or scores if needed; validation blocks gaps, overlaps and a missing
-   open band. An edit that keeps the old version is flagged.
+3. **Check the band preset** (*Venus combustion, research preset* 1.0.0, 8°
+   whether Venus is direct or retrograde). Since 0.86 *classical orbs* 1.0.0
+   is offered beside it: 10° while Venus is direct (a superior conjunction)
+   and 8° while it is retrograde (an inferior one), the figure classical
+   texts usually give, with the same inner bands and weights. Edit bounds,
+   scores or the retrograde bound if needed; validation blocks gaps,
+   overlaps, a missing open band and a retrograde bound that is not above 0.
+   An edit that keeps the old version is flagged.
 4. **Calculate.** This runs in the worker, and *Cancel* terminates it.
    - The episode table lists each id, superior or inferior conjunction, entry,
      refined exact instant(s), exit and the closest separation.
@@ -201,9 +206,15 @@ Missing, and Blocked (missing evidence).
    - Selecting a date lists every hit with its local time, body, source
      nakṣatra, motion, target, line and traditional name, rule,
      classification, concurrent hits and why A and B differ.
-6. **Comparison.** For valid NIFTY sessions only, choose the target. The table
-   counts sessions with and without a malefic hit, by direction. The panel
-   says it is a count, not a test.
+6. **Comparison.** For valid NIFTY sessions only, choose the target. Since
+   0.86 the table splits the sessions by how many malefic grahas hit the
+   target (0, 1, 2, 3 or more), with each group's directions and mean
+   change, and tests days with any hit against days with none by rotating
+   the hit days through the sessions (2,000 rotations), with the p-value's
+   floor and a Holm correction across Methods A and B. Below 30 sessions it
+   says it cannot test. Before 0.86 it set any hit against none on any
+   target, which with Method B and three targets was 78% of 2024's days
+   against 22%, and ran no test.
 
 ## Reproducible examples
 

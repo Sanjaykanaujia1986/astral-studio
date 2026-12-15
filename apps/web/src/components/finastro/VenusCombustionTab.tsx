@@ -13,7 +13,7 @@
  */
 import { useEffect, useMemo, useRef, useState, type JSX } from 'react';
 import {
-  VENUS_COMBUSTION_V1, validatePreset, bandFor, windowOrb, instrumentById,
+  VENUS_COMBUSTION_V1, COMBUSTION_PRESETS, validatePreset, bandFor, windowOrb, instrumentById,
   episodeObservations, dailyStateObservations, sweepOrbs, sweepCandidates,
   runEventStudy, sweepParameter, DEFAULT_HORIZONS,
   type CombustionPreset, type CombustionEpisode, type EpisodeEventChoice, type SweepObjective,
@@ -249,7 +249,7 @@ export function VenusCombustionTab(): JSX.Element {
         ['sampling', `each session's date at ${run.config.moment.time} ${run.config.moment.place.timezone}`],
         ['zodiac', JSON.stringify(run.config.settings.zodiac)], ['node (does not enter Sun-Venus)', run.config.settings.nodeType], ['houses', run.config.settings.houseSystem],
         ['ephemeris', `Swiss Ephemeris ${run.result.ephemerisVersion}, geocentric apparent`],
-        ['rule set', `${run.config.preset.id} ${run.config.preset.version}: ${run.config.preset.bands.map((b) => `${b.id} ≤${b.upTo ?? '∞'}° ${b.score}`).join('; ')}`],
+        ['rule set', `${run.config.preset.id} ${run.config.preset.version}: ${run.config.preset.bands.map((b) => `${b.id} ≤${b.upTo ?? '∞'}° ${b.score}`).join('; ')}${run.config.preset.retrogradeOrb !== undefined ? `; Venus retrograde ≤${run.config.preset.retrogradeOrb}°` : ''}`],
         ['scores', 'Proposed research weights, not measurements and not returns'],
         ['dataset', dataset ? `${dataset.sourceLabel}, ${dataset.firstDate} – ${dataset.lastDate}, ${dataset.rows} rows, fingerprint ${dataset.fingerprint}` : 'none'],
         ['study mode', config.mode === 'episode' ? `episode study at ${config.choice}` : 'daily-state study (sampled at the calculation clock time)'],
@@ -339,7 +339,7 @@ export function VenusCombustionTab(): JSX.Element {
               <p className="text-sm">{t('fa.study.counts', { observations: study.overall.rows.length, episodes: new Set(study.overall.rows.map((r) => r.observation.episodeId)).size, unmapped: study.overall.unmapped.length, collapsed: study.overall.collapsed })}</p>
               <StatsTable rows={[
                 ...study.overall.groups.map((g) => ({ label: t('fa.stats.all'), horizon: g.horizon, stats: g.stats, episodes: g.episodes, incomplete: g.incomplete })),
-                ...study.grouped.groups.map((g) => ({ label: `${t(`fa.group.${study.groupKey}` as MessageKey)}: ${study.groupKey === 'band' ? t(`fa.band.${g.keys.band}` as MessageKey) : t(`fa.venus.${g.keys.conjunction}` as MessageKey)}`, horizon: g.horizon, stats: g.stats, episodes: g.episodes, incomplete: g.incomplete })),
+                ...study.grouped.groups.map((g) => ({ label: `${t(`fa.group.${study.groupKey}` as MessageKey)}: ${study.groupKey === 'band' ? bandText(t, g.keys.band ?? '', run?.config.preset ?? config.preset) : t(`fa.venus.${g.keys.conjunction}` as MessageKey)}`, horizon: g.horizon, stats: g.stats, episodes: g.episodes, incomplete: g.incomplete })),
                 ...study.overall.baseline.map((g) => ({ label: t('fa.stats.baseline', { from: study.overall.period?.from ?? '—', to: study.overall.period?.to ?? '—' }), horizon: g.horizon, stats: g.stats, episodes: null, incomplete: g.incomplete, baseline: true })),
               ]} />
 
@@ -447,7 +447,7 @@ function MomentState({ moment, preset, usable }: { moment: CalcMoment; preset: C
             <dt className="as-text-muted">{t('body.sun')}</dt><dd className="tabular-nums">{fmtDeg(sample.state.longitudeA)}</dd>
             <dt className="as-text-muted">{t('body.venus')}</dt><dd className="tabular-nums">{fmtDeg(sample.state.longitudeB)}</dd>
             <dt className="as-text-muted">{t('fa.separation')}<LayerBadge layer="measurement" /></dt><dd className="tabular-nums">{fmtDeg(sample.state.separation)} ({t(`fa.phase.${sample.state.phase}` as MessageKey)})</dd>
-            <dt className="as-text-muted">{t('fa.band')}<LayerBadge layer="rule" /></dt><dd>{t(`fa.band.${sample.band.id}` as MessageKey)}</dd>
+            <dt className="as-text-muted">{t('fa.band')}<LayerBadge layer="rule" /></dt><dd>{bandText(t, sample.band.id, preset)}</dd>
           </dl>
           <p className="text-sm">
             {inside ? t('fa.venus.momentInside', { from: at(inside.entryJd), to: at(inside.exitJd) })
@@ -480,13 +480,13 @@ function EpisodeEvents({ episode, preset, tz }: { episode: CombustionEpisode; pr
               const band = bandFor(x.state.separation, preset);
               return (
                 <tr key={i} className="border-t as-border-hair">
-                  <td className={TD}>{t(`fa.event.${x.kind}` as MessageKey)}{x.band ? ` · ${t(`fa.band.${x.band}` as MessageKey)}` : ''}</td>
+                  <td className={TD}>{t(`fa.event.${x.kind}` as MessageKey)}{x.band ? ` · ${bandText(t, x.band, preset)}` : ''}</td>
                   <td className={TD}>{instant(msOfJd(x.jd), tz)}</td>
                   <td className={TD}>{fmtDeg(x.state.longitudeA)}</td><td className={TD}>{fmtDeg(x.state.longitudeB)}</td>
                   <td className={TD}>{n(x.state.speedA, { maximumFractionDigits: 4 })} / {n(x.state.speedB, { maximumFractionDigits: 4 })}</td>
                   <td className={TD}>{fmtDeg(x.state.separation)}</td>
                   <td className={TD}>{t(`fa.phase.${x.state.phase}` as MessageKey)}</td>
-                  <td className={TD}>{t(`fa.band.${band.id}` as MessageKey)}</td>
+                  <td className={TD}>{bandText(t, band.id, preset)}</td>
                   <td className={TD}>{x.kind === 'exit' ? `0 (${t('fa.band.outside')})` : band.score}</td>
                 </tr>
               );
@@ -494,19 +494,43 @@ function EpisodeEvents({ episode, preset, tz }: { episode: CombustionEpisode; pr
           </tbody>
         </table>
       </div>
-      <p className="text-xs as-text-muted">{t('fa.venus.windowOrb', { orb: windowOrb(preset) })}</p>
+      <p className="text-xs as-text-muted">{preset.retrogradeOrb !== undefined && preset.retrogradeOrb !== windowOrb(preset)
+        ? t('fa.venus.windowOrbTwo', { direct: windowOrb(preset), retro: preset.retrogradeOrb })
+        : t('fa.venus.windowOrb', { orb: windowOrb(preset) })}</p>
     </div>
   );
+}
+
+/**
+ * A band's name with its bounds in the preset in use (0.86). The bounds used
+ * to be written into the names, so an edited preset, or the classical one
+ * with its 5–10° transition, showed the research preset's numbers.
+ */
+function bandText(t: ReturnType<typeof useTranslator>['t'], id: string, preset: CombustionPreset): string {
+  const name = t(`fa.band.${id}` as MessageKey);
+  const i = preset.bands.findIndex((b) => b.id === id);
+  const band = preset.bands[i];
+  if (!band || band.upTo === null) return name;
+  const lower = i > 0 ? preset.bands[i - 1]!.upTo : null;
+  return `${name} (${lower === null ? '0' : `>${lower}`}–${band.upTo}°)`;
 }
 
 /** The band preset, editable, versioned and validated before anything runs. */
 function PresetEditor({ preset, onChange }: { preset: CombustionPreset; onChange: (p: CombustionPreset) => void }): JSX.Element {
   const { t } = useTranslator();
   const problems = validatePreset(preset);
-  const edited = JSON.stringify(preset) !== JSON.stringify(VENUS_COMBUSTION_V1);
+  // Edits are measured against the named preset they started from (0.86: there are two).
+  const base = COMBUSTION_PRESETS.find((p) => p.id === preset.id) ?? VENUS_COMBUSTION_V1;
+  const edited = JSON.stringify(preset) !== JSON.stringify(base);
   const setBand = (i: number, patch: Partial<{ upTo: number | null; score: number }>): void =>
     onChange({ ...preset, bands: preset.bands.map((b, j) => (j === i ? { ...b, ...patch } : b)) });
   return (
+    <div className="space-y-2" data-part="venus-preset">
+    <label className="flex flex-wrap items-center gap-2 text-sm"><span className="text-xs as-text-muted">{t('fa.preset.choose')}</span>
+      <select className={`${FIELD} max-w-full`} value={base.id} onChange={(e) => onChange(COMBUSTION_PRESETS.find((p) => p.id === e.target.value) ?? VENUS_COMBUSTION_V1)}>
+        {COMBUSTION_PRESETS.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+      </select></label>
+    <p className="text-xs as-text-muted">{t('fa.preset.classicalNote')}</p>
     <details className="rounded-md border as-border-hair p-2 text-sm" open={edited || problems.length > 0}>
       <summary className="cursor-pointer">{t('fa.preset')}: <strong>{preset.name}</strong> · {preset.id} {preset.version}<LayerBadge layer="rule" /></summary>
       <p className="mt-1 text-xs as-text-muted">{t('fa.preset.note')}</p>
@@ -524,12 +548,20 @@ function PresetEditor({ preset, onChange }: { preset: CombustionPreset; onChange
           </tbody>
         </table>
       </div>
+      <label className="mt-2 flex flex-col gap-1"><span className="text-xs as-text-muted">{t('fa.preset.retrogradeOrb')}</span>
+        <input type="number" step="0.1" className={`${FIELD} w-24`} value={preset.retrogradeOrb ?? ''} aria-describedby="venus-retro-hint"
+          onChange={(e) => {
+            const { retrogradeOrb: _, ...rest } = preset;
+            onChange(e.target.value.trim() === '' ? rest : { ...rest, retrogradeOrb: Number(e.target.value) });
+          }} />
+        <span id="venus-retro-hint" className="text-xs as-text-muted">{t('fa.preset.retrogradeSame')}</span></label>
       <div className="mt-2 flex flex-wrap items-end gap-2">
         <label className="flex flex-col gap-1"><span className="text-xs as-text-muted">{t('fa.preset.version')}</span><input className={`${FIELD} w-32`} value={preset.version} onChange={(e) => onChange({ ...preset, version: e.target.value })} /></label>
-        <button type="button" className={BUTTON} disabled={!edited} onClick={() => onChange(VENUS_COMBUSTION_V1)}>{t('fa.preset.reset')}</button>
-        {edited && preset.version === VENUS_COMBUSTION_V1.version ? <span className="text-xs text-amber-700 dark:text-amber-400">{t('fa.preset.bumpVersion')}</span> : null}
+        <button type="button" className={BUTTON} disabled={!edited} onClick={() => onChange(base)}>{t('fa.preset.reset')}</button>
+        {edited && preset.version === base.version ? <span className="text-xs text-amber-700 dark:text-amber-400">{t('fa.preset.bumpVersion')}</span> : null}
       </div>
       {problems.length ? <ul role="alert" className="mt-1 text-xs text-red-700 dark:text-red-400">{problems.map((p, i) => <li key={i}>{t(`fa.preset.problem.${p.code}` as MessageKey)}</li>)}</ul> : null}
     </details>
+    </div>
   );
 }

@@ -219,6 +219,7 @@ if (bundle) {
     ['counts from the fan anchor, flat-scale note (0.83)', 'count-from'],
     ['projection start price (0.84)', 'start-close'],
     ['out-of-sample verdict, sky read at the close (0.85)', 'oos-note'],
+    ['vedha test, classical Venus orbs (0.86)', 'venus-combustion-classical'],
     // AGPL §13: the source offer must reach the served bundle, not just the repo.
     ['licence notice', 'Affero'],
   ]) {

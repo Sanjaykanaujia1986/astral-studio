@@ -234,6 +234,12 @@ time falls outside the hours a day's return covers. Read at 20:00, for
 example, each day's sky came after its price had settled: between 09:30 and
 20:00 IST, 84 of about 160 full-moon days (2015–2025) change.
 The library's default, used when a caller gives no instant, is still 00:00 UT.
+
+A sign signal (`sign-occupancy`) names its zodiac in the spec, and the
+evaluation reads the sign in it (0.86). Before, every sign was read in the
+tropical zodiac whatever was chosen: the Sun enters tropical Leo on 23 July
+2024 and Lahiri's Leo on 17 August. Phases and aspects need no zodiac: an
+ayanāṁśa shifts both longitudes alike.
 This is a choice, not a truth: the Moon moves ~13° a day, so a lunar
 signal sampled at midnight and at noon will disagree about the boundaries.
 Since a daily price bar is itself an aggregate over a session in some other

@@ -177,6 +177,8 @@ export function evaluateSignal(
     const jd = jdOf(date);
     const positions = provider.calcMany(jd, bodies, {
       includeEquatorial: spec.kind === 'declination',
+      // Only a sign depends on the zodiac; it is the spec's, never a default (0.86).
+      ...(spec.kind === 'sign-occupancy' ? { zodiac: spec.zodiac } : {}),
     });
 
     switch (spec.kind) {
@@ -243,7 +245,7 @@ export function describeSignal(spec: SignalSpec): string {
     case 'retrograde':
       return `${spec.body} retrograde`;
     case 'sign-occupancy':
-      return `${spec.body} in ${spec.sign}`;
+      return `${spec.body} in ${spec.sign} (${spec.zodiac.kind === 'tropical' ? 'tropical' : `sidereal ${spec.zodiac.ayanamsha}`})`;
     case 'aspect-window':
       return `${spec.bodyA} ${spec.aspect} ${spec.bodyB} ±${spec.windowDays}d`;
     case 'phase-range':

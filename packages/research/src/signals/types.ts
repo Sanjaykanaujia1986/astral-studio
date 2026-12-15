@@ -10,7 +10,7 @@
  * Signals are DESCRIPTIONS OF THE SKY. They carry no claim, implicit or
  * otherwise, that the sky moves markets.
  */
-import type { AspectName, Body, SignName } from '@astro/engine';
+import type { AspectName, Body, SignName, ZodiacMode } from '@astro/engine';
 
 /**
  * A signal specification.
@@ -43,6 +43,16 @@ export interface SignOccupancySignal extends SignalBase {
   readonly kind: 'sign-occupancy';
   readonly body: Body;
   readonly sign: SignName;
+  /**
+   * The zodiac the sign is counted in (0.86). Required: "the Sun in Leo" is
+   * late July to late August in the tropical zodiac and mid-August to
+   * mid-September in Lahiri's, so a signal without one is not one signal.
+   * Before 0.86 every sign signal was read in the tropical zodiac whatever
+   * the reader had chosen. The other kinds do not depend on the zodiac: a
+   * phase or an aspect is a difference of two longitudes, which an ayanāṁśa
+   * shifts alike.
+   */
+  readonly zodiac: ZodiacMode;
 }
 
 /**

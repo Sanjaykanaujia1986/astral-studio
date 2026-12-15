@@ -115,7 +115,7 @@ export {
 
 // Venus combustion
 export {
-  VENUS_COMBUSTION_V1, validatePreset, bandFor, windowOrb, combustionEpisodes, sampleCombustion,
+  VENUS_COMBUSTION_V1, VENUS_COMBUSTION_CLASSICAL, COMBUSTION_PRESETS, episodeOrb, validatePreset, bandFor, windowOrb, combustionEpisodes, sampleCombustion,
   type CombustionBand, type CombustionPreset, type PresetProblem, type CombustionEvent, type CombustionEventKind,
   type CombustionEpisode, type CombustionProfile, type CombustionSample, type ConjunctionKind,
 } from './combustion/venus.js';
