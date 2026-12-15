@@ -110,6 +110,20 @@ export interface SignalStudy {
     readonly rotationPValue: number;
     /** True when the out-of-sample difference has the same sign as in-sample. */
     readonly signAgrees: boolean;
+    /**
+     * The held-out p-value, Holm-corrected across the signals that passed on
+     * the training part (0.85). Undefined for a signal that did not pass: it
+     * was never a candidate, so it is not tested again.
+     */
+    readonly adjustedPValue?: number;
+    /**
+     * `confirmed`: passed on the training part (q ≤ α), and the held-out part
+     * agrees in sign with a corrected p ≤ α. `not-confirmed`: passed, but the
+     * held-out part does not bear it out. `not-tested`: did not pass on the
+     * training part. A matching sign alone happens by chance half the time,
+     * so before 0.85 its tick said almost nothing.
+     */
+    readonly verdict: 'confirmed' | 'not-confirmed' | 'not-tested';
   };
   readonly warnings: readonly StudyWarning[];
 }
@@ -252,6 +266,7 @@ export function runStudy(
           difference: held.observed,
           rotationPValue: held.pValue,
           signAgrees: Math.sign(held.observed) === Math.sign(inSampleDifference),
+          verdict: 'not-tested',
         };
       }
     }
@@ -285,11 +300,30 @@ export function runStudy(
   const fdr = benjaminiHochberg(pValues);
   const holm = holmBonferroni(pValues);
 
-  const withCorrections = studies.map((study, index) => ({
-    ...study,
-    falseDiscoveryRate: fdr[index]!.adjusted,
-    familyWiseAdjusted: holm[index]!.adjusted,
-  }));
+  /*
+   * The held-out part confirms only what the training part chose (0.85): the
+   * signals that passed (q ≤ α) are the family tested again, Holm-corrected
+   * among themselves, because reading every held-out p-value and keeping the
+   * small ones would be the same screen run twice.
+   */
+  const candidates = studies.flatMap((study, index) => (fdr[index]!.adjusted <= alpha && study.outOfSample ? [index] : []));
+  const heldHolm = holmBonferroni(candidates.map((index) => studies[index]!.outOfSample!.rotationPValue));
+  const heldAdjusted = new Map(candidates.map((index, k) => [index, heldHolm[k]!.adjusted]));
+
+  const withCorrections = studies.map((study, index) => {
+    const held = study.outOfSample;
+    const adjusted = heldAdjusted.get(index);
+    return {
+      ...study,
+      falseDiscoveryRate: fdr[index]!.adjusted,
+      familyWiseAdjusted: holm[index]!.adjusted,
+      ...(held ? {
+        outOfSample: adjusted === undefined
+          ? { ...held, verdict: 'not-tested' as const }
+          : { ...held, adjustedPValue: adjusted, verdict: adjusted <= alpha && held.signAgrees ? 'confirmed' as const : 'not-confirmed' as const },
+      } : {}),
+    };
+  });
 
   const warnings: StudyWarning[] = [];
   if (specs.length > 1) {

@@ -218,6 +218,7 @@ if (bundle) {
     ['the value at 90° by the projection rule (0.82)', 'angle-rule'],
     ['counts from the fan anchor, flat-scale note (0.83)', 'count-from'],
     ['projection start price (0.84)', 'start-close'],
+    ['out-of-sample verdict, sky read at the close (0.85)', 'oos-note'],
     // AGPL §13: the source offer must reach the served bundle, not just the repo.
     ['licence notice', 'Affero'],
   ]) {

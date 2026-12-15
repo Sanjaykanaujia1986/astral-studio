@@ -12,7 +12,7 @@
 import { useMemo, useRef, useState, type JSX } from 'react';
 import type { EphemerisProvider } from '@astro/engine';
 import {
-  allChartRecords, instrumentById, deriveChartFacts, dailyRows,
+  allChartRecords, instrumentById, deriveChartFacts, dailyRows, closeJdOn, NSE_CALENDAR,
   type ChartFacts, type ChartRecord, type DailyRow,
 } from '@astro/research';
 import {
@@ -67,6 +67,8 @@ interface Config {
   readonly recordId: string;
   readonly nameConsonant: string;
   readonly nameVowel: string;
+  /** When each day's transits are read: the compared instrument's close (0.85), or the calculation moment's clock time. */
+  readonly sampleAt: 'close' | 'moment';
 }
 
 /** What the reader sets on this tab; date, time, zone and settings come from the moment. A null date follows the moment's. */
@@ -76,6 +78,7 @@ const DEFAULT: Form = {
   // The calculation date; a range, when asked for, is the six weeks up to it.
   scope: 'date', from: null, to: null,
   traditionId: SBC_HORARATNA_V1.id, recordId: 'nifty50-launch-provisional', nameConsonant: '', nameVowel: '',
+  sampleAt: 'close',
 };
 
 /** The calculation moment offered as the chart whose Moon, ascendant and tithi are the targets. */
@@ -125,7 +128,7 @@ export function VedhaTab(): JSX.Element {
   const moment = useMoment((s) => s.moment);
   // The last settings entered here, kept in this browser (0.63). An unknown tradition or record falls back below.
   const [form, setForm] = useStickyForm<Form>('vedha.form', DEFAULT, (f) => ['date', 'range'].includes(f.scope)
-    && (f.from === null || isDate(f.from)) && (f.to === null || isDate(f.to)));
+    && (f.from === null || isDate(f.from)) && (f.to === null || isDate(f.to)) && ['close', 'moment'].includes(f.sampleAt));
   const config: Config = useMemo(() => ({
     ...form,
     from: form.scope === 'date' ? moment.date : form.from ?? daysBefore(moment.date, 42),
@@ -147,6 +150,18 @@ export function VedhaTab(): JSX.Element {
   const records = useMemo(() => [...allChartRecords(own), momentRecord(moment)], [own, added, moment]);
   const record = records.find((r) => r.id === config.recordId) ?? records[0]!;
   const compareId = record.instrumentId;
+  /*
+   * Each day is compared with its close-to-close direction, so by default its
+   * transits are read at that close, on the exchange's clock (0.85). Read at
+   * the moment's clock time instead, a chart cast at 20:00 put every day's
+   * Moon some hours past the price it was compared with.
+   */
+  const closeCalendar = instrumentById(compareId)?.calendar ?? NSE_CALENDAR;
+  const momentOutsideDay = useMemo(() => {
+    const at = momentJdOn(moment, moment.date);
+    const close = closeJdOn(moment.date, closeCalendar);
+    return at > close || at <= close - 1;
+  }, [moment, closeCalendar]);
   const PRICE_IDS = useMemo(() => (BASE_PRICE_IDS.includes(compareId) ? BASE_PRICE_IDS : [...BASE_PRICE_IDS, compareId]), [compareId]);
 
   const dates = useMemo(() => {
@@ -172,7 +187,7 @@ export function VedhaTab(): JSX.Element {
       const provider = await getProvider();
       const facts = deriveChartFacts(provider, record, config.settings);
       const { input } = natalTargets(provider, facts, config.settings, config);
-      const days = dates.map((date) => ({ date, jd: momentJdOn(config.moment, date) }));
+      const days = dates.map((date) => ({ date, jd: config.sampleAt === 'close' ? closeJdOn(date, closeCalendar) : momentJdOn(config.moment, date) }));
       const res = await searchVedha({ days, settings: { zodiac: config.settings.zodiac, nodeType: config.settings.nodeType }, tradition, targets: resolveTargets(input) });
       if (my !== generation.current) return;
       const r: Run = { days: res.days, ephemerisVersion: res.ephemerisVersion, facts, config: { ...config, recordId: record.id }, key: stableKey(key) };
@@ -284,7 +299,7 @@ export function VedhaTab(): JSX.Element {
       name: 'Config',
       columns: [{ key: 'k', label: 'Setting', layer: 'input' }, { key: 'v', label: 'Value', layer: 'input' }],
       rows: [
-        ['range', `${run.config.from} – ${run.config.to}, every calendar day at ${run.config.time} ${run.config.zone}`],
+        ['range', `${run.config.from} – ${run.config.to}, every calendar day at ${run.config.sampleAt === 'close' ? ((c) => `${c.closeLocal} ${c.timeZone} (${c.name} close)`)(instrumentById(run.facts.record.instrumentId)?.calendar ?? NSE_CALENDAR) : `${run.config.time} ${run.config.zone}`}`],
         ['calculation moment', `${run.config.moment.date} ${run.config.time} ${run.config.zone}, ${run.config.moment.place.label} (${run.config.moment.place.latitude}, ${run.config.moment.place.longitude})`],
         ['zodiac', JSON.stringify(run.config.settings.zodiac)], ['node', run.config.settings.nodeType],
         ['ephemeris', `Swiss Ephemeris ${run.ephemerisVersion}`],
@@ -352,7 +367,19 @@ export function VedhaTab(): JSX.Element {
             </>
           ) : null}
         </div>
-        <p className="text-xs as-text-muted">{t('fa.vedha.sampledAt', { time: moment.time, zone: moment.place.timezone, node: t(`nodeType.${moment.settings.nodeType}`) })}</p>
+        <div className="flex flex-wrap items-center gap-2 text-sm" data-part="vedha-sample-at">
+          <label htmlFor="vedha-sample-at" className="text-xs as-text-muted">{t('research.sampleAt.label')}</label>
+          <select id="vedha-sample-at" className={FIELD} value={config.sampleAt} onChange={(e) => set('sampleAt', e.target.value as 'close' | 'moment')}>
+            <option value="close">{t('research.sampleAt.close', { time: closeCalendar.closeLocal, exchange: closeCalendar.name })}</option>
+            <option value="moment">{t('research.sampleAt.moment', { time: moment.time, zone: moment.place.timezone })}</option>
+          </select>
+        </div>
+        <p className="text-xs as-text-muted">
+          {config.sampleAt === 'close'
+            ? t('fa.vedha.sampledClose', { time: closeCalendar.closeLocal, zone: closeCalendar.timeZone, exchange: closeCalendar.name, node: t(`nodeType.${moment.settings.nodeType}`) })
+            : t('fa.vedha.sampledAt', { time: moment.time, zone: moment.place.timezone, node: t(`nodeType.${moment.settings.nodeType}`) })}
+          {config.sampleAt === 'moment' && momentOutsideDay ? <span role="alert" className="block as-text-warning">{t('research.sampleAt.outside', { time: closeCalendar.closeLocal, zone: closeCalendar.timeZone })}</span> : null}
+        </p>
         <div className="flex flex-wrap items-end gap-3 text-sm">
           <label className="flex min-w-0 max-w-full flex-col gap-1"><span className="text-xs as-text-muted">{t('fa.vedha.tradition')}</span>
             <select className={`${FIELD} max-w-full`} value={config.traditionId} onChange={(e) => set('traditionId', e.target.value)}>

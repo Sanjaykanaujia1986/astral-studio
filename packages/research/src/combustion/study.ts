@@ -24,11 +24,14 @@ const msOf = (jd: number): number => (jd - 2440587.5) * 86_400_000;
 
 /** The UT Julian Day of each session's close, on the instrument's calendar. */
 export function sessionCloseJds(dates: readonly string[], calendar: ExchangeCalendar): number[] {
+  return dates.map((date) => closeJdOn(date, calendar));
+}
+
+/** The instant (Julian day, UT) of an exchange's regular close on a date, on its own clock (0.85). */
+export function closeJdOn(date: string, calendar: ExchangeCalendar): number {
   const m = minutesOf(calendar.closeLocal);
-  return dates.map((date) => {
-    const [y, mo, d] = date.split('-').map(Number);
-    return resolveCivilTime({ year: y!, month: mo!, day: d! }, { hour: Math.floor(m / 60), minute: m % 60, second: 0 }, calendar.timeZone, { onNonexistent: 'shift-forward' }).jdUT;
-  });
+  const [y, mo, d] = date.split('-').map(Number);
+  return resolveCivilTime({ year: y!, month: mo!, day: d! }, { hour: Math.floor(m / 60), minute: m % 60, second: 0 }, calendar.timeZone, { onNonexistent: 'shift-forward' }).jdUT;
 }
 
 /** A fixed local sampling time (say 10:00 Asia/Kolkata) on each calendar day from `from` to `to`, inclusive. */

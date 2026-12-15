@@ -24,6 +24,11 @@
  * look-ahead — trading on information not yet available — and it is the single
  * most common way a backtest comes out looking wonderful and is worthless. The
  * offset is applied here, once, so no caller can forget it.
+ *
+ * The one exception is a signal known before its bar starts. Where a planet
+ * will stand on a day is known years ahead, so holding a position through
+ * that day's return uses nothing that was not available at the previous
+ * close. `signalLag: 0` says so explicitly (0.85); a caller has to ask for it.
  */
 import type { ReturnPoint } from '../market/series.js';
 
@@ -40,6 +45,15 @@ export interface BacktestOptions {
   readonly periodsPerYear: number;
   /** Position when the signal is inactive. 0 = flat, −1 = short. */
   readonly inactivePosition?: 0 | -1;
+  /**
+   * Bars between the signal and the return it earns (0.85). 1, the default:
+   * the signal seen on bar i earns bar i+1, as any signal made from prices
+   * must. 0: the signal of bar i earns bar i itself, for a signal known before
+   * the bar begins, such as a planet's position, which the ephemeris gives
+   * years ahead. The Signal study compares each day's signal with that same
+   * day's return, so its backtest uses 0 and trades the days it measured.
+   */
+  readonly signalLag?: 0 | 1;
 }
 
 export interface BacktestResult {
@@ -75,10 +89,12 @@ const BASIS_POINT = 1e-4;
 /**
  * Run a backtest.
  *
- * `active[i]` is the signal state observed on bar `i`; the position it implies
- * earns `returns[i + 1]`. The final bar's signal earns nothing, because there
- * is no next bar — dropping it silently would overstate the sample by one and,
- * more importantly, hide that the offset exists.
+ * `active[i]` is the signal state observed on bar `i`; with the default lag of
+ * one bar the position it implies earns `returns[i + 1]`. The final bar's
+ * signal earns nothing, because there is no next bar — dropping it silently
+ * would overstate the sample by one and, more importantly, hide that the
+ * offset exists. With `signalLag: 0` the position of bar `i` earns
+ * `returns[i]`, and every bar counts.
  */
 export function runBacktest(
   returns: readonly ReturnPoint[],
@@ -109,21 +125,22 @@ export function runBacktest(
   let costPaid = 0;
   let barsInPosition = 0;
 
-  for (let i = 0; i < returns.length - 1; i++) {
-    const position = active[i] ? 1 : inactive;
+  const lag = options.signalLag ?? 1;
+  for (let i = lag; i < returns.length; i++) {
+    const position = active[i - lag] ? 1 : inactive;
     const change = Math.abs(position - previousPosition);
     if (change > 0) positionChanges += 1;
 
     // Cost is charged as a log return, consistent with everything else here.
     const barCost = change * cost;
     // The NEXT bar's return — see the timing note above.
-    const barReturn = position * returns[i + 1]!.logReturn - barCost;
+    const barReturn = position * returns[i]!.logReturn - barCost;
 
     costPaid += barCost;
     if (position !== 0) barsInPosition += 1;
 
     strategyReturns.push(barReturn);
-    holdReturns.push(returns[i + 1]!.logReturn);
+    holdReturns.push(returns[i]!.logReturn);
     equity += barReturn;
     equityCurve.push(equity);
 

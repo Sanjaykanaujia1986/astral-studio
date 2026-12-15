@@ -142,6 +142,13 @@ So the unflattering facts are made hard to avoid:
   observed and earns the **next** bar's return. Using the same bar's return is
   look-ahead, and it is the single most common way a backtest comes out looking
   wonderful and is worthless. Two tests assert the lag in both directions.
+  The one exception is a signal known before its bar starts: where a planet
+  will stand is known years ahead. `signalLag: 0` holds such a signal on its
+  own bar, and the Signal study uses it (0.85), because the study compares
+  each day's signal with that same day's return. Before 0.85 its backtest
+  traded the day after instead: only 32.5% of the days after a full-moon day
+  (170°–190°, 2015–2025) are themselves full-moon days, so two thirds of a
+  "Full moon" backtest was spent on days the study never counted.
 - **Costs are not optional.** Charged on every position change, defaulting to
   10bp round-trip — generous for a liquid index, optimistic for anything else.
 - **Buy-and-hold is always shown alongside.** A rule long 80% of the time in a
@@ -182,6 +189,15 @@ With a holdout, every column that chooses a signal (means, both tests, FDR
 and Holm) is measured on the training part only, and the study reports
 both date ranges (`split`). Before 0.45 those columns read the whole series,
 so the out-of-sample check re-measured data the choice had already seen.
+
+The held-back part confirms only what the training part chose (0.85). A
+signal that passed in training (q ≤ α) is tested again on the held-back
+part; those held-back p-values are Holm-corrected among the signals that
+passed, and a signal is **confirmed** when its corrected p is at most α and
+its difference has the same sign as in training. A signal that did not pass
+is **not tested** there. Before 0.85 the column ticked any signal whose
+held-back difference had the training sign, which a signal with no effect
+does half the time: of eleven signals, five or six ticks by luck.
 | `SERIES_HAS_GAPS` | gaps longer than a long weekend |
 | `SHORT_SERIES` | fewer than 250 bars |
 | `SIGNALS_OVERLAP` | two signals share over 80% of their active days |
@@ -207,8 +223,16 @@ early version rounded "3 tests × α = 0.15" for display and printed **0.2**.
 
 ## Sampling convention
 
-Since 0.50 each day is sampled at the **calculation moment's clock time at its
-place** (`apps/web/src/state/moment.ts`), applied identically to every signal.
+Since 0.85 each day is sampled, by default, at **the close of the series'
+exchange on its own clock** (`closeJdOn`; 15:30 IST for NSE and BSE), the
+instant that ends the day's return, which runs from the previous close to
+that close. The exchange comes from the symbol (`calendarForSymbol`); a file
+whose exchange is not known is read at the NSE close and the page says so.
+The Signal study and Daily vedha can still read each day at the calculation
+moment's clock time (0.50 to 0.84 the only choice); the page warns when that
+time falls outside the hours a day's return covers. Read at 20:00, for
+example, each day's sky came after its price had settled: between 09:30 and
+20:00 IST, 84 of about 160 full-moon days (2015–2025) change.
 The library's default, used when a caller gives no instant, is still 00:00 UT.
 This is a choice, not a truth: the Moon moves ~13° a day, so a lunar
 signal sampled at midnight and at noon will disagree about the boundaries.

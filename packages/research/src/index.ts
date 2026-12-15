@@ -97,7 +97,7 @@ export { dailyRows, FLAT_PCT, type DailyRow, type Direction } from './market/dai
 export {
   INSTRUMENTS, CHART_RECORDS, MISSING_RECORDS, instrumentById, chartRecordsFor, validateRecord,
   NSE_SYMBOL, NSE_EQUITY_START, nseStockId, nseSymbolOf, builtInForNseSymbol, nseStockInstrument, registerNseStocks,
-  registeredNseStocks, listInstruments, nseListingRecord, allChartRecords, setAsideBeforeListing,
+  registeredNseStocks, listInstruments, calendarForSymbol, nseListingRecord, allChartRecords, setAsideBeforeListing,
   type Instrument, type PriceBasis, type ChartRecord, type ChartKind, type TimeCertainty, type RecordProblem, type NseStock, type BeforeListing,
 } from './instruments.js';
 export {
@@ -120,7 +120,7 @@ export {
   type CombustionEpisode, type CombustionProfile, type CombustionSample, type ConjunctionKind,
 } from './combustion/venus.js';
 export {
-  sessionCloseJds, dailySampleJds, episodeObservations, dailyStateObservations, sweepOrbs, sweepCandidates,
+  sessionCloseJds, closeJdOn, dailySampleJds, episodeObservations, dailyStateObservations, sweepOrbs, sweepCandidates,
   sampleSessions, jdOfDate,
   type EpisodeEventChoice,
 } from './combustion/study.js';

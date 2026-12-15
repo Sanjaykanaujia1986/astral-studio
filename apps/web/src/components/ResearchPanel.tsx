@@ -21,6 +21,9 @@ import {
   describeSignal,
   truncatedHistory,
   listInstruments,
+  calendarForSymbol,
+  closeJdOn,
+  NSE_CALENDAR,
   type SignalSpec,
   type StudyResult,
   type BacktestResult,
@@ -31,7 +34,7 @@ import { getProvider } from '../lib/engine.js';
 import { useSeriesStore } from '../state/series.js';
 import { useStocks } from '../state/stocks.js';
 import { momentJdOn, useMoment } from '../state/moment.js';
-import { useSticky, isNum, isText } from '../state/sticky.js';
+import { useSticky, isNum, isText, oneOf } from '../state/sticky.js';
 import { apiProvider } from '../lib/prices.js';
 
 /** Plain names for the Moon-phase windows; the degrees follow in brackets. */
@@ -136,30 +139,47 @@ export function ResearchPanel(): JSX.Element {
   const [holdoutText, setHoldoutText] = useState(() => String(holdoutPercent));
   const [alpha, setAlpha] = useSticky('signals.alpha', 0.05, (v) => isNum(v) && (v as number) > 0 && (v as number) < 1);
   /*
-   * Every day is sampled at the calculation moment's clock time at its place
-   * (0.50), and the signals are also read at the moment itself.
+   * Each day's return runs from the previous close to that day's close, so by
+   * default the day's sky is read at that close, on the exchange's own clock
+   * (0.85). Before, every day was read at the calculation moment's clock time
+   * (0.50), which for a chart cast at 20:00 read each day after its price had
+   * already settled; that is still a choice. The signals active "now" are read
+   * at the moment itself either way.
    */
   const moment = useMoment((s) => s.moment);
-  const jdOf = useMemo(() => {
+  const [sampleAt, setSampleAt] = useSticky<'close' | 'moment'>('signals.sampleAt', 'close', oneOf(['close', 'moment']));
+  const seriesCalendar = useMemo(() => (series ? calendarForSymbol(series.symbol) : null), [series]);
+  const closeCalendar = seriesCalendar ?? NSE_CALENDAR;
+  const momentClock = useMemo(() => {
     const clock = { time: moment.time, place: moment.place };
     return (date: string): number => momentJdOn(clock, date);
   }, [moment.time, moment.place]);
+  const jdOf = useMemo(
+    () => (sampleAt === 'close' ? (date: string): number => closeJdOn(date, closeCalendar) : momentClock),
+    [sampleAt, closeCalendar, momentClock],
+  );
+  /** The moment's clock time falls outside the hours that make up its own day's return. */
+  const momentOutsideDay = useMemo(() => {
+    const at = momentClock(moment.date);
+    const close = closeJdOn(moment.date, closeCalendar);
+    return at > close || at <= close - 1;
+  }, [momentClock, moment.date, closeCalendar]);
   const [activeNow, setActiveNow] = useState<{ readonly jdOf: unknown; readonly date: string; readonly ids: ReadonlySet<string> } | null>(null);
   useEffect(() => {
     let live = true;
     void (async () => {
       try {
         const provider = await getProvider();
-        const ids = new Set(AVAILABLE_SIGNALS.filter((spec) => evaluateSignal(provider, spec, [moment.date], jdOf).active[0]).map((spec) => spec.id));
-        if (live) setActiveNow({ jdOf, date: moment.date, ids });
+        const ids = new Set(AVAILABLE_SIGNALS.filter((spec) => evaluateSignal(provider, spec, [moment.date], momentClock).active[0]).map((spec) => spec.id));
+        if (live) setActiveNow({ jdOf: momentClock, date: moment.date, ids });
       } catch (cause) {
         console.error('signals at the moment failed', cause);
         if (live) setActiveNow(null);
       }
     })();
     return () => { live = false; };
-  }, [moment.date, jdOf]);
-  const nowIds = activeNow && activeNow.jdOf === jdOf && activeNow.date === moment.date ? activeNow.ids : null;
+  }, [moment.date, momentClock]);
+  const nowIds = activeNow && activeNow.jdOf === momentClock && activeNow.date === moment.date ? activeNow.ids : null;
   const [result, setResult] = useState<StudyResult | null>(null);
   const [backtest, setBacktest] = useState<{ id: string; result: BacktestResult } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -239,8 +259,10 @@ export function ResearchPanel(): JSX.Element {
         const signal = evaluateSignal(provider, spec, returns.map((r) => r.date), jdOf);
         setBacktest({
           id: spec.id,
+          // The study compares each day's signal with that day's return; the backtest trades the same days (0.85).
           result: runBacktest(returns, signal.active, {
             periodsPerYear: frequency.periodsPerYear,
+            signalLag: 0,
           }),
         });
       } catch (cause) {
@@ -427,7 +449,24 @@ export function ResearchPanel(): JSX.Element {
       <section className="space-y-2">
         <h3 className="text-sm font-semibold as-text">{t('research.signals')}</h3>
         <p className="text-xs as-text-muted">{t('research.signals.hint')}</p>
-        <p className="text-xs as-text-muted">{t('research.sampledAt', { time: moment.time, zone: moment.place.timezone })}</p>
+        <div className="flex flex-wrap items-center gap-2 text-sm" data-part="sample-at">
+          <label htmlFor="signals-sample-at" className="font-medium as-text">{t('research.sampleAt.label')}</label>
+          <select id="signals-sample-at" value={sampleAt} onChange={(e) => setSampleAt(e.target.value as 'close' | 'moment')} className={`min-h-[40px] ${FIELD}`}>
+            <option value="close">{t('research.sampleAt.close', { time: closeCalendar.closeLocal, exchange: closeCalendar.name })}</option>
+            <option value="moment">{t('research.sampleAt.moment', { time: moment.time, zone: moment.place.timezone })}</option>
+          </select>
+        </div>
+        {sampleAt === 'close' ? (
+          <p className="text-xs as-text-muted">
+            {t('research.sampleAt.closeNote', { time: closeCalendar.closeLocal, zone: closeCalendar.timeZone, exchange: closeCalendar.name })}
+            {series && !seriesCalendar ? <span className="block as-text-warning">{t('research.sampleAt.unknown', { symbol: series.symbol })}</span> : null}
+          </p>
+        ) : (
+          <p className="text-xs as-text-muted">
+            {t('research.sampledAt', { time: moment.time, zone: moment.place.timezone })}
+            {momentOutsideDay ? <span role="alert" className="block as-text-warning">{t('research.sampleAt.outside', { time: closeCalendar.closeLocal, zone: closeCalendar.timeZone })}</span> : null}
+          </p>
+        )}
         {nowIds ? (
           <p role="status" className="text-sm">
             {nowIds.size > 0
@@ -586,9 +625,16 @@ export function ResearchPanel(): JSX.Element {
                       </td>
                       <td className={TD}>
                         {study.outOfSample ? (
-                          <span className={study.outOfSample.signAgrees ? '' : 'as-text-muted'}>
-                            {meanPercent(Math.expm1(study.outOfSample.difference))}
-                            {study.outOfSample.signAgrees ? ' ✓' : ' ✗'}
+                          // A matching sign alone happens half the time by chance: the verdict needs the training pass and a corrected p (0.85).
+                          <span data-part="oos" data-verdict={study.outOfSample.verdict} title={t('research.oos.raw', { p: pValue(study.outOfSample.rotationPValue), active: n(study.outOfSample.activeBars) })}>
+                            <span className={study.outOfSample.verdict === 'confirmed' ? 'font-semibold as-text' : 'as-text-muted'}>
+                              {meanPercent(Math.expm1(study.outOfSample.difference))}
+                            </span>
+                            <span className="block text-xs as-text-muted">
+                              {study.outOfSample.verdict === 'not-tested'
+                                ? t('research.oos.notTested')
+                                : t(study.outOfSample.verdict === 'confirmed' ? 'research.oos.confirmed' : 'research.oos.notConfirmed', { p: pValue(study.outOfSample.adjustedPValue ?? 1) })}
+                            </span>
                           </span>
                         ) : (
                           '—'
@@ -611,6 +657,9 @@ export function ResearchPanel(): JSX.Element {
             </table>
           </div>
 
+          {result.split ? (
+            <p className="text-xs leading-relaxed as-text-muted" data-part="oos-note">{t('research.oos.note', { alpha: n(result.alpha) })}</p>
+          ) : null}
           <p className="text-xs leading-relaxed as-text-muted">
             {t('research.method.rotation')}
           </p>

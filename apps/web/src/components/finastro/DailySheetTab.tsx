@@ -58,6 +58,8 @@ export function tilesFor(pick: string): readonly string[] {
 }
 /** Days per run; a longer range is cut and the cut is said. */
 const MAX_DAYS = 31;
+/** The clock of NSE and BSE, and so of every time on this page (0.85). */
+const EXCHANGE_ZONE = 'Asia/Kolkata';
 /** NSE's regular session, on the exchange's clock. */
 const SESSION = { open: 9 * 60 + 15, close: 15 * 60 + 30 };
 const OUTER = ['uranus', 'neptune', 'pluto'] as const;
@@ -130,6 +132,15 @@ export function DailySheetTab(): JSX.Element {
   const tropical = moment.settings.zodiac.kind === 'tropical';
   const zodiac = tropical ? { kind: 'sidereal' as const, ayanamsha: 'lahiri' as const } : moment.settings.zodiac;
   const place = moment.place;
+  /*
+   * Every clock on this page is the exchange's, India Standard Time (0.85): the
+   * day runs from midnight to midnight IST, events and the chart time are IST,
+   * and so are the five-minute prices they are matched with. Before, they were
+   * on the calculation moment's clock, so a moment in London listed an event
+   * at 10:00 London (15:30 IST) as in session and showed the 10:00 IST price.
+   * The place still gives sunrise, the pañcāṅga and the ascendant.
+   */
+  const exchangeClock = useMemo(() => ({ ...place, timezone: EXCHANGE_ZONE }), [place]);
 
   const dates = useMemo(() => {
     if (mode === 'single') return { list: [date], cut: false };
@@ -186,13 +197,13 @@ export function DailySheetTab(): JSX.Element {
           setProgress({ done: out.length, total: dates.list.length });
           // One day at a time, yielding between them, so the page stays responsive.
           await new Promise((r) => setTimeout(r, 0));
-          const midnightJd = momentJdOn({ time: '00:00', place }, date);
-          const nextMidnight = momentJdOn({ time: '00:00', place }, addDays(date, 1));
+          const midnightJd = momentJdOn({ time: '00:00', place: exchangeClock }, date);
+          const nextMidnight = momentJdOn({ time: '00:00', place: exchangeClock }, addDays(date, 1));
           const [year, month] = date.split('-').map(Number);
           const sheet = marketDay(provider, {
             fromJd: midnightJd, toJd: nextMidnight, place, zodiac, nodeType: moment.settings.nodeType, civil: { year: year!, month: month! },
           });
-          const chartJd = momentJdOn({ time: chartTime, place }, date);
+          const chartJd = momentJdOn({ time: chartTime, place: exchangeClock }, date);
           const norm = (x: number): number => ((x % 360) + 360) % 360;
           const lagnaLon = norm(provider.houses(chartJd, place.latitude, place.longitude, 'wholeSign', { zodiac }).ascendant);
           const at = (body: Body): { longitude: number; retrograde: boolean } => {
@@ -215,7 +226,7 @@ export function DailySheetTab(): JSX.Element {
       }
     })();
     return () => { live = false; };
-  }, [dates, chartTime, place, zodiac.kind, (zodiac as { ayanamsha?: string }).ayanamsha, moment.settings.nodeType]);
+  }, [dates, chartTime, place, exchangeClock, zodiac.kind, (zodiac as { ayanamsha?: string }).ayanamsha, moment.settings.nodeType]);
 
   /** A body by the name the diary would use. */
   const bodyName = (id: string): string => (id === 'meanNode' || id === 'trueNode' ? gn('rahu')

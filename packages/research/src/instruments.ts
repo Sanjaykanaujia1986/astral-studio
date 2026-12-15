@@ -224,6 +224,21 @@ export function listInstruments(): Instrument[] {
   return [...INSTRUMENTS, ...[...stocks.values()].map(nseStockInstrument)];
 }
 
+/**
+ * The exchange calendar a price symbol trades on, or null when it is not
+ * known here (0.85): a built-in or added instrument by its symbol, any Yahoo
+ * `.NS` symbol on NSE and `.BO` on BSE. A file a reader imported carries only
+ * the name they gave it, so it is often null; the caller says what it assumes.
+ */
+export function calendarForSymbol(symbol: string): ExchangeCalendar | null {
+  const s = symbol.trim().toUpperCase();
+  const known = listInstruments().find((i) => i.symbol.toUpperCase() === s);
+  if (known) return known.calendar;
+  if (s.endsWith('.NS')) return NSE_CALENDAR;
+  if (s.endsWith('.BO')) return BSE_CALENDAR;
+  return null;
+}
+
 // ------------------------------------------------------------------ chart records
 
 export type ChartKind = 'incorporation' | 'ipo' | 'listing' | 'first-trade' | 'index-launch' | 'index-base-date';

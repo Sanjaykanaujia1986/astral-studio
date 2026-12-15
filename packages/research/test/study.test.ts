@@ -14,6 +14,10 @@ import { evaluateSignal, dateRange } from '../src/signals/evaluate.js';
 import { runStudy } from '../src/study/engine.js';
 import { mulberry32 } from '../src/stats/tests.js';
 import type { SignalSpec } from '../src/signals/types.js';
+import { closeJdOn } from '../src/combustion/study.js';
+import { calendarForSymbol } from '../src/instruments.js';
+import { NSE_CALENDAR, BSE_CALENDAR, COMEX_CALENDAR } from '../src/market/calendar.js';
+import { julianDay } from '@astro/engine';
 
 let provider: SwissEphWasmProvider;
 
@@ -256,5 +260,64 @@ describe('a study of a short series', () => {
     const series = randomWalk('2024-01-01', '2024-06-30', 5);
     const result = runStudy(provider, series, [MERCURY_RX], { iterations: 200 });
     expect(result.warnings.some((w) => w.code === 'SHORT_SERIES')).toBe(true);
+  });
+});
+
+/**
+ * A weekday series whose log return carries `drift(date)` extra on the days
+ * Mercury is retrograde, so the signal has something real to find.
+ */
+function driftOnSignal(from: string, to: string, seed: number, drift: (index: number, count: number) => number): Series {
+  const random = mulberry32(seed);
+  const dates = dateRange(from, to).filter((d) => { const w = new Date(`${d}T00:00:00Z`).getUTCDay(); return w !== 0 && w !== 6; });
+  const active = evaluateSignal(provider, MERCURY_RX, dates).active;
+  let price = 100;
+  const bars = dates.map((date, i) => {
+    price *= Math.exp((random() - 0.5) * 0.02 + (active[i] ? drift(i, dates.length) : 0));
+    return { date, close: price };
+  });
+  return makeSeries('SYNTHETIC', bars);
+}
+
+describe('the held-back part confirms only what training chose (0.85)', () => {
+  it('confirms an effect that holds in both parts', () => {
+    const series = driftOnSignal('2010-01-01', '2024-12-31', 7, () => 0.004);
+    const held = runStudy(provider, series, [MERCURY_RX], { iterations: 500, outOfSampleFraction: 0.3 }).signals[0]!.outOfSample!;
+    expect(held.verdict).toBe('confirmed');
+    expect(held.adjustedPValue).toBeLessThanOrEqual(0.05);
+  });
+
+  it('does not confirm an effect that reverses in the held-back part, though it passed in training', () => {
+    const series = driftOnSignal('2010-01-01', '2024-12-31', 7, (i, n) => (i < n * 0.7 ? 0.004 : -0.004));
+    const study = runStudy(provider, series, [MERCURY_RX], { iterations: 500, outOfSampleFraction: 0.3 }).signals[0]!;
+    expect(study.falseDiscoveryRate).toBeLessThanOrEqual(0.05);
+    expect(study.outOfSample!.signAgrees).toBe(false);
+    expect(study.outOfSample!.verdict).toBe('not-confirmed');
+  });
+
+  it('does not test again a signal that did not pass in training, whatever its sign', () => {
+    const series = randomWalk('2010-01-01', '2024-12-31', 20260826);
+    const result = runStudy(provider, series, [MERCURY_RX, FULL_MOON], { iterations: 500, outOfSampleFraction: 0.3 });
+    for (const study of result.signals) {
+      expect(study.outOfSample!.verdict).toBe('not-tested');
+      expect(study.outOfSample!.adjustedPValue).toBeUndefined();
+    }
+  });
+});
+
+describe('the close a day is read at (0.85)', () => {
+  it('is the exchange close on its own clock', () => {
+    // 15:30 IST is 10:00 UT, every day of the year: India keeps no summer time.
+    expect(closeJdOn('2024-03-01', NSE_CALENDAR)).toBeCloseTo(julianDay({ year: 2024, month: 3, day: 1 }, 10), 9);
+    expect(closeJdOn('2024-07-01', NSE_CALENDAR)).toBeCloseTo(julianDay({ year: 2024, month: 7, day: 1 }, 10), 9);
+  });
+
+  it('knows the exchange from the symbol, and says when it does not', () => {
+    expect(calendarForSymbol('^NSEI')).toBe(NSE_CALENDAR);
+    expect(calendarForSymbol('^BSESN')).toBe(BSE_CALENDAR);
+    expect(calendarForSymbol('GC=F')).toBe(COMEX_CALENDAR);
+    expect(calendarForSymbol('tcs.ns')).toBe(NSE_CALENDAR);
+    expect(calendarForSymbol('ABC.BO')).toBe(BSE_CALENDAR);
+    expect(calendarForSymbol('SYNTHETIC')).toBeNull();
   });
 });

@@ -40,6 +40,17 @@ describe('backtest timing', () => {
     const returns = points([0.01, 0.01, 0.01, 0.01]);
     expect(runBacktest(returns, [true, true, true, true], FREE).bars).toBe(3);
   });
+
+  it('holds a signal known in advance on its own bar when asked (0.85)', () => {
+    // A planet's position is known before the day starts, so the Signal study
+    // trades the very days it compared; the lag of one bar is the default only.
+    const returns = points([0, 0.1, 0, 0.1, 0]);
+    const sameDay = runBacktest(returns, [false, true, false, true, false], { ...FREE, signalLag: 0 });
+    expect(sameDay.totalLogReturn).toBeCloseTo(0.2, 12);
+    expect(sameDay.bars).toBe(5);
+    // The default still waits a bar, so the same mask earns nothing.
+    expect(runBacktest(returns, [false, true, false, true, false], FREE).totalLogReturn).toBeCloseTo(0, 12);
+  });
 });
 
 describe('costs', () => {

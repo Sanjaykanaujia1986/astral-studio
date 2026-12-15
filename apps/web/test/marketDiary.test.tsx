@@ -116,6 +116,28 @@ describe('market diary: one day, any chart, prices on their own (0.58)', () => {
     }
   }, 60_000);
 
+  it('keeps every time on India time when the calculation moment is elsewhere (0.85)', async () => {
+    // Before 0.85 the day ran midnight to midnight at the moment's place and its
+    // times were that place's, while the prices and the session are IST.
+    const timesAndEvents = async (): Promise<string[]> => {
+      show();
+      const card = await screen.findByRole('region', { name: /October 8, 2026/ }, { timeout: 30_000 });
+      const events = within(card).getByRole('table', { name: /aspects/i });
+      const out = within(events).getAllByRole('row').flatMap((r) => {
+        const cells = within(r).queryAllByRole('cell');
+        return cells.length < 2 ? [] : [`${cells[0]!.textContent} ${cells[1]!.textContent}`];
+      });
+      cleanup();
+      return out;
+    };
+    const india = await timesAndEvents();
+    const base = defaultMoment();
+    useMoment.setState({ moment: { ...base, date: '2026-10-08', place: { ...base.place, label: 'London', latitude: 51.5, longitude: -0.12, timezone: 'Europe/London' } } });
+    const london = await timesAndEvents();
+    expect(india.length).toBeGreaterThan(0);
+    expect(london).toEqual(india);
+  }, 90_000);
+
   it('shows a day the daily series has not reached yet from its 5-minute prices, not as "no session"', async () => {
     useMoment.setState({ moment: { ...defaultMoment(), date: '2026-10-09' } });
     show();
