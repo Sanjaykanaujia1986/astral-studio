@@ -8,7 +8,7 @@
  */
 import { describe, it, expect } from 'vitest';
 import {
-  DEFAULT_PLOT, makeScale, priceDomain, priceTicks, clipLine,
+  DEFAULT_PLOT, makeScale, priceDomain, priceTicks, clipLine, spreadLabels,
   type PlotDomain,
 } from '../src/gann/plot.js';
 
@@ -97,14 +97,17 @@ describe('clipping a line to the visible band', () => {
     expect(clip.toBar).toBeCloseTo(20, 9);
   });
 
-  it('drops a falling line anchored at the right edge, which only rises leftward', () => {
-    /*
-     * Not a defect, and worth pinning: extended BACKWARD from a high at the
-     * last bar, a descending line climbs above the band immediately and
-     * touches it at exactly one point. Drawing that point as a line would
-     * put a stray mark on the right edge of every down-fan.
-     */
+  it('draws nothing from an anchor on the last bar, as there is no time after it', () => {
     expect(clipLine(100, 200, -10, DOMAIN)).toBeUndefined();
+  });
+
+  it('starts at the anchor, never before it (0.90)', () => {
+    // A fan from bar 50 runs forward only; it used to be drawn back to the first bar as well.
+    const rising = clipLine(50, 20, 1, DOMAIN)!;
+    expect(rising.fromBar).toBe(50);
+    expect(rising.toBar).toBe(100);
+    const flat = clipLine(50, 100, 0, DOMAIN)!;
+    expect(flat.fromBar).toBe(50);
   });
 
   it('drops a line that never enters the band', () => {
@@ -118,6 +121,31 @@ describe('clipping a line to the visible band', () => {
     const clip = clipLine(0, 100, 0, DOMAIN)!;
     expect(clip.fromBar).toBe(0);
     expect(clip.toBar).toBe(100);
+  });
+});
+
+describe('spreading price-line labels (0.90)', () => {
+  it('leaves labels that do not touch where they are', () => {
+    expect(spreadLabels([40, 100, 70], 11, 0, 200)).toEqual([40, 100, 70]);
+  });
+
+  it('moves close labels apart, in their own order, and keeps them inside the band', () => {
+    const ys = spreadLabels([100, 101, 99, 198], 11, 0, 200);
+    const sorted = [...ys].sort((a, b) => a - b);
+    for (let i = 1; i < sorted.length; i += 1) expect(sorted[i]! - sorted[i - 1]!).toBeGreaterThanOrEqual(11 - 1e-9);
+    expect(ys[2]).toBeLessThan(ys[0]!);
+    expect(ys[0]).toBeLessThan(ys[1]!);
+    expect(Math.max(...ys)).toBeLessThanOrEqual(200);
+    expect(Math.min(...ys)).toBeGreaterThanOrEqual(0);
+  });
+
+  it('pushes a crowd at the bottom edge back up', () => {
+    const ys = spreadLabels([199, 200, 200], 10, 0, 200);
+    expect([...ys].sort((a, b) => a - b)).toEqual([180, 190, 200]);
+  });
+
+  it('spreads evenly when they cannot all fit', () => {
+    expect(spreadLabels([5, 5, 5], 100, 0, 100)).toEqual([0, 50, 100]);
   });
 });
 

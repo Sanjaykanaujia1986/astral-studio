@@ -56,7 +56,7 @@ export {
 } from './vedic/layout.js';
 export { VedicChartFigure, type VedicChartFigureProps } from './vedic/VedicChartFigure.js';
 export {
-  DEFAULT_PLOT, makeScale, priceDomain, priceTicks, clipLine,
+  DEFAULT_PLOT, makeScale, priceDomain, priceTicks, clipLine, spreadLabels,
   type PlotBox, type PlotDomain, type PlotScale,
 } from './gann/plot.js';
 export { SquareOfNineFigure, type SquareOfNineFigureProps } from './gann/SquareOfNineFigure.js';

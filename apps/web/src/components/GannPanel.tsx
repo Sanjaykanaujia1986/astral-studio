@@ -29,7 +29,7 @@ import {
 import {
   GannFanFigure, SquareOfNineFigure, RadialLayoutFigure, wheelGeometry, WHEEL_SMALL_FONT, type GannFanPoint,
 } from '@astro/ui';
-import { useSeriesStore, extremeBars } from '../state/series.js';
+import { useSeriesStore, extremeBars, anchorPrice } from '../state/series.js';
 import { flatScale } from './gann/scaleHint.js';
 import {
   useGannWorkspace, readProjection, type GannTemplateSettings, type GannTemplate, type GannAnnotation,
@@ -65,6 +65,11 @@ const TEXT_BUTTON = 'min-h-[40px] px-2 text-xs underline';
  * bugs, so they must end as a message beside the field, never as the
  * "something in this workspace failed" screen (0.47).
  */
+/** Two slopes equal to a part in a billion: the grid's comes from its own division, the fan's from the page's. */
+function sameSlope(a: number, b: number): boolean {
+  return Math.abs(a - b) <= 1e-9 * Math.max(1, Math.abs(a), Math.abs(b));
+}
+
 function attempt<T>(fn: () => T): T | null {
   try { return fn(); } catch { return null; }
 }
@@ -268,30 +273,32 @@ export function GannPanel(): JSX.Element {
   const resolvedBarsPerCell = barsPerCell ?? timeUnits;
   const anchorBar = bars[resolvedAnchor];
 
+  /** The fan's starting price (0.90): the anchor bar's low for a rising fan, its high for a falling one. */
+  const anchorAt = anchorBar ? anchorPrice(anchorBar, fanDirection) : undefined;
   const scale: GannScale = { priceUnits, timeUnits };
   const scaleUsable = priceUnits > 0 && timeUnits > 0;
 
   const fan = useMemo(() => {
-    if (!anchorBar || !scaleUsable) return undefined;
+    if (!anchorBar || anchorAt === undefined || !scaleUsable) return undefined;
     return buildFan(
-      { barIndex: resolvedAnchor, date: anchorBar.date, price: anchorBar.close },
+      { barIndex: resolvedAnchor, date: anchorBar.date, price: anchorAt },
       scale,
       fanDirection,
     );
-  }, [anchorBar, resolvedAnchor, priceUnits, timeUnits, fanDirection, scaleUsable]);
+  }, [anchorBar, anchorAt, resolvedAnchor, priceUnits, timeUnits, fanDirection, scaleUsable]);
 
   const grid = useMemo(() => {
-    if (!showGrid || !anchorBar || resolvedPricePerCell <= 0 || resolvedBarsPerCell <= 0) {
+    if (!showGrid || !anchorBar || anchorAt === undefined || resolvedPricePerCell <= 0 || resolvedBarsPerCell <= 0) {
       return undefined;
     }
     return buildGrid({
-      anchor: { barIndex: resolvedAnchor, price: anchorBar.close },
+      anchor: { barIndex: resolvedAnchor, price: anchorAt },
       pricePerCell: resolvedPricePerCell,
       barsPerCell: resolvedBarsPerCell,
       size: gridSize,
       rising: fanDirection === 'up',
     });
-  }, [showGrid, anchorBar, resolvedAnchor, resolvedPricePerCell, resolvedBarsPerCell,
+  }, [showGrid, anchorBar, anchorAt, resolvedAnchor, resolvedPricePerCell, resolvedBarsPerCell,
       gridSize, fanDirection]);
 
   const points: readonly GannFanPoint[] = useMemo(
@@ -301,15 +308,15 @@ export function GannPanel(): JSX.Element {
 
   /** The move from the anchor to the last bar, measured against the standard fan. */
   const measured = useMemo(() => {
-    if (!anchorBar || !scaleUsable || bars.length < 2) return null;
+    if (!anchorBar || anchorAt === undefined || !scaleUsable || bars.length < 2) return null;
     const lastIndex = bars.length - 1;
     if (lastIndex === resolvedAnchor) return null;
     return measure(
-      { barIndex: resolvedAnchor, price: anchorBar.close },
+      { barIndex: resolvedAnchor, price: anchorAt },
       { barIndex: lastIndex, price: bars[lastIndex]!.close },
       scale,
     );
-  }, [anchorBar, resolvedAnchor, bars, priceUnits, timeUnits, scaleUsable]);
+  }, [anchorBar, anchorAt, resolvedAnchor, bars, priceUnits, timeUnits, scaleUsable]);
 
   /*
    * Rounded when it comes from the series. A real feed delivers a close of
@@ -369,7 +376,8 @@ export function GannPanel(): JSX.Element {
   }, [square]);
   // Only marked when it is on the square: the edge cell is not "nearest" to a price far beyond it.
   const closeOnSquare = refClose !== undefined && squareRange !== null && refClose >= squareRange.min && refClose <= squareRange.max;
-  const spiral = refClose === undefined ? null : attempt(() => spiralAngle(Math.max(refClose, 0), originValue));
+  // A price below the centre has no spiral angle (0.90; it used to wrap round, 25,500 on a centre of 26,000 read 79.6°).
+  const spiral = refClose === undefined ? null : attempt(() => spiralAngle(refClose, originValue));
   // 0.82: by the projection's own rule, so the step and + / − apply here too (it used to read only up, by 2).
   // 0.84: from the projection's start price, and printed by the projection's own arithmetic.
   const angleValue = resolvedStart < 0 ? null : attempt(() => squareValue(90, turns, resolvedStart, rootPerTurn, readDirection));
@@ -477,6 +485,8 @@ export function GannPanel(): JSX.Element {
     return b ? d(`${b.date}T00:00:00Z`, { dateStyle: 'medium', timeZone: 'UTC' }) : null;
   };
   // The fan's scale draws every line flat: said, with round numbers offered, never set (0.83).
+  /** The fan's 1×1 in price per bar, signed by its direction, as the grid's diagonal is (0.90). */
+  const fanSlope = (fanDirection === 'up' ? 1 : -1) * (priceUnits / timeUnits);
   const flat = useMemo(() => (scaleUsable ? flatScale(bars.map((b) => b.close), priceUnits / timeUnits) : null), [bars, priceUnits, timeUnits, scaleUsable]);
 
   const chartNotes = annotations.filter((note) => note.kind === 'chart');
@@ -738,11 +748,14 @@ export function GannPanel(): JSX.Element {
                 label={t('gann.fan.anchorBar')} value={resolvedAnchor}
                 onChange={(v) => setAnchorIndex(clampBar(v))}
                 min={0}
-                hint={anchorBar ? t('gann.fan.anchorIs', {
-                  date: anchorBar.date,
-                  close: n(anchorBar.close, { maximumFractionDigits: 2 }),
-                  last: n(bars.length - 1),
-                }) : undefined}
+                hint={anchorBar && anchorAt !== undefined ? t(
+                  anchorBar.low === undefined ? 'gann.fan.anchorIsClose' : fanDirection === 'up' ? 'gann.fan.anchorIsLow' : 'gann.fan.anchorIsHigh',
+                  {
+                    date: anchorBar.date,
+                    price: n(anchorAt, { maximumFractionDigits: 2 }),
+                    last: n(bars.length - 1),
+                  },
+                ) : undefined}
               />
               {/* A date is how a reader knows a turning point; the bar number follows from it. */}
               <div className={LABEL}>
@@ -844,13 +857,14 @@ export function GannPanel(): JSX.Element {
                   Computed, not asserted. The diagonal equals the 1×1 only
                   while the two scales agree, and both are editable.
                 */}
-                {grid.diagonalSlopePerBar === priceUnits / timeUnits
+                {/* Both signed (0.90): a falling fan's 1×1 falls, as the grid's diagonal does. */}
+                {sameSlope(grid.diagonalSlopePerBar, fanSlope)
                   ? t('gann.grid.diagonalSame', {
                     slope: n(grid.diagonalSlopePerBar, { maximumFractionDigits: 4 }),
                   })
                   : t('gann.grid.diagonalDiffers', {
                     grid: n(grid.diagonalSlopePerBar, { maximumFractionDigits: 4 }),
-                    fan: n(priceUnits / timeUnits, { maximumFractionDigits: 4 }),
+                    fan: n(fanSlope, { maximumFractionDigits: 4 }),
                   })}
               </p>
             ) : null}
@@ -888,9 +902,10 @@ export function GannPanel(): JSX.Element {
               notes={chartNotes.map((note) => ({
                 id: note.id, barIndex: note.barIndex, price: note.price, text: note.text,
               }))}
-              priceLines={projections.slice(0, 5).map((p) => ({
+              // Every row of the projection table (0.90; it was the first five, Sun to Mars, unsaid).
+              priceLines={projections.map((p) => ({
                 price: p.price,
-                label: t(`body.${p.body}` as 'body.sun'),
+                label: bodyName(p.body).replace(/ \(.*\)$/, ''),
               }))}
               scaleCaption={
                 scaleUsable
@@ -917,6 +932,9 @@ export function GannPanel(): JSX.Element {
               </button>
             </p>
 
+            {projections.length ? (
+              <p className="as-fineprint mt-3" data-part="fan-price-lines">{t('gann.fan.priceLines', { count: n(projections.length) })}</p>
+            ) : null}
             <p className="as-fineprint mt-3">{t('gann.fan.barsNotDays')}</p>
             <p className="as-fineprint mt-1">{t('gann.export.note')}</p>
 

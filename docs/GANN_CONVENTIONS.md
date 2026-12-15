@@ -84,7 +84,9 @@ the square root**:
 ```
 
 with `v₀` the origin value. Consequently all odd squares sit at θ = 0° and all
-even squares at θ = 180° when `v₀ = 1`.
+even squares at θ = 180° when `v₀ = 1`. A value below `v₀` has no angle (0.90):
+the spiral starts at its origin and runs outward. Before 0.90 the negative
+rotation wrapped round, so 25,500 on an origin of 26,000 read 79.6°.
 
 The inverse, for a given angle and a given number of complete turns *n*:
 
@@ -142,6 +144,22 @@ computed later without re-anchoring by hand.
 
 **Direction** is part of the fan: a fan from a low rises, a fan from a high
 falls. Both arms can be drawn from one anchor; neither is assumed.
+
+**Where it starts** (0.90): a rising fan starts at its anchor bar's low and a
+falling one at its high, as the method draws them; the "lowest" and "highest"
+anchors are the lowest low and the highest high. Only a series without highs
+and lows (a close-only file) starts from the close, and the page says so.
+Until 0.90 every fan started at the close: at NIFTY's 27 October 2008 low the
+close was 2,524.20 and the low 2,252.75, so the fan stood 271 points above the
+low it was drawn from. The Square of 144 and the measured move start at the
+same price.
+
+**Only forward** (0.90): each line, and the grid's diagonal, runs from the
+anchor bar to the right edge. Before, the lines were drawn back to the first
+bar too, through prices from before the turn the fan is drawn from.
+
+The fan chart also carries every projected price of §5 as a dashed level,
+named at the left (0.90; it was the first five, Sun to Mars, unsaid).
 
 The page starts at 1 price unit per bar only so the fields are not empty. When
 that (or any) scale makes the 1×1 rise less than a tenth of the series' close
@@ -408,7 +426,8 @@ with Financial astrology, and never the chart open in Chart Studio.
   it the first.
 - **Fan anchor**: the bar of the calculation date (on a holiday the trading day
   before, the same bar as the reference price; before 0.83 the next one) when
-  there are bars after it, else the lowest close, said so. A bar the reader
+  there are bars after it, else the lowest low (the lowest close before 0.90),
+  said so. A bar the reader
   picks overrides it.
 - **Time counts and seasonal dates** run from the calculation date or, since
   0.83, from the fan's anchor, as the reader chooses. A count in bars from the

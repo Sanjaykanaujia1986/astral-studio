@@ -105,7 +105,11 @@ export function clipLine(
 ): { readonly fromBar: number; readonly toBar: number } | undefined {
   const priceAt = (bar: number) => anchorPrice + slopePerBar * (bar - anchorBar);
 
-  let from = domain.firstBar;
+  /*
+   * From the anchor forward (0.90). A fan or a grid diagonal is drawn from its turning point on: extended back
+   * from a low at bar 275, every line also ran through the nine months before the low.
+   */
+  let from = Math.max(domain.firstBar, anchorBar);
   let to = domain.lastBar;
 
   if (slopePerBar !== 0) {
@@ -142,4 +146,29 @@ export function priceTicks(domain: PlotDomain, count = 5): readonly number[] {
     ticks.push(Number(tick.toFixed(10)));
   }
   return ticks;
+}
+
+/**
+ * Label positions at least `gap` apart, each as near its own line as that allows, inside [top, bottom]
+ * (0.90, when every projected price became a line and nearby ones wrote over each other). Returned in the
+ * order given. Pushed down in order, then back up from the bottom edge; if they cannot all fit, they are
+ * spread evenly over the band.
+ */
+export function spreadLabels(ys: readonly number[], gap: number, top: number, bottom: number): readonly number[] {
+  const order = ys.map((y, i) => ({ y, i })).sort((a, b) => a.y - b.y || a.i - b.i);
+  const out = new Array<number>(ys.length);
+  if (!order.length) return out;
+  if ((order.length - 1) * gap > bottom - top) {
+    const step = order.length > 1 ? (bottom - top) / (order.length - 1) : 0;
+    order.forEach((o, k) => { out[o.i] = top + k * step; });
+    return out;
+  }
+  const at = order.map((o) => Math.min(bottom, Math.max(top, o.y)));
+  for (let k = 1; k < at.length; k += 1) at[k] = Math.max(at[k]!, at[k - 1]! + gap);
+  if (at[at.length - 1]! > bottom) {
+    at[at.length - 1] = bottom;
+    for (let k = at.length - 2; k >= 0; k -= 1) at[k] = Math.min(at[k]!, at[k + 1]! - gap);
+  }
+  order.forEach((o, k) => { out[o.i] = at[k]!; });
+  return out;
 }

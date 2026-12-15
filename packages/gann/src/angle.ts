@@ -35,13 +35,15 @@ export class NegativeRootError extends RangeError {
  * which is the property the construction exists for.
  */
 export function spiralAngle(value: number, originValue = 1): Degrees {
-  if (value < 0 || originValue < 0) throw new NegativeRootError(value, originValue);
+  // Below the origin there is no angle (0.90): until then the negative rotation wrapped round, so 25,500 on an
+  // origin of 26,000 read 79.6°, though the spiral starts at its origin and runs only outward.
+  if (value < originValue || originValue < 0) throw new NegativeRootError(value, originValue);
   return norm360(DEGREES_PER_ROOT * (Math.sqrt(value) - Math.sqrt(originValue)));
 }
 
 /** Total rotation including completed turns, so 25 reads 720° rather than 0°. */
 export function totalRotation(value: number, originValue = 1): Degrees {
-  if (value < 0 || originValue < 0) throw new NegativeRootError(value, originValue);
+  if (value < originValue || originValue < 0) throw new NegativeRootError(value, originValue);
   return DEGREES_PER_ROOT * (Math.sqrt(value) - Math.sqrt(originValue));
 }
 

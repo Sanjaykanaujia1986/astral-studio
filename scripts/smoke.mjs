@@ -223,6 +223,7 @@ if (bundle) {
     ['price chart: fetched-at, kept view (0.87)', 'fetched-at'],
     ['price chart: line breaks across gaps (0.88)', 'line-breaks'],
     ['planet degrees: fitted scale, exchange clock (0.89)', 'fit-switch'],
+    ['gann lab: every projected price on the fan chart (0.90)', 'fan-price-lines'],
     // AGPL §13: the source offer must reach the served bundle, not just the repo.
     ['licence notice', 'Affero'],
   ]) {

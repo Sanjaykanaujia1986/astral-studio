@@ -247,6 +247,79 @@ describe('the fan', () => {
   });
 });
 
+describe('the fan from a bar’s low or high (0.90)', () => {
+  /*
+   * The same V with highs and lows: each bar 3 above and 5 below its close, except bar 12, whose low (90) is
+   * the series' lowest though its close (104) is not, and bar 1, whose high (135) is the highest.
+   */
+  const HL: readonly Bar[] = BARS.map((b, i) => ({
+    ...b, high: i === 1 ? 135 : b.close + 3, low: i === 12 ? 90 : b.close - 5,
+  }));
+  const loadHL = () => useSeriesStore.setState({ series: makeSeries('TEST', HL) });
+
+  it('starts a rising fan at the lowest low, not the lowest close', () => {
+    loadHL();
+    renderPanel();
+    expect(screen.getByLabelText('Anchor bar')).toHaveValue(12);
+    expect(screen.getByText(/2024-01-13, from its low 90/)).toBeInTheDocument();
+    // 90 + 1 × (20 − 12) bars.
+    expect(screen.getByRole('row', { name: /^1×1/ }).textContent).toContain('98');
+    // Measured from the low too: (12, 90) to (20, 120).
+    expect(screen.getByText(/8 bars, 30 price/)).toBeInTheDocument();
+  });
+
+  it('starts a falling fan at the highest high', async () => {
+    const user = userEvent.setup();
+    loadHL();
+    renderPanel();
+    await user.click(screen.getByRole('button', { name: /highest high/i }));
+    expect(screen.getByLabelText('Anchor bar')).toHaveValue(1);
+    expect(screen.getByText(/2024-01-02, from its high 135/)).toBeInTheDocument();
+    // 135 − 1 × (20 − 1) bars.
+    expect(screen.getByRole('row', { name: /^1×1/ }).textContent).toContain('116');
+  });
+
+  it('says from its close when the series has no highs and lows', () => {
+    loadSeries();
+    renderPanel();
+    expect(screen.getByText(/2024-01-11, from its close 100: this series has no highs and lows/)).toBeInTheDocument();
+  });
+
+  it('calls a falling fan’s 1×1 and the grid’s diagonal the same line', async () => {
+    const user = userEvent.setup();
+    loadHL();
+    renderPanel();
+    await user.click(screen.getByRole('button', { name: /highest high/i }));
+    await user.click(screen.getByLabelText(/Overlay a price–time grid/));
+    expect(screen.getByText(/are the same line, at -1 price per bar/)).toBeInTheDocument();
+    expect(screen.queryByText(/so they are different lines/)).not.toBeInTheDocument();
+  });
+
+  it('draws every projected price on the chart, not the first five', async () => {
+    loadHL();
+    useMoment.setState({ moment: JANUARY });
+    const { container } = renderPanel();
+    const heading = screen.getByRole('heading', { name: 'Planetary projection' });
+    const rows = await within(heading.closest('section')!).findAllByRole('row');
+    const bodies = rows.length - 1;
+    expect(bodies).toBeGreaterThan(5);
+    expect(container.querySelectorAll('[data-part="price-line"]').length).toBe(bodies);
+    expect(screen.getByText(new RegExp(`dashed lines are the ${bodies} projected prices`))).toBeInTheDocument();
+  });
+
+  it('gives no spiral angle for a close below the centre', async () => {
+    const user = userEvent.setup();
+    loadSeries();
+    renderPanel();
+    expect(screen.queryByText('None at this centre')).not.toBeInTheDocument();
+    // The close on the calculation date is 120 (the series' last); a centre of 121 is above it.
+    const origin = screen.getByLabelText('Centre value');
+    await user.clear(origin);
+    await user.type(origin, '121');
+    expect(screen.getAllByText('None at this centre').length).toBeGreaterThan(0);
+  });
+});
+
 describe('the planetary projection', () => {
   const projected = async (name: RegExp): Promise<HTMLElement> => {
     const heading = screen.getByRole('heading', { name: 'Planetary projection' });
@@ -495,7 +568,7 @@ describe('the calculation date (0.50)', () => {
     }));
     useSeriesStore.setState({ series: makeSeries('TEST', long) });
     renderPanel();
-    await user.click(screen.getByRole('button', { name: /lowest close/i }));
+    await user.click(screen.getByRole('button', { name: /lowest low/i }));
     const section = screen.getByRole('heading', { name: 'Time counts' }).closest('section')!;
     await user.selectOptions(within(section).getByLabelText('Count from'), 'anchor');
     await user.selectOptions(within(section).getByLabelText('Count in'), 'bars');

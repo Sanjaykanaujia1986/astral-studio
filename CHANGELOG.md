@@ -2,6 +2,13 @@
 
 Newest first.
 
+## 0.90.0 — 2026-12-15
+- FIX: **Gann Lab fans start at the low or the high, not the close.** A rising fan now starts at its bar's low and a falling one at its high, and the anchor buttons find the lowest low and the highest high. Every fan used to start at the close: at NIFTY's 27 October 2008 low that was 2,524.20 against a low of 2,252.75, 271 points (11%) above the low. The Square of 144 and the measured move start there too. A close-only series still starts from the close, and the page says so.
+- FIX: **Fan lines run forward from the anchor only.** They were also drawn back to the series' first bar, so a fan from the 2008 low ran through the nine months before it. The grid's diagonal is drawn the same way.
+- FIX: **The Square of 144 caption no longer contradicts itself for a falling fan.** It said the diagonal ran at -1 price per bar and the 1×1 at 1, "so they are different lines", when both fall at 1 a bar and are the same line.
+- FIX: **The fan chart draws every projected price.** It drew only the first five rows of the projection table (Sun to Mars) and did not say so; now all of them are drawn, including Jupiter, Saturn, Rāhu, Ketu, the outer planets and the angles, named at the left with a leader to each line and moved apart where they crowd, with a line under the chart saying what they are.
+- FIX: **No spiral angle for a price below the square's centre.** It wrapped round instead (25,500 on a centre of 26,000 read 79.6°); it now says "None at this centre", as the conventions always said.
+
 ## 0.89.0 — 2026-12-15
 - FIX: **Planet degrees reads the planets when the Price chart does.** While following the Price chart, its points were taken at the Calculation moment's time (10:00 by default), while the Price chart reads a day at the 15:30 IST close: in 2026 the Moon stood 3.0° apart on average, up to 3.5°. With a place outside India the followed days also began at that place's midnight. Now it samples on the exchange's clock: 15:30 IST on each date, or whole days from IST midnight for 5-minute to hourly candles, and says so.
 - FIX: **Planet degrees exports say what they are.** Print opened a page with the heading alone; it now gives the settings and the table as on screen. The CSV and Excel files held only times and degrees, which do not say tropical or sidereal (about 24° apart): a Settings sheet now gives the zodiac, Rahu/Ketu, the dates, the points and the clock, and each planet's speed in degrees a day is added, below zero when retrograde.

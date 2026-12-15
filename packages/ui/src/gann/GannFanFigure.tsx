@@ -11,7 +11,7 @@ import type { JSX } from 'react';
 import { priceAt, diagonalPriceAt, type Fan, type PriceTimeGrid } from '@astro/gann';
 import { resolveTheme, type ChartTheme } from '../chart-wheel/theme.js';
 import {
-  DEFAULT_PLOT, clipLine, makeScale, priceDomain, priceTicks,
+  DEFAULT_PLOT, clipLine, makeScale, priceDomain, priceTicks, spreadLabels,
   type PlotBox, type PlotDomain,
 } from './plot.js';
 
@@ -74,6 +74,18 @@ export function GannFanFigure({
     maxPrice,
   };
   const scale = makeScale(domain, box);
+
+  /*
+   * Each price line's name at the left, moved apart where lines lie close and joined to its line by a short
+   * leader (0.90). The left, because the fan's ratio names sit at the right where its lines leave the chart;
+   * below the scale caption, which takes the top-left corner.
+   */
+  const labelYs = spreadLabels(
+    priceLines.map((l) => scale.yOf(l.price) + 3),
+    11,
+    box.padTop + (scaleCaption ? 22 : 9),
+    box.height - box.padBottom - 3,
+  );
 
   const path = points
     .map((p, i) => `${i === 0 ? 'M' : 'L'}${scale.xOf(p.barIndex).toFixed(2)},${scale.yOf(p.close).toFixed(2)}`)
@@ -184,8 +196,8 @@ export function GannFanFigure({
         </g>
       ))}
 
-      {priceLines.map((line) => (
-        <g key={`${line.label}-${line.price}`}>
+      {priceLines.map((line, i) => (
+        <g key={`${line.label}-${line.price}`} data-part="price-line">
           <line
             x1={box.padLeft}
             x2={box.width - box.padRight}
@@ -195,10 +207,16 @@ export function GannFanFigure({
             strokeWidth={1}
             strokeDasharray="4 3"
           />
+          <polyline
+            points={`${box.padLeft},${scale.yOf(line.price)} ${box.padLeft + 6},${scale.yOf(line.price)} ${box.padLeft + 12},${labelYs[i]! - 3}`}
+            fill="none"
+            stroke={colours.elements.air}
+            strokeWidth={0.8}
+          />
           <text
-            x={box.width - box.padRight - 2}
-            y={scale.yOf(line.price) - 3}
-            textAnchor="end"
+            x={box.padLeft + 14}
+            y={labelYs[i]}
+            textAnchor="start"
             fontSize={10}
             fill={colours.elements.air}
           >

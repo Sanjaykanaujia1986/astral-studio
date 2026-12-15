@@ -390,7 +390,24 @@ export const useSeriesStore = create<SeriesState>((set, get) => ({
   },
 }));
 
-/** Index of the lowest and highest close, for anchoring a fan to a real pivot. */
+/** A bar's low, or its close when the series has none (a close-only CSV). */
+export function barLow(bar: Bar): number { return bar.low ?? bar.close; }
+/** A bar's high, or its close when the series has none. */
+export function barHigh(bar: Bar): number { return bar.high ?? bar.close; }
+
+/**
+ * Where a fan starts on its anchor bar (0.90): a rising fan from the bar's low, a falling one from its high,
+ * as the method draws them. Until 0.90 it was the close, which at NIFTY's 27 Oct 2008 low (close 2,524.20,
+ * low 2,252.75) started the fan 271 points above the low it was drawn from.
+ */
+export function anchorPrice(bar: Bar, direction: 'up' | 'down'): number {
+  return direction === 'up' ? barLow(bar) : barHigh(bar);
+}
+
+/**
+ * Index of the lowest low and the highest high (0.90; the lowest and highest close before), for anchoring a
+ * fan to a real pivot. A series without highs and lows falls back to its closes. The first bar wins a tie.
+ */
 export function extremeBars(bars: readonly Bar[]): {
   readonly lowIndex: number;
   readonly highIndex: number;
@@ -398,8 +415,8 @@ export function extremeBars(bars: readonly Bar[]): {
   let lowIndex = 0;
   let highIndex = 0;
   for (let i = 1; i < bars.length; i += 1) {
-    if (bars[i]!.close < bars[lowIndex]!.close) lowIndex = i;
-    if (bars[i]!.close > bars[highIndex]!.close) highIndex = i;
+    if (barLow(bars[i]!) < barLow(bars[lowIndex]!)) lowIndex = i;
+    if (barHigh(bars[i]!) > barHigh(bars[highIndex]!)) highIndex = i;
   }
   return { lowIndex, highIndex };
 }

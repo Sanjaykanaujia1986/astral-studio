@@ -184,6 +184,13 @@ describe('the spiral angle', () => {
     expect(() => spiralAngle(-1)).toThrow(NegativeRootError);
     expect(() => totalRotation(-0.5)).toThrow(NegativeRootError);
   });
+
+  it('has no angle for a value below the origin, rather than wrapping round (0.90)', () => {
+    // Before 0.90, 25,500 on an origin of 26,000 read 79.6°.
+    expect(() => spiralAngle(25_500, 26_000)).toThrow(NegativeRootError);
+    expect(() => totalRotation(25_500, 26_000)).toThrow(NegativeRootError);
+    expect(spiralAngle(26_000, 26_000)).toBe(0);
+  });
 });
 
 describe('the spiral angle is not the grid angle', () => {
