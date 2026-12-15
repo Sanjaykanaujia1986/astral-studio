@@ -35,7 +35,27 @@ export interface LocaleDefinition {
 
 export type MessageParams = Readonly<Record<string, string | number>>;
 
-const PLURAL_PATTERN = /\{(\w+)\s*,\s*plural\s*,\s*(.+?)\}\s*$/s;
+const PLURAL_START = /\{(\w+)\s*,\s*plural\s*,\s*/;
+
+/**
+ * The first plural block in a message, found by counting braces, so text may
+ * follow it: `{n, plural, one {# day} other {# days}} left out.` (0.93).
+ * Before, a plural was read only when it ended the message, and such a
+ * message was shown raw.
+ */
+function pluralBlock(text: string): { start: number; end: number; variable: string; body: string } | null {
+  const m = PLURAL_START.exec(text);
+  if (!m) return null;
+  let depth = 0;
+  for (let i = m.index; i < text.length; i += 1) {
+    if (text[i] === '{') depth += 1;
+    else if (text[i] === '}') {
+      depth -= 1;
+      if (depth === 0) return { start: m.index, end: i + 1, variable: m[1]!, body: text.slice(m.index + m[0].length, i) };
+    }
+  }
+  return null;
+}
 
 /**
  * Parse the branches of a plural message: `one {…} other {…}`.
@@ -86,9 +106,9 @@ export function formatMessage(
 ): string {
   let text = template;
 
-  const pluralMatch = PLURAL_PATTERN.exec(text.trim());
-  if (pluralMatch) {
-    const [, variable, body] = pluralMatch as unknown as [string, string, string];
+  const block = pluralBlock(text);
+  if (block) {
+    const { variable, body } = block;
     const rawCount = params?.[variable];
     const count = typeof rawCount === 'number' ? rawCount : Number(rawCount ?? 0);
 
@@ -97,7 +117,7 @@ export function formatMessage(
     const category = new Intl.PluralRules(intlTag).select(count);
     const chosen = branches.get(`=${count}`) ?? branches.get(category) ?? branches.get('other') ?? '';
 
-    text = chosen.replace(/#/g, new Intl.NumberFormat(intlTag).format(count));
+    text = text.slice(0, block.start) + chosen.replace(/#/g, new Intl.NumberFormat(intlTag).format(count)) + text.slice(block.end);
   }
 
   return text.replace(/\{(\w+)\}/g, (whole, name: string) => {

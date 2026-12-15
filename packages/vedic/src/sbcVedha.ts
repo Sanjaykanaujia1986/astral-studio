@@ -257,6 +257,27 @@ export function vedhaLines(index28: number, frontLine: SbcTradition['frontLine']
   return { front: frontLine === 'end-nakshatra' ? front.slice(-1) : front, behind: vedhaLineCells(src, 'behind'), ahead: vedhaLineCells(src, 'ahead') };
 }
 
+const reachCache = new Map<SbcTradition['frontLine'], Set<string>>();
+/**
+ * Whether any line from any of the 28 nakṣatras reaches a cell under this
+ * front-line rule (0.93). Some cells no line can reach: the four outer corner
+ * vowels (A, Ā, I, Ī) under either rule, and the centre (Pūrṇā) when the front
+ * line pierces only its end nakṣatra. A target there is "never pierced",
+ * which says something about the cakra, not about the day.
+ */
+export function pierceable(cell: Cell, frontLine: SbcTradition['frontLine']): boolean {
+  let reach = reachCache.get(frontLine);
+  if (!reach) {
+    reach = new Set();
+    for (let n = 0; n < 28; n += 1) {
+      const lines = vedhaLines(n, frontLine);
+      for (const [r, c] of [...lines.front, ...lines.behind, ...lines.ahead]) reach.add(`${r},${c}`);
+    }
+    reachCache.set(frontLine, reach);
+  }
+  return reach.has(`${cell[0]},${cell[1]}`);
+}
+
 export function lineOf(direction: VedhaDirection, t: SbcTradition): VedhaLine | null {
   if (direction === 'sammukha') return 'front';
   if (t.vamaLine === null) return null;
@@ -366,7 +387,8 @@ export type NotEvaluatedReason =
   | 'MOTION_NOT_COVERED' // the rule says nothing about this motion (a station)
   | 'SIDES_UNNAMED' // the rule needs vāma/dakṣiṇa and the tradition does not name them
   | 'TARGET_NOT_GIVEN'
-  | 'TARGET_NOT_ON_CAKRA';
+  | 'TARGET_NOT_ON_CAKRA'
+  | 'TARGET_NEVER_PIERCED'; // no line under the tradition's geometry reaches the target's cell (0.93)
 
 /**
  * Natural benefic/malefic as the tradition states it. Sastri 1950 p. 312:
@@ -438,6 +460,7 @@ export function evaluateVedha(
   const base = { method, graha: g.graha, source: g.nakshatra28, motion: g.motion, target, classification: grahaClass(g.graha, ctx, t) };
   const notEvaluated = (rule: string, reason: NotEvaluatedReason): VedhaEvaluation => ({ ...base, outcome: 'not-evaluated', lines: [], directions: [], rule, reason });
   if (!target.cell) return notEvaluated(`${method}:target`, target.missing === 'NOT_ON_CAKRA' ? 'TARGET_NOT_ON_CAKRA' : 'TARGET_NOT_GIVEN');
+  if (!pierceable(target.cell, t.frontLine)) return notEvaluated(`${method}:never-pierced`, 'TARGET_NEVER_PIERCED');
   const lines = vedhaLines(g.nakshatra28, t.frontLine);
   let looked: readonly VedhaLine[];
   let rule: string;

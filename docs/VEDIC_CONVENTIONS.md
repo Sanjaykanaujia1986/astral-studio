@@ -546,6 +546,13 @@ vedha.
     cell for cell in the tests.
   - 0.42 let the front line strike every cell, which made Saturn "hit" the
     tithi group every day in late 2026.
+  - **Some cells no line reaches** (`pierceable`, 0.93). Under either
+    front-line rule, no line from any of the 28 nakṣatras reaches the four
+    outer corner vowels (A, Ā, I, Ī). When the front line strikes only its
+    end nakṣatra, no line reaches the centre (Pūrṇā) either: the diagonals
+    pass beside it. A target there is *not evaluated*
+    (TARGET_NEVER_PIERCED), never "no hit", because the answer comes from
+    the cakra, not from the day.
 
   The pairing works both ways, and Abhijit has its own cell at row 8,
   column 2.
@@ -603,6 +610,10 @@ vedha.
 
   Neither the fixture nor the Horaratna covers stationary.
 - **Ketu** is Rāhu + 180°, normalised, under both the mean and the true node.
+- **Sidereal always.** The cakra's nakṣatras are sidereal. A tropical
+  calculation moment is read in Lahiri on the Vedha tab, which says so on
+  the page and in the Config sheet (0.93). Before 0.93 a tropical moment put
+  every graha and the chart's Moon about 24° out.
 - **Benefic and malefic:** set by the tradition, as listed above. Under the
   superseded geometry, the Moon goes by pakṣa and Mercury is left
   *variable*.
@@ -618,7 +629,8 @@ vedha.
   - **no hit:** the method was applied and no line reaches it;
   - **not evaluated:** the method could not be applied. The reason code says
     why: METHOD_A_UNAVAILABLE, GRAHA_NOT_COVERED, MOTION_NOT_COVERED,
-    SIDES_UNNAMED, TARGET_NOT_GIVEN or TARGET_NOT_ON_CAKRA.
+    SIDES_UNNAMED, TARGET_NOT_GIVEN, TARGET_NOT_ON_CAKRA or
+    TARGET_NEVER_PIERCED.
 
   When A and B differ, `disagreement` names the reason
   (A_NOT_EVALUATED or MOTION_SELECTS_OTHER_LINE).

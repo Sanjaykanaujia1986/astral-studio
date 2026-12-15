@@ -216,6 +216,26 @@ Missing, and Blocked (missing evidence).
    target, which with Method B and three targets was 78% of 2024's days
    against 22%, and ran no test.
 
+   Since 0.93 there are five groups:
+   - no hit at all;
+   - benefic or unclassified hits only;
+   - 1, 2, and 3 or more malefic grahas.
+
+   The test sets malefic days against days with no hit at all. Days with
+   only benefic or unclassified hits are shown but left out of the test, so
+   the baseline is not mixed with days the tradition reads as favourable. A
+   day on which a graha the rule could not judge (a station) might have
+   changed the group is left out and counted, not read as "no hit". A target
+   no line can reach (the default record's Pūrṇā under the Horaratna) is
+   said to be unreachable and is not compared.
+
+   Also since 0.93, every target choice is tested at once (any target and
+   each target alone, both methods) and Holm's correction runs across every
+   test that ran, so the adjusted p already pays for choosing the target.
+   Prices follow the run's own dates until it is calculated again, and the
+   time shown beside each day is the time its transits were read (the close
+   on the exchange's clock by default).
+
 ## Reproducible examples
 
 **Real data, not committed.** These used the Yahoo Finance chart API, daily,
@@ -276,6 +296,10 @@ with the app; to reproduce, export the same series and check the fingerprint.
     cell it crosses: Saturn's front line ran through the centre. Under
     Sastri's lists the front line reaches only its end nakṣatra, and the
     tithi group is never hit in this window.
+  - **Correction to 0.43.** Not only in this window: since the front line
+    reaches only its end nakṣatra, no line under the Horaratna can reach the
+    centre cell, Pūrṇā, on any day. From 0.93 the tab says so ("never
+    pierced") instead of "no hit".
   - **Correction to 0.42: COMEX "Sunday bars".** The 0.42 report described
     Sunday-dated bars and missing Fridays in Yahoo's COMEX data. That was a
     fault in the scratch converter used for these examples, not in the data

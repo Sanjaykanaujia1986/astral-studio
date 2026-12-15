@@ -18,7 +18,7 @@ import {
 } from '@astro/research';
 import {
   SBC_GEOMETRY_V1, SBC_METHOD_A_FIXTURE, SBC_HORARATNA_V1, SBC_ALL_THREE_V1, SARVATOBHADRA, TARGET_KINDS, resolveTargets, tithiGroupOf, nakshatra28, disagreement, validateTradition,
-  type SbcTradition, type VedhaDay, type VedhaEvaluation, type TargetKind, type VedhaMethod,
+  type SbcTradition, type VedhaDay, type VedhaEvaluation, type TargetKind, type VedhaMethod, type NotEvaluatedReason,
 } from '@astro/vedic';
 import { tithiFrom } from '@astro/vedic';
 import { useTranslator, type MessageKey } from '@astro/i18n';
@@ -56,6 +56,15 @@ const VOWELS: readonly string[] = [...new Set(SARVATOBHADRA.flat().flatMap((c, i
   const r = Math.floor(i / 9); const col = i % 9;
   return c.kind === 'letter' && c.text && (r === col || r + col === 8) ? [c.text] : [];
 }))];
+
+/**
+ * The cakra's nakṣatras are sidereal: a tropical calculation moment is read
+ * in Lahiri here, and the page says so (0.93). Before, a tropical moment put
+ * every graha and the chart's Moon about 24° (two nakṣatras) out.
+ */
+export function vedhaSettings(settings: CalcSettingsValue): CalcSettingsValue {
+  return settings.zodiac.kind === 'tropical' ? { ...settings, zodiac: { kind: 'sidereal', ayanamsha: 'lahiri' } } : settings;
+}
 
 interface Config {
   /** The calculation date alone, or every day of a range. */
@@ -136,7 +145,7 @@ export function VedhaTab(): JSX.Element {
     ...form,
     from: form.scope === 'date' ? moment.date : form.from ?? daysBefore(moment.date, 42),
     to: form.scope === 'date' ? moment.date : form.to ?? moment.date,
-    time: moment.time, zone: moment.place.timezone, settings: moment.settings, moment,
+    time: moment.time, zone: moment.place.timezone, settings: vedhaSettings(moment.settings), moment,
   }), [form, moment]);
   const [status, setStatus] = useState<RunStatus>('idle');
   const [error, setError] = useState<string | null>(null);
@@ -147,6 +156,7 @@ export function VedhaTab(): JSX.Element {
   const generation = useRef(0);
   const set = <K extends keyof Form>(k: K, v: Form[K]): void => setForm((c) => ({ ...c, [k]: v }));
   const tradition = TRADITIONS.find((x) => x.id === config.traditionId) ?? SBC_HORARATNA_V1;
+  const tropical = moment.settings.zodiac.kind === 'tropical';
   const own = useStocks((s) => s.own);
   const added = useStocks((s) => s.added);
   // Built-in records, the added stocks' NSE listings and the reader's own records (0.46: before, own records could not be chosen here).
@@ -207,8 +217,9 @@ export function VedhaTab(): JSX.Element {
 
   const prices = useMemo(() => Object.fromEntries(PRICE_IDS.map((id) => {
     const inst = instrumentById(id)!;
-    return [id, dailyRows(datasets[id]?.series ?? null, inst.calendar, config.from, config.to)];
-  })) as Record<string, DailyRow[]>, [PRICE_IDS, datasets, config.from, config.to]);
+    // The run's own days (0.93): before, editing the range after a run dropped its other days from the table and the test.
+    return [id, dailyRows(datasets[id]?.series ?? null, inst.calendar, run?.config.from ?? config.from, run?.config.to ?? config.to)];
+  })) as Record<string, DailyRow[]>, [PRICE_IDS, datasets, config.from, config.to, run]);
 
   const targetLabel = (kind: TargetKind, value: string): string => {
     if (!value) return t(`fa.target.${kind}` as MessageKey);
@@ -241,17 +252,22 @@ export function VedhaTab(): JSX.Element {
    * own rhythm is kept. The two methods are two tests: Holm-corrected.
    */
   const runCompareId = run ? run.facts.record.instrumentId : compareId;
-  const comparison = useMemo(() => (
+  // Every target is compared at once and Holm-corrected across all the tests that ran (0.93), so choosing the target with the smallest p is paid for.
+  const family = useMemo(() => (
     // A count of one day is not a comparison.
-    !run || run.days.length < 2 ? null : vedhaComparison(run.days, prices[runCompareId] ?? [], compareTarget)
-  ), [run, prices, compareTarget, runCompareId]);
+    !run || run.days.length < 2 ? null : vedhaComparisonFamily(run.days, prices[runCompareId] ?? [])
+  ), [run, prices, runCompareId]);
+  const comparison = family ? family.byTarget[compareTarget] : null;
+
+  /** When each day's transits were read: the compared instrument's close, or the moment's clock time (0.93: the close was labelled with the moment's time). */
+  const sampled = useMemo(() => (run ? sampleTimeOf(run.config, instrumentById(run.facts.record.instrumentId)?.calendar ?? NSE_CALENDAR) : null), [run]);
 
   const sheets = useMemo<Sheet[]>(() => {
-    if (!run) return [];
+    if (!run || !sampled) return [];
     const daysSheet: Sheet = {
       name: 'Days',
       columns: [
-        { key: 'date', label: 'Date', layer: 'input' }, { key: 'time', label: `Local time (${run.config.zone})`, layer: 'input' },
+        { key: 'date', label: 'Date', layer: 'input' }, { key: 'time', label: `Transits read at (${sampled.zone})`, layer: 'input' },
         { key: 'tithi', label: 'Tithi at that time', layer: 'measurement' },
         { key: 'a', label: 'Method A hits', layer: 'rule' }, { key: 'b', label: 'Method B hits', layer: 'rule' },
         ...PRICE_IDS.flatMap((id) => [
@@ -261,7 +277,7 @@ export function VedhaTab(): JSX.Element {
         ]),
       ],
       rows: run.days.map((d) => {
-        const row: Record<string, string | number | null> = { date: d.date, time: run.config.time, tithi: `${d.tithi} (${d.paksha})`, a: hitsTextEn(d, 'A'), b: hitsTextEn(d, 'B') };
+        const row: Record<string, string | number | null> = { date: d.date, time: sampled.time, tithi: `${d.tithi} (${d.paksha})`, a: hitsTextEn(d, 'A'), b: hitsTextEn(d, 'B') };
         for (const id of PRICE_IDS) {
           const p = (prices[id] ?? []).find((r) => r.date === d.date);
           // No series is "not loaded", never a calendar verdict (0.48).
@@ -274,7 +290,7 @@ export function VedhaTab(): JSX.Element {
     const detail: Sheet = {
       name: 'Vedha detail',
       columns: [
-        { key: 'date', label: 'Date', layer: 'input' }, { key: 'time', label: 'Local time', layer: 'input' }, { key: 'method', label: 'Method', layer: 'rule' },
+        { key: 'date', label: 'Date', layer: 'input' }, { key: 'time', label: `Transits read at (${sampled.zone})`, layer: 'input' }, { key: 'method', label: 'Method', layer: 'rule' },
         { key: 'body', label: 'Body', layer: 'measurement' }, { key: 'lon', label: 'Sidereal longitude (°)', layer: 'measurement' }, { key: 'source', label: 'Source nakshatra (28)', layer: 'measurement' },
         { key: 'motion', label: 'Motion', layer: 'measurement' }, { key: 'target', label: 'Target type', layer: 'input' }, { key: 'value', label: 'Target value', layer: 'input' },
         { key: 'prov', label: 'Target provenance', layer: 'input' }, { key: 'outcome', label: 'Outcome', layer: 'rule' }, { key: 'lines', label: 'Line (geometry)', layer: 'rule' },
@@ -287,7 +303,7 @@ export function VedhaTab(): JSX.Element {
         const other = d.evaluations.find((x) => x.method !== e.method && x.graha === e.graha && x.target.kind === e.target.kind)!;
         const conc = d.concurrent.find((c) => c.method === e.method && c.target === e.target.kind)!;
         return {
-          date: d.date, time: run.config.time, method: e.method, body: e.graha, lon: st.longitude, source: e.source, motion: e.motion,
+          date: d.date, time: sampled.time, method: e.method, body: e.graha, lon: st.longitude, source: e.source, motion: e.motion,
           target: e.target.kind, value: e.target.value, prov: e.target.provenance ?? '', outcome: e.outcome, lines: e.lines.join(' '),
           dir: e.directions.map((x) => x ?? 'unnamed').join(' '), rule: e.rule, reason: e.reason ?? '', class: e.classification,
           concurrent: conc.grahas.length, why: e.method === 'A' ? (disagreement(e, other) ?? '') : (disagreement(other, e) ?? ''),
@@ -300,7 +316,7 @@ export function VedhaTab(): JSX.Element {
       rows: [
         ['range', `${run.config.from} – ${run.config.to}, every calendar day at ${run.config.sampleAt === 'close' ? ((c) => `${c.closeLocal} ${c.timeZone} (${c.name} close)`)(instrumentById(run.facts.record.instrumentId)?.calendar ?? NSE_CALENDAR) : `${run.config.time} ${run.config.zone}`}`],
         ['calculation moment', `${run.config.moment.date} ${run.config.time} ${run.config.zone}, ${run.config.moment.place.label} (${run.config.moment.place.latitude}, ${run.config.moment.place.longitude})`],
-        ['zodiac', JSON.stringify(run.config.settings.zodiac)], ['node', run.config.settings.nodeType],
+        ['zodiac', `${JSON.stringify(run.config.settings.zodiac)}${run.config.moment.settings.zodiac.kind === 'tropical' ? ' (the calculation moment is tropical; the cakra is sidereal, so Lahiri is used)' : ''}`], ['node', run.config.settings.nodeType],
         ['ephemeris', `Swiss Ephemeris ${run.ephemerisVersion}`],
         ['tradition', `${tradition.id} ${tradition.version} (${tradition.status}); ${tradition.reference}`],
         ['vama line', tradition.vamaLine ?? 'not named by the tradition'], ['sides basis', tradition.sidesBasis ?? ''], ['front line', tradition.frontLine],
@@ -311,7 +327,7 @@ export function VedhaTab(): JSX.Element {
       ].map(([k, v]) => ({ k: k!, v: v! })),
     };
     return [daysSheet, detail, cfg];
-  }, [run, prices, datasets, tradition]);
+  }, [run, prices, datasets, tradition, sampled]);
 
   const save = (): void => {
     if (!run) return;
@@ -377,6 +393,7 @@ export function VedhaTab(): JSX.Element {
           {config.sampleAt === 'close'
             ? t('fa.vedha.sampledClose', { time: closeCalendar.closeLocal, zone: closeCalendar.timeZone, exchange: closeCalendar.name, node: t(`nodeType.${moment.settings.nodeType}`) })
             : t('fa.vedha.sampledAt', { time: moment.time, zone: moment.place.timezone, node: t(`nodeType.${moment.settings.nodeType}`) })}
+          {tropical ? <span role="status" className="block" data-part="vedha-tropical">{t('fa.vedha.tropicalNote')}</span> : null}
           {config.sampleAt === 'moment' && momentOutsideDay ? <span role="alert" className="block as-text-warning">{t('research.sampleAt.outside', { time: closeCalendar.closeLocal, zone: closeCalendar.timeZone })}</span> : null}
         </p>
         <div className="flex flex-wrap items-end gap-3 text-sm">
@@ -426,7 +443,9 @@ export function VedhaTab(): JSX.Element {
             {run.days[0]?.evaluations.filter((e) => e.method === 'B' && e.graha === 'sun').map((e) => (
               <li key={e.target.kind}>
                 <strong>{targetLabel(e.target.kind, e.target.value)}</strong>
-                {e.target.cell ? '' : ` — ${t(`fa.vedha.reason.${e.target.missing === 'NOT_ON_CAKRA' ? 'TARGET_NOT_ON_CAKRA' : 'TARGET_NOT_GIVEN'}` as MessageKey)}`}
+                {e.target.cell
+                  ? (e.reason === 'TARGET_NEVER_PIERCED' ? <span data-part="vedha-never-pierced"> — {t('fa.vedha.reason.TARGET_NEVER_PIERCED')}</span> : '')
+                  : ` — ${t(`fa.vedha.reason.${e.target.missing === 'NOT_ON_CAKRA' ? 'TARGET_NOT_ON_CAKRA' : 'TARGET_NOT_GIVEN'}` as MessageKey)}`}
                 {e.target.provenance ? <span className="text-xs as-text-muted"> · {e.target.provenance}</span> : null}
               </li>
             ))}
@@ -449,7 +468,7 @@ export function VedhaTab(): JSX.Element {
                 {run.days.map((d) => (
                   <Row key={d.date} d={d} open={open === d.date} onToggle={() => setOpen((x) => (x === d.date ? null : d.date))}
                     a={hitsText(d, 'A')} b={hitsText(d, 'B')} prices={PRICE_IDS.map((id) => (datasets[id] ? dirText((prices[id] ?? []).find((r) => r.date === d.date)) : t('fa.vedha.notLoaded')))}
-                    nak28={nak28} targetLabel={targetLabel} time={run.config.time} />
+                    nak28={nak28} targetLabel={targetLabel} time={`${sampled!.time} ${sampled!.zone}`} />
                 ))}
               </tbody>
             </table>
@@ -471,6 +490,9 @@ export function VedhaTab(): JSX.Element {
               <option value="any">{t('fa.vedha.anyTarget')}</option>
               {TARGET_KINDS.map((k) => <option key={k} value={k}>{t(`fa.target.${k}` as MessageKey)}</option>)}
             </select></label>
+          {compareTarget !== 'any' && run?.days[0]?.evaluations.some((e) => e.target.kind === compareTarget && e.reason === 'TARGET_NEVER_PIERCED') ? (
+            <p role="status" className="text-sm text-amber-700 dark:text-amber-400" data-part="vedha-compare-never">{t('fa.vedha.compareNever', { target: t(`fa.target.${compareTarget}` as MessageKey) })}</p>
+          ) : null}
           <div className="overflow-x-auto" data-part="vedha-compare">
           <table className="text-sm">
             <thead><tr>
@@ -479,10 +501,10 @@ export function VedhaTab(): JSX.Element {
             </tr></thead>
             {comparison.map((c) => (
               <tbody key={c.method} className="border-t as-border-strong">
-                {c.buckets.map((b) => (
-                  <tr key={b.hits} className="border-t as-border-hair">
-                    {b.hits === 0 ? <th scope="rowgroup" rowSpan={4} className={`${TD} text-left align-top`}>{c.method}</th> : null}
-                    <td className={TD}>{b.hits === 3 ? '3+' : b.hits}</td>
+                {c.buckets.map((b, i) => (
+                  <tr key={b.group} className="border-t as-border-hair" data-group={b.group}>
+                    {i === 0 ? <th scope="rowgroup" rowSpan={c.buckets.length} className={`${TD} text-left align-top`}>{c.method}</th> : null}
+                    <td className={`${TD} whitespace-normal`}>{b.group === 'none' || b.group === 'other' ? t(`fa.vedha.group.${b.group}` as MessageKey) : b.group}</td>
                     <td className={TD}>{b.n}</td>
                     <td className={TD}>▲{b.up} ▼{b.down} ={b.flat}</td>
                     <td className={TD}>{b.mean === null ? '—' : `${b.mean >= 0 ? '+' : '−'}${Math.abs(b.mean).toFixed(3)}%`}</td>
@@ -492,9 +514,11 @@ export function VedhaTab(): JSX.Element {
                   {c.test
                     ? t('fa.vedha.test', {
                       diff: `${c.test.difference >= 0 ? '+' : '−'}${Math.abs(c.test.difference).toFixed(3)}%`, p: c.test.p.toFixed(4),
-                      holm: (c.holm ?? 1).toFixed(4), floor: c.test.floor.toFixed(4), hit: c.hitDays, none: c.sessions - c.hitDays,
+                      holm: (c.holm ?? 1).toFixed(4), tests: family!.tests, floor: c.test.floor.toFixed(4), hit: c.hitDays, none: c.clean,
                     })
                     : t('fa.vedha.testTooFew', { n: c.sessions, min: VEDHA_MIN_SESSIONS })}
+                  {c.otherDays > 0 ? ` ${t('fa.vedha.otherCount', { n: c.otherDays })}` : ''}
+                  {c.unjudged > 0 ? ` ${t('fa.vedha.unjudgedCount', { n: c.unjudged })}` : ''}
                   {c.notEvaluated > 0 ? ` ${t('fa.vedha.notEvaluatedCount', { n: c.notEvaluated })}` : ''}
                 </td></tr>
               </tbody>
@@ -531,7 +555,8 @@ function Row({ d, open, onToggle, a, b, prices, nak28, targetLabel, time }: {
   const { t } = useTranslator();
   const { gn } = useJy();
   // Hits, and the not-evaluated rows that say something about this day (a Moon or a station); a missing rule table is said once, above.
-  const shown = d.evaluations.filter((e) => e.target.cell && (e.outcome === 'hit' || (e.outcome === 'not-evaluated' && e.reason !== 'METHOD_A_UNAVAILABLE')));
+  // A target no line can reach is said once, under Targets, not on every graha of every day.
+  const shown = d.evaluations.filter((e) => e.target.cell && (e.outcome === 'hit' || (e.outcome === 'not-evaluated' && e.reason !== 'METHOD_A_UNAVAILABLE' && e.reason !== 'TARGET_NEVER_PIERCED')));
   const otherOf = (e: VedhaEvaluation): VedhaEvaluation => d.evaluations.find((x) => x.method !== e.method && x.graha === e.graha && x.target.kind === e.target.kind)!;
   return (
     <>
@@ -578,39 +603,87 @@ function Row({ d, open, onToggle, a, b, prices, nak28, targetLabel, time }: {
   );
 }
 
+/** The clock time and zone each day's transits were read at. */
+export function sampleTimeOf(c: Pick<Config, 'sampleAt' | 'time' | 'zone'>, calendar: { readonly closeLocal: string; readonly timeZone: string }): { time: string; zone: string } {
+  return c.sampleAt === 'close' ? { time: calendar.closeLocal, zone: calendar.timeZone } : { time: c.time, zone: c.zone };
+}
+
+/** Not evaluated because of the target itself: says nothing about the day, so it is left out of the comparison. */
+const TARGET_REASONS: ReadonlySet<NotEvaluatedReason> = new Set(['TARGET_NOT_GIVEN', 'TARGET_NOT_ON_CAKRA', 'TARGET_NEVER_PIERCED']);
+
+/** The comparison's groups: no hit at all, benefic or unclassified hits only, and 1, 2, 3 or more malefic grahas. */
+export type VedhaGroup = 'none' | 'other' | '1' | '2' | '3+';
+const GROUPS: readonly VedhaGroup[] = ['none', 'other', '1', '2', '3+'];
+
 /**
- * Method A and B against an instrument's direction (0.86): valid sessions
- * split by how many malefic grahas hit the target (0, 1, 2, 3 or more), and
- * a rotation test of days with any hit against days with none, Holm-corrected
- * across the two methods. Null test below VEDHA_MIN_SESSIONS sessions or
- * without at least two days on each side.
+ * Method A and B against an instrument's direction (0.86, 0.93): valid
+ * sessions grouped by how many malefic grahas hit the target, and a rotation
+ * test of days with a malefic hit against days with no hit at all,
+ * Holm-corrected across the two methods. Null test below VEDHA_MIN_SESSIONS
+ * sessions or without at least two days on each side.
+ *
+ * 0.93: days hit only by benefics (or by Mercury left unclassified) are their
+ * own group and stay out of the test, so the baseline is days with no vedha at
+ * all; and a day on which a graha the rule could not judge (a station) might
+ * have changed the group is left out and counted, never read as "no hit".
  */
 export function vedhaComparison(days: readonly VedhaDay[], rows: readonly DailyRow[], compareTarget: TargetKind | 'any') {
-  const sessions = new Map(rows.map((r) => [r.date, r]));
-  const methods = (['A', 'B'] as const).map((method) => {
-    const buckets = [0, 1, 2, 3].map(() => ({ n: 0, up: 0, down: 0, flat: 0, sum: 0 }));
-    const values: number[] = []; const active: boolean[] = [];
-    let notEvaluated = 0;
-    for (const d of days) {
-      const p = sessions.get(d.date);
-      if (!p || p.status !== 'session' || p.irregular || p.direction === null || p.changePct === null) continue;
-      const evals = d.evaluations.filter((e) => e.method === method && e.target.cell && (compareTarget === 'any' || e.target.kind === compareTarget));
-      if (evals.length === 0 || evals.every((e) => e.outcome === 'not-evaluated')) { notEvaluated += 1; continue; }
-      const hits = new Set(evals.filter((e) => e.outcome === 'hit' && e.classification === 'malefic').map((e) => e.graha)).size;
-      const b = buckets[Math.min(hits, 3)]!;
-      b.n += 1; b[p.direction] += 1; b.sum += p.changePct;
-      values.push(Math.log1p(p.changePct / 100)); active.push(hits > 0);
-    }
-    const hitDays = active.filter(Boolean).length;
-    const testable = values.length >= VEDHA_MIN_SESSIONS && hitDays >= 2 && values.length - hitDays >= 2;
-    const test = testable ? rotationTest(values, active, { iterations: 2000 }) : null;
-    return {
-      method, notEvaluated, sessions: values.length, hitDays,
-      buckets: buckets.map((b, hits) => ({ hits, ...b, mean: b.n > 0 ? b.sum / b.n : null })),
-      test: test ? { difference: Math.expm1(test.observed) * 100, p: test.pValue, floor: rotationPValueFloor(active) } : null,
-    };
-  });
+  const methods = compareMethods(days, rows, compareTarget);
   const tested = methods.filter((m) => m.test);
   const holm = holmBonferroni(tested.map((m) => m.test!.p));
   return methods.map((m) => ({ ...m, holm: m.test ? holm[tested.indexOf(m)]!.adjusted : null }));
+}
+
+export type VedhaComparison = ReturnType<typeof vedhaComparison>;
+
+/**
+ * Every target choice (any target and each one alone), both methods, with
+ * Holm's correction across every test that ran (0.93). Before, the page tested
+ * the chosen target and corrected only across A and B, so trying the targets
+ * one after another and keeping the smallest p went uncorrected. Holm holds
+ * whatever the dependence between the tests ("any target" overlaps the rest).
+ */
+export function vedhaComparisonFamily(days: readonly VedhaDay[], rows: readonly DailyRow[]): { byTarget: Record<TargetKind | 'any', VedhaComparison>; tests: number } {
+  const choices: readonly (TargetKind | 'any')[] = ['any', ...TARGET_KINDS];
+  const raw = choices.map((c) => compareMethods(days, rows, c));
+  const tested = raw.flat().filter((m) => m.test);
+  const holm = holmBonferroni(tested.map((m) => m.test!.p));
+  const byTarget = Object.fromEntries(choices.map((c, i) => [c, raw[i]!.map((m) => ({ ...m, holm: m.test ? holm[tested.indexOf(m)]!.adjusted : null }))])) as Record<TargetKind | 'any', VedhaComparison>;
+  return { byTarget, tests: tested.length };
+}
+
+function compareMethods(days: readonly VedhaDay[], rows: readonly DailyRow[], compareTarget: TargetKind | 'any') {
+  const sessions = new Map(rows.map((r) => [r.date, r]));
+  const methods = (['A', 'B'] as const).map((method) => {
+    const buckets = GROUPS.map((group) => ({ group, n: 0, up: 0, down: 0, flat: 0, sum: 0 }));
+    const values: number[] = []; const active: boolean[] = [];
+    let notEvaluated = 0; let unjudged = 0;
+    for (const d of days) {
+      const p = sessions.get(d.date);
+      if (!p || p.status !== 'session' || p.irregular || p.direction === null || p.changePct === null) continue;
+      const evals = d.evaluations.filter((e) => e.method === method && e.target.cell && (compareTarget === 'any' || e.target.kind === compareTarget)
+        && !(e.outcome === 'not-evaluated' && e.reason && TARGET_REASONS.has(e.reason)));
+      if (evals.length === 0 || evals.every((e) => e.outcome === 'not-evaluated')) { notEvaluated += 1; continue; }
+      const malefic = new Set(evals.filter((e) => e.outcome === 'hit' && e.classification === 'malefic').map((e) => e.graha)).size;
+      const other = evals.some((e) => e.outcome === 'hit' && e.classification !== 'malefic');
+      const open = evals.filter((e) => e.outcome === 'not-evaluated');
+      // An unjudged graha could have hit: the group is unknown unless the day is already a malefic day and the unjudged ones are not malefic.
+      if (open.length > 0 && (malefic === 0 || open.some((e) => e.classification === 'malefic'))) { unjudged += 1; continue; }
+      const group: VedhaGroup = malefic >= 3 ? '3+' : malefic === 2 ? '2' : malefic === 1 ? '1' : other ? 'other' : 'none';
+      const b = buckets[GROUPS.indexOf(group)]!;
+      b.n += 1; b[p.direction] += 1; b.sum += p.changePct;
+      if (group === 'other') continue;
+      values.push(Math.log1p(p.changePct / 100)); active.push(malefic > 0);
+    }
+    const hitDays = active.filter(Boolean).length;
+    const clean = values.length - hitDays;
+    const testable = values.length >= VEDHA_MIN_SESSIONS && hitDays >= 2 && clean >= 2;
+    const test = testable ? rotationTest(values, active, { iterations: 2000 }) : null;
+    return {
+      method, notEvaluated, unjudged, sessions: values.length, hitDays, clean, otherDays: buckets[1]!.n,
+      buckets: buckets.map((b) => ({ ...b, mean: b.n > 0 ? b.sum / b.n : null })),
+      test: test ? { difference: Math.expm1(test.observed) * 100, p: test.pValue, floor: rotationPValueFloor(active) } : null,
+    };
+  });
+  return methods;
 }

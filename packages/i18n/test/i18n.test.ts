@@ -97,6 +97,21 @@ describe('plurals', () => {
     expect(formatMessage('{count, plural, one {# item} other {# items}}', { count: 1000 }, 'en'))
       .toBe('1,000 items');
   });
+
+  it('reads a plural that text follows, and keeps the text around it (0.93)', () => {
+    expect(formatMessage('{n, plural, one {# session} other {# sessions}} not evaluated.', { n: 1 }, 'en')).toBe('1 session not evaluated.');
+    expect(formatMessage('{n, plural, one {# session} other {# sessions}} left out: {why}.', { n: 3, why: 'a station' }, 'en')).toBe('3 sessions left out: a station.');
+    expect(formatMessage('Kept {n, plural, one {# day} other {# days}}.', { n: 2 }, 'en')).toBe('Kept 2 days.');
+    for (const code of ['en', 'hi', 'gu'] as const) {
+      const t = createTranslator(LOCALES[code]).t;
+      for (const key of ['fa.vedha.notEvaluatedCount', 'fa.vedha.otherCount', 'fa.vedha.unjudgedCount'] as const) {
+        const out = t(key, { n: 2 });
+        expect(out, `${code} ${key}`).not.toMatch(/[{}#]/);
+        expect(out, `${code} ${key}`).toContain('2');
+      }
+    }
+    expect(createTranslator(LOCALES.en).t('fa.vedha.testTooFew', { n: 1, min: 30 })).toBe('Not tested: 1 session, and the test needs at least 30, some with a malefic hit and some with no hit.');
+  });
 });
 
 describe('locale registry', () => {

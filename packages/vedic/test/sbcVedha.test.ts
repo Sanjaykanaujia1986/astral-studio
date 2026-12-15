@@ -13,7 +13,7 @@ import { SwissEphWasmProvider, resolveCivilTime, norm360 } from '@astro/engine';
 import { SARVATOBHADRA, sbcCellOf, nakshatra28, ABHIJIT_INDEX } from '../src/bhava.js';
 import {
   vedhaLines, vedhaLineCells, evaluateVedha, resolveTargets, tithiGroupOf, motionOf, disagreement,
-  vedhaForDay, grahaStates, validateTradition, directionOf,
+  vedhaForDay, grahaStates, validateTradition, directionOf, pierceable,
   SBC_GEOMETRY_V1, SBC_METHOD_A_FIXTURE, SBC_HORARATNA_V1, SBC_ALL_THREE_V1, grahaClass, mercuryWithMalefic,
   type GrahaState, type ResolvedTarget,
 } from '../src/sbcVedha.js';
@@ -176,6 +176,31 @@ describe('the Horaratna lists (Sastri 1950, p. 312)', () => {
     expect(ca.cell).toEqual([3, 1]);
     expect(evaluateVedha('B', state('mars', KRITTIKA, 0.4, SBC_GEOMETRY_V1), ca, SBC_GEOMETRY_V1, 'shukla').outcome).toBe('hit');
     expect(evaluateVedha('B', state('mars', KRITTIKA, 0.4, SBC_HORARATNA_V1), ca, SBC_HORARATNA_V1, 'shukla').outcome).toBe('no-hit');
+  });
+
+  it('says a cell no line can reach is never pierced, not "no hit" (0.93)', () => {
+    // Every cell any line from the 28 nakṣatras reaches, by front-line rule.
+    const never = (rule: 'end-nakshatra' | 'every-cell'): string[] => {
+      const out: string[] = [];
+      for (let r = 0; r < 9; r += 1) for (let c = 0; c < 9; c += 1) if (!pierceable([r, c], rule)) out.push(`${r},${c}`);
+      return out;
+    };
+    // The four outer corner vowels under either rule; the centre (Pūrṇā) too when the front line pierces only its end.
+    expect(never('every-cell')).toEqual(['0,0', '0,8', '8,0', '8,8']);
+    expect(never('end-nakshatra')).toEqual(['0,0', '0,8', '4,4', '8,0', '8,8']);
+    const purna = resolveTargets({ tithiGroup: 'Pūrṇā' })[5]!;
+    const vowelA = resolveTargets({ nameVowel: 'A' })[4]!;
+    expect(purna.cell).toEqual([4, 4]);
+    for (const t of [SBC_HORARATNA_V1, SBC_ALL_THREE_V1]) {
+      for (const m of ['A', 'B'] as const) {
+        expect(evaluateVedha(m, state('saturn', n28(5), 0.03, t), purna, t, 'shukla')).toMatchObject({ outcome: 'not-evaluated', reason: 'TARGET_NEVER_PIERCED' });
+      }
+    }
+    for (const t of [SBC_HORARATNA_V1, SBC_GEOMETRY_V1]) {
+      expect(evaluateVedha('B', state('mars', KRITTIKA, 0.4, t), vowelA, t, 'shukla')).toMatchObject({ outcome: 'not-evaluated', reason: 'TARGET_NEVER_PIERCED' });
+    }
+    // Under the 1.0.0 geometry the centre is reached by the four middle nakṣatras' front lines.
+    expect(evaluateVedha('B', state('mars', KRITTIKA, 0.4, SBC_GEOMETRY_V1), purna, SBC_GEOMETRY_V1, 'shukla').outcome).not.toBe('not-evaluated');
   });
 });
 
