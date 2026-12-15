@@ -153,6 +153,39 @@ export function projectAll(
 }
 
 /**
+ * One body's turn nearest a price, and how far its price there is from it; null when no turn has a price.
+ *
+ * The root moves by the same amount every turn, so the price is a square of a straight line in the
+ * turn number: the nearest turn is one of the two either side of where the root equals √price, kept
+ * within the turns that have a price at all. Worked out, not searched: until 0.82 the search stopped
+ * at 60 turns, so with a centre of 1 every index price above about 14,900 jumped to turn 60.
+ */
+function closestTurn(
+  longitude: Degrees, referencePrice: number, originValue: number, maxTurns: number, rootPerTurn: number, direction: 'up' | 'down',
+): { turn: number; distance: number } | null {
+  const a = squareRoot(longitude, 0, originValue, rootPerTurn, direction);
+  const b = squareRoot(longitude, 1, originValue, rootPerTurn, direction) - a;
+  // The turns with a price: the root must not be below the centre.
+  let lo = 0; let hi = Math.max(0, Math.floor(maxTurns));
+  if (b > 0) { if (a < 0) lo = Math.ceil(-a / b - 1e-9); }
+  else if (b < 0) { if (a < 0) return null; hi = Math.min(hi, Math.floor(a / -b + 1e-9)); }
+  else if (a < 0) return null; else hi = 0;
+  if (lo > hi) return null;
+  const at = b === 0 ? lo : (Math.sqrt(Math.max(referencePrice, 0)) - a) / b;
+  const candidates = [...new Set([lo, hi, Math.floor(at), Math.ceil(at)]
+    .map((n) => Math.min(hi, Math.max(lo, n)))
+    .filter(Number.isFinite))].sort((x, y) => x - y);
+  let best: { turn: number; distance: number } | null = null;
+  for (const turn of candidates) {
+    const root = squareRoot(longitude, turn, originValue, rootPerTurn, direction);
+    if (root < 0) continue;
+    const distance = Math.abs(root * root - referencePrice);
+    if (best === null || distance < best.distance) best = { turn, distance };
+  }
+  return best;
+}
+
+/**
  * The turn whose price sits closest to a reference price.
  *
  * Offered as a NAVIGATION aid for the square method — without it a reader has
@@ -160,23 +193,34 @@ export function projectAll(
  * from `projectLongitude`, which still requires the turn to be chosen. Using
  * this to pick the turn and then presenting the result as a prediction is
  * fitting after the fact; the UI says so where it offers the button.
+ * Any number of turns since 0.82 (`maxTurns` only limits it when given).
  */
 export function nearestTurn(
   longitude: Degrees,
   referencePrice: number,
   originValue: number,
-  maxTurns = 60,
+  maxTurns = Infinity,
   rootPerTurn = ROOT_PER_TURN,
   direction: 'up' | 'down' = 'up',
 ): number {
-  let best = 0;
-  let smallest = Infinity;
-  for (let turns = 0; turns <= maxTurns; turns += 1) {
-    // Reading ends where the root would pass below the centre.
-    if (squareRoot(longitude, turns, originValue, rootPerTurn, direction) < 0) break;
-    const value = squareValue(longitude, turns, originValue, rootPerTurn, direction);
-    const distance = Math.abs(value - referencePrice);
-    if (distance < smallest) { smallest = distance; best = turns; }
+  return closestTurn(longitude, referencePrice, originValue, maxTurns, rootPerTurn, direction)?.turn ?? 0;
+}
+
+/**
+ * The one turn, shared by every body, on which some body's price comes closest to the reference price
+ * (0.82; before, only the first body, the Sun, was looked at). Ties go to the lower turn.
+ */
+export function nearestTurnOfAny(
+  longitudes: readonly Degrees[],
+  referencePrice: number,
+  originValue: number,
+  rootPerTurn = ROOT_PER_TURN,
+  direction: 'up' | 'down' = 'up',
+): number {
+  let best: { turn: number; distance: number } | null = null;
+  for (const longitude of longitudes) {
+    const c = closestTurn(longitude, referencePrice, originValue, Infinity, rootPerTurn, direction);
+    if (c && (best === null || c.distance < best.distance || (c.distance === best.distance && c.turn < best.turn))) best = c;
   }
-  return best;
+  return best?.turn ?? 0;
 }

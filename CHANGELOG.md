@@ -2,6 +2,12 @@
 
 Newest first.
 
+## 0.82.0 — 2026-12-15
+- FIX: **Gann Lab, Planetary projection: "Jump to the turn" finds the right turn.** It stopped at turn 60, so with a small centre any index price was sent far below the close (centre 1, close 25,900: turn 60, about 14,900, where turn 79 gives about 25,700), and it looked only at the Sun. It now works out the turn at any distance, and goes to the turn on which any planet on the chart comes nearest the close. It is still a way to find your place on the square, not a forecast.
+- FIX: **"Value at 90° on turn N" uses the projection's own rule.** It always read up the square by the standard step of 2, whatever the Root step per turn and + / − said, so it disagreed with the table (centre 22,650, step 0.5, −: it showed 22,800.7 where the rule gives 22,612.4). The rule is printed under the value.
+- FIX: **Measuring a move matches the nearest fan line by proportion.** The fan's lines double and halve (1×8 … 8×1), but the nearest one was picked by difference, so a slope of 1.45 was called 1×1 and 5.8 was called 4×1; they are now 2×1 and 8×1. The error shown is still against the line matched.
+- FIX: **Templates keep the planetary projection** (mapping, price per degree, turn, root step, + / −, base price and base longitude). Templates saved before this keep working and leave the projection as it is.
+
 ## 0.81.0 — 2026-12-15
 - FIX: **Financial astrology, Price chart: the planet lines are drawn properly.** Each planet now runs right to the 0° or 360° edge and on from the other edge; before, every line stopped a whole candle short there, so the Moon seemed to turn back at about 320°. The degrees scale on the left is marked at each sign's start (0°, 30°, 60° …), with a dotted line across the chart and the sign's name in each band; before, it ticked every 40°, which means nothing in the zodiac. Each line ends in the planet's short name instead of a coloured badge on the scale, which covered the scale's own numbers.
 - FIX: **Volume has its own pane under the candles,** so prices on the scale no longer sit beside the volume bars. An index with no volume gives its room back to the candles.

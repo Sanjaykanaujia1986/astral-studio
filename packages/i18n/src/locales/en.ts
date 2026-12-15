@@ -958,7 +958,7 @@ export const en = {
   'gann.projection.rootPerTurn': 'Root step per turn',
   'gann.projection.rootPerTurnOff': 'Applies to every planet: what one full turn of 360° adds to the root, so it moves each planet’s own degrees as well as each whole turn. With a step other than 2 the prices are no longer at the planets’ own degrees on the square.',
   'gann.projection.rootPerTurnHint': 'Applies to every planet: what one full turn of 360° adds to the root, so it moves each planet’s own degrees as well as each whole turn. 2 is the square’s own.',
-  'gann.projection.nearestTurn': 'Jump to the turn nearest the close of {date}',
+  'gann.projection.nearestTurn': 'Jump to the turn where a planet comes nearest the close of {date}',
   'gann.projection.turnWarning': 'Every turn gives a different price for the same longitude. Choosing the turn that lands nearest the current price is fitting after the fact, not a method — the jump button is for navigating a large square.',
   'gann.projection.zodiacCaption': '{zodiac} longitudes at {date} {time}, {place}; Rahu/Ketu: {node}. Tropical and sidereal differ by about 24°, and therefore by many price units.',
   'gann.column.body': 'Body',

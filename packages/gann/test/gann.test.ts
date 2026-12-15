@@ -15,7 +15,7 @@ import {
   buildSquare, cellForValue, cellAt, ringOf, DEFAULT_SQUARE,
   spiralAngle, totalRotation, valueAtAngle, cellAngle, directionOfAngle, CROSS_ANGLES, NegativeRootError,
   buildFan, priceAt, barAtPrice, measure, unitSlope, STANDARD_FAN, InvalidScaleError,
-  projectLongitude, projectAll, nearestTurn,
+  projectLongitude, projectAll, nearestTurn, nearestTurnOfAny, squareValue,
   buildCircle, circleAngle, circleTurn, sameDegree, InvalidLayoutError,
   buildPolygon, polygonCellCount, polygonPoint, polygonCorners,
   buildGrid, diagonalPriceAt, cellOf,
@@ -348,6 +348,19 @@ describe('measuring a move', () => {
     expect(m.errorToNearest).toBeCloseTo(0.05, 12);
   });
 
+  it('matches the nearest ratio by proportion, as the fan doubles and halves (0.82)', () => {
+    const at = (slope: number) => measure({ barIndex: 0, price: 0 }, { barIndex: 100, price: slope * 100 }, scale);
+    // By difference these were 1×1 and 4×1; by proportion 2×1 (×1.38) and 8×1 (×1.38), not ×1.45.
+    expect(at(1.45).nearestRatio).toEqual({ price: 2, time: 1 });
+    expect(at(5.8).nearestRatio).toEqual({ price: 8, time: 1 });
+    expect(at(1.4).nearestRatio).toEqual({ price: 1, time: 1 });
+    expect(at(0.3).nearestRatio).toEqual({ price: 1, time: 3 });
+    // The error is still against the matched line.
+    expect(at(5.8).errorToNearest).toBeCloseTo(2.2 / 8, 12);
+    // Flat: the flattest line.
+    expect(measure({ barIndex: 0, price: 5 }, { barIndex: 10, price: 5 }, scale).nearestRatio).toEqual({ price: 1, time: 8 });
+  });
+
   it('measures a fall as a negative slope but matches it to a positive ratio', () => {
     const m = measure({ barIndex: 0, price: 70 }, { barIndex: 20, price: 50 }, scale);
     expect(m.slopePerBar).toBe(-1);
@@ -491,6 +504,40 @@ describe('planetary projections', () => {
     } as const;
     expect(projectLongitude('sun', 370, settings, tropical).price)
       .toBeCloseTo(projectLongitude('sun', 10, settings, tropical).price, 9);
+  });
+
+  it('finds the nearest turn at any distance, not only up to turn 60 (0.82)', () => {
+    // Every case from the 0.81 review, where the search stopped at turn 60.
+    const brute = (lon: number, price: number, c: number, s: number, dir: 'up' | 'down' = 'up') => {
+      let best = 0; let gap = Infinity;
+      for (let k = 0; k <= 5000; k += 1) {
+        let v: number;
+        try { v = squareValue(lon, k, c, s, dir); } catch { break; }
+        if (Math.abs(v - price) < gap) { gap = Math.abs(v - price); best = k; }
+      }
+      return best;
+    };
+    expect(nearestTurn(232, 25900, 1, undefined, 2)).toBe(79);
+    expect(squareValue(232, 79, 1, 2)).toBeCloseTo(25692.53, 1); // (1 + 2×(232/360 + 79))²
+    expect(nearestTurn(232, 25900, 1, undefined, 1)).toBe(159);
+    expect(nearestTurn(232, 25900, 100, undefined, 0.5)).toBe(301);
+    for (const [lon, price, c, s, dir] of [
+      [232, 25900, 1, 2, 'up'], [17, 980, 3, 0.75, 'up'], [300, 50, 25000, 2, 'down'],
+      [90, 1, 400, 0.4, 'down'], [5, 123456, 0, 3, 'up'], [180, 7, 100, -2, 'up'],
+    ] as const) {
+      expect(nearestTurn(lon, price, c, undefined, s, dir)).toBe(brute(lon, price, c, s, dir));
+    }
+    // A cap still holds when one is given.
+    expect(nearestTurn(232, 25900, 1, 60, 2)).toBe(60);
+  });
+
+  it('jumps to the turn on which any body comes nearest, not the Sun alone (0.82)', () => {
+    // Centre 1, step 2, price 420. The Sun at 10°: 363.1 on turn 9, 443.2 on turn 10, so alone it picks 10.
+    // The Moon at 180°: 400 on turn 9 (20²), nearer than either, so the jump goes to 9.
+    expect(nearestTurn(10, 420, 1)).toBe(10);
+    expect(nearestTurnOfAny([10, 180], 420, 1)).toBe(9);
+    expect(nearestTurnOfAny([0, 180], 441, 1)).toBe(10);
+    expect(nearestTurnOfAny([], 400, 1)).toBe(0);
   });
 
   it('offers the nearest turn as navigation, and it stays only navigation', () => {

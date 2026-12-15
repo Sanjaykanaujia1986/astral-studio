@@ -30,6 +30,34 @@ export interface GannTemplateSettings {
   readonly pricePerCell: number;
   readonly barsPerCell: number;
   readonly gridSize: number;
+  /** The planetary projection (0.82). Absent from templates saved before then. */
+  readonly projection?: GannProjectionSettings;
+}
+
+export interface GannProjectionSettings {
+  readonly method: 'linear' | 'square';
+  readonly unitsPerDegree: number;
+  readonly turns: number;
+  readonly rootStep: number;
+  readonly rootSign: 'plus' | 'minus';
+  /** Null: the base price follows the square's centre. */
+  readonly basePrice: number | null;
+  readonly baseLongitude: number;
+}
+
+const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+
+/** A stored projection only if every field is usable; a damaged one is dropped, not half applied. */
+export function readProjection(raw: unknown): GannProjectionSettings | undefined {
+  if (typeof raw !== 'object' || raw === null) return undefined;
+  const p = raw as Record<string, unknown>;
+  if ((p.method !== 'linear' && p.method !== 'square') || (p.rootSign !== 'plus' && p.rootSign !== 'minus')) return undefined;
+  if (!finite(p.unitsPerDegree) || !finite(p.turns) || !Number.isInteger(p.turns) || !finite(p.rootStep) || p.rootStep < 0 || !finite(p.baseLongitude)) return undefined;
+  if (p.basePrice !== null && !finite(p.basePrice)) return undefined;
+  return {
+    method: p.method, unitsPerDegree: p.unitsPerDegree, turns: p.turns, rootStep: p.rootStep,
+    rootSign: p.rootSign, basePrice: p.basePrice as number | null, baseLongitude: p.baseLongitude,
+  };
 }
 
 export interface GannTemplate {

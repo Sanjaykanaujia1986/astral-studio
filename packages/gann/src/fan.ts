@@ -160,12 +160,19 @@ export function measure(
   const inUnitSlopes = slopePerBar / unit;
 
   const magnitude = Math.abs(inUnitSlopes);
+  /*
+   * Nearest by proportion, not by difference (0.82): the fan's slopes double and halve (1×8 … 8×1), so
+   * 1.45 is nearer 2×1 (×1.38) than 1×1 (×1.45), and 5.8 nearer 8×1 (×1.38) than 4×1 (×1.45). Matched by
+   * difference, the steep end always looked to the next line down. A flat move matches the flattest line.
+   */
   let nearestRatio = ratios[0]!;
-  let smallest = Infinity;
+  let closest = Infinity;
   for (const ratio of ratios) {
-    const error = Math.abs(magnitude - ratio.price / ratio.time);
-    if (error < smallest) { smallest = error; nearestRatio = ratio; }
+    const r = ratio.price / ratio.time;
+    const apart = magnitude === 0 ? r : Math.abs(Math.log(magnitude / r));
+    if (apart < closest) { closest = apart; nearestRatio = ratio; }
   }
+  const smallest = Math.abs(magnitude - nearestRatio.price / nearestRatio.time);
 
   return {
     fromBar: from.barIndex,

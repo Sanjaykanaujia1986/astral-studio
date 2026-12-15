@@ -215,6 +215,7 @@ if (bundle) {
     ['clearer planet cells and key (0.79)', 'key-short'],
     ['Gann figure zoom box (0.80)', 'figure-viewport'],
     ['planets as price lines on the chart (0.81)', 'chart.drawAs'],
+    ['the value at 90° by the projection rule (0.82)', 'angle-rule'],
     // AGPL §13: the source offer must reach the served bundle, not just the repo.
     ['licence notice', 'Affero'],
   ]) {

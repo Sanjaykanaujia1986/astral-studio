@@ -21,8 +21,8 @@ import { Link } from 'react-router-dom';
 import { useTranslator } from '@astro/i18n';
 import { findIngresses } from '@astro/engine';
 import {
-  buildSquare, buildFan, priceAt, measure, spiralAngle, valueAtAngle, ROOT_PER_TURN,
-  projectAll, nearestTurn, buildCircle, buildPolygon, buildGrid,
+  buildSquare, buildFan, priceAt, measure, spiralAngle, squareValue, ROOT_PER_TURN,
+  projectAll, nearestTurnOfAny, buildCircle, buildPolygon, buildGrid,
   timeCounts, seasonalCounts, COMMON_COUNTS,
   type FanDirection, type GannScale, type ProjectionSettings, type SpiralDirection,
 } from '@astro/gann';
@@ -31,7 +31,7 @@ import {
 } from '@astro/ui';
 import { useSeriesStore, extremeBars } from '../state/series.js';
 import {
-  useGannWorkspace, type GannTemplateSettings, type GannTemplate, type GannAnnotation,
+  useGannWorkspace, readProjection, type GannTemplateSettings, type GannTemplate, type GannAnnotation,
 } from '../state/gann-workspace.js';
 import { localDateOf, momentJd, useMoment } from '../state/moment.js';
 import { MomentCard, useMomentChart } from './finastro/MomentCard.js';
@@ -356,7 +356,9 @@ export function GannPanel(): JSX.Element {
   // Only marked when it is on the square: the edge cell is not "nearest" to a price far beyond it.
   const closeOnSquare = refClose !== undefined && squareRange !== null && refClose >= squareRange.min && refClose <= squareRange.max;
   const spiral = refClose === undefined ? null : attempt(() => spiralAngle(Math.max(refClose, 0), originValue));
-  const angleValue = originValue < 0 ? null : attempt(() => valueAtAngle(90, turns, originValue));
+  // 0.82: by the projection's own rule, so the step and + / − apply here too (it used to read only up, by 2).
+  const angleValue = originValue < 0 ? null : attempt(() => squareValue(90, turns, originValue, rootPerTurn, readDirection));
+  const angleRule = `(√${n(originValue)} ${readDirection === 'down' ? '−' : '+'} ${n(rootPerTurn)}×(90°/360° + ${n(turns)}))²`;
   const centreOnClose = (): void => {
     if (refClose === undefined) return;
     setOriginValue(Number(refClose.toFixed(refClose >= 100 ? 0 : 2)));
@@ -375,6 +377,8 @@ export function GannPanel(): JSX.Element {
     layout, originValue, increment, rings, direction, divisions, sides,
     priceUnits, timeUnits, fanDirection, anchorIndex, showGrid,
     pricePerCell: resolvedPricePerCell, barsPerCell: resolvedBarsPerCell, gridSize,
+    // 0.82: the planetary projection too, which templates used to leave out.
+    projection: { method, unitsPerDegree, turns, rootStep, rootSign, basePrice, baseLongitude },
   };
 
   const applyTemplate = (settings: GannTemplateSettings) => {
@@ -393,6 +397,17 @@ export function GannPanel(): JSX.Element {
     setPricePerCell(settings.pricePerCell);
     setBarsPerCell(settings.barsPerCell);
     setGridSize(settings.gridSize);
+    // A template saved before 0.82 has none: the projection is then left as it is.
+    const p = readProjection(settings.projection);
+    if (p) {
+      setMethod(p.method);
+      setUnitsPerDegree(p.unitsPerDegree);
+      setTurns(p.turns);
+      setRootStep(p.rootStep);
+      setRootSign(p.rootSign);
+      setBasePrice(p.basePrice);
+      setBaseLongitude(p.baseLongitude);
+    }
   };
 
   /*
@@ -638,6 +653,7 @@ export function GannPanel(): JSX.Element {
             </dt>
             <dd className="tabular-nums">
               {angleValue === null ? t('gann.angle.none') : n(angleValue, { maximumFractionDigits: 3 })}
+              <span className="block text-xs" style={mutedStyle} data-part="angle-rule">{angleRule}</span>
             </dd>
           </div>
         </dl>
@@ -982,11 +998,11 @@ export function GannPanel(): JSX.Element {
                   <button
                     type="button"
                     className="as-button-secondary"
-                    onClick={() => setTurns(nearestTurn(
-                      chart.bodies[0]?.position.longitude ?? 0,
+                    // 0.82: every body is looked at, and any number of turns (it was the Sun alone, up to turn 60).
+                    onClick={() => setTurns(nearestTurnOfAny(
+                      skyPoints.map((p) => p.longitude),
                       refClose,
                       Math.max(originValue, 0),
-                      60,
                       rootPerTurn,
                       readDirection,
                     ))}

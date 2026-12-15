@@ -151,7 +151,9 @@ Given two anchors and a scale, the module reports:
 
 - the price change, the bar count, and the **ratio** `Δprice / Δbars` in scale
   units;
-- the nearest standard fan ratio, and the error against it.
+- the nearest standard fan ratio, and the error against it. Nearest is by
+  proportion (0.82): the standard ratios double and halve, so 1.45 matches 2×1
+  (×1.38 away) rather than 1×1 (×1.45); before 0.82 it was by difference.
 
 It reports the arctangent in degrees **only** alongside the scale that produced
 it, because a degree value on a price chart is an artefact of the axes: change
@@ -181,7 +183,7 @@ body's own part of a turn as well as the whole turns:
 `price = (√v₀ ± s × (longitude/360° + n))²`, + up the square, − down it (0.65).
 At *s* = 2 this is `v(longitude, n)` above, unchanged; before 0.77 *s* multiplied
 only *n*, so at turn 0 it changed nothing. The page says when the result no
-longer sits at the body's degree, which is whenever *s* is not 2.
+longer sits at the body's degree, which is whenever *s* is not 2. The page's jump to the nearest turn is navigation only, and since 0.82 it looks at every body on the chart (the turn on which any of them comes nearest the close) and at any number of turns; before, it used the first body only and stopped at turn 60. The square's "value at 90° on turn n" uses this same rule, step and sign included (0.82).
 
 On the drawn square, each body is also shown at its own degree, inside the outer
 ring's cell that the ray at that degree passes through, with a key under the

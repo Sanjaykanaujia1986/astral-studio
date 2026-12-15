@@ -288,6 +288,40 @@ describe('the planetary projection', () => {
     expect((await projected(/^Rahu/)).textContent).toBe(rahu);
   });
 
+  it('reads the value at 90° by the same rule as the projection, step and sign included (0.82)', async () => {
+    const user = userEvent.setup();
+    useMoment.setState({ moment: JANUARY });
+    renderPanel();
+    await user.selectOptions(await screen.findByLabelText('Mapping'), 'square');
+    const centre = screen.getByLabelText('Centre value');
+    await user.clear(centre); await user.type(centre, '22650');
+    const step = screen.getByLabelText('Root step per turn');
+    await user.clear(step); await user.type(step, '0.5');
+    await user.selectOptions(screen.getByLabelText('+ or −'), 'minus');
+    const value = screen.getByText('Value at 90° on turn 0').nextElementSibling!;
+    // (√22650 − 0.5×(90/360 + 0))² = 22,612.4; the line used to say 22,800.7, read up by 2.
+    expect(value.textContent).toContain('22,612.391');
+    expect(value.querySelector('[data-part="angle-rule"]')!.textContent).toBe('(√22,650 − 0.5×(90°/360° + 0))²');
+  });
+
+  it('keeps the projection in a template (0.82)', async () => {
+    const user = userEvent.setup();
+    useMoment.setState({ moment: JANUARY });
+    renderPanel();
+    await user.selectOptions(await screen.findByLabelText('Mapping'), 'square');
+    const step = screen.getByLabelText('Root step per turn');
+    await user.clear(step); await user.type(step, '0.75');
+    const turn = screen.getByLabelText('Turn');
+    await user.clear(turn); await user.type(turn, '3');
+    await user.type(screen.getByLabelText('Template name'), 'proj');
+    await user.click(screen.getByRole('button', { name: 'Save current settings' }));
+    await user.selectOptions(screen.getByLabelText('Mapping'), 'linear');
+    await user.click(screen.getByRole('button', { name: 'proj' }));
+    expect(screen.getByLabelText('Mapping')).toHaveValue('square');
+    expect(screen.getByLabelText('Root step per turn')).toHaveValue(0.75);
+    expect(screen.getByLabelText('Turn')).toHaveValue(3);
+  });
+
   it('applies the number added per turn to every planet, after Turn (0.55)', async () => {
     const user = userEvent.setup();
     useMoment.setState({ moment: JANUARY });
