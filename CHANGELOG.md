@@ -2,6 +2,12 @@
 
 Newest first.
 
+## 0.87.0 — 2026-12-15
+- FIX: **Price chart keeps your place.** Switching between light and dark, Fetch all market data or a refresh of the same prices used to jump the chart back to the latest candles. Now the same dates stay in view, and a view that showed the latest candle keeps showing the latest. Another instrument or candle size still opens on the latest candles.
+- FIX: **Intraday prices stay current, and say when they were fetched.** 5-minute, 15-minute and hourly candles were fetched once and then went stale without a word. While NSE is trading (09:15 to just after 15:30 IST on a session day) they are now fetched again every 5 minutes while the tab is on screen, and once more after the close. Under the legend: "Prices fetched 15 Dec, 13:57 IST", for daily candles too.
+- FIX: **No volume for an index.** NIFTY 50, NIFTY BANK and SENSEX drew a daily volume pane from a figure Yahoo gives with no stated meaning (342.3K on 3 Aug 2026), while their 5-minute data has none. An index has no volume of its own, so none is drawn now, and the chart says so.
+- FIX: **Weekly and monthly candles read the planets on their last session.** A week's or month's planets were read at the close of its first session, while its close is from its last: from 2015 to 2026 the Sun moved 28° on average between a month's first and last session, Mars up to 22.7°. Now both are read at 15:30 IST on the last session (so far, for one still forming).
+
 ## 0.86.0 — 2026-12-15
 - CHANGED: **Daily vedha, comparison with the instrument: counts by number of hits, and a test.** The sessions are split by how many malefic grahas hit the chosen target that day (0, 1, 2, 3 or more), each with its up, down and flat days and its mean change. Days with any hit are then tested against days with none by rotating the hit days through the sessions, as the Signal study does, with the p-value's floor and a Holm correction across Methods A and B. Before, any hit on any target was set against none, which with Method B and three targets was 78% of 2024's days against 22%, and there was no test. Fewer than 30 sessions are not tested, and the panel says so.
 - FIX: **Signal study: a sign signal is read in its own zodiac.** "Planet in sign" signals now name their zodiac and are counted in it; before, every sign was read in the tropical zodiac whatever was chosen, so the Sun entered "Leo" on 23 July 2024 even in Lahiri, where it enters on 17 August. No sign signal is offered on the page yet; the labels name the zodiac when one is.

@@ -8,7 +8,7 @@
  * axis reads 09:15 for an NSE open wherever the reader is.
  */
 import { create } from 'zustand';
-import type { Bar } from '@astro/research';
+import { NSE_CALENDAR, isShut, type Bar } from '@astro/research';
 import { onPriceSourceChange, pricesFetch } from './priceSource.js';
 
 export interface Candle {
@@ -19,6 +19,11 @@ export interface Candle {
   readonly low: number;
   readonly close: number;
   readonly volume?: number;
+  /**
+   * A week's or a month's last day in the data (0.87), where its close is
+   * from and its planets are read. Absent for a single day or an intraday bar.
+   */
+  readonly end?: string;
 }
 
 export const TIMEFRAMES = ['5m', '15m', '1h', '1D', '1W', '1M'] as const;
@@ -80,7 +85,12 @@ export function aggregate(candles: readonly Candle[], key: (time: string) => str
     const last = out[out.length - 1];
     if (last && g === k) {
       const volume = last.volume !== undefined || c.volume !== undefined ? (last.volume ?? 0) + (c.volume ?? 0) : undefined;
-      out[out.length - 1] = { time: last.time, open: last.open, close: c.close, high: Math.max(last.high, c.high), low: Math.min(last.low, c.low), ...(volume !== undefined ? { volume } : {}) };
+      out[out.length - 1] = {
+        time: last.time, open: last.open, close: c.close, high: Math.max(last.high, c.high), low: Math.min(last.low, c.low),
+        ...(volume !== undefined ? { volume } : {}),
+        // Days grouped into a week or a month remember their last day (0.87).
+        ...(last.time.length === 10 ? { end: c.end ?? c.time } : {}),
+      };
     } else {
       out.push(c);
       k = g;
@@ -134,12 +144,14 @@ export const STEP_HOURS: Readonly<Record<Timeframe, number>> = { '5m': 5 / 60, '
 
 /**
  * The Julian day (UT) a candle's planets are read at (0.71). An intraday
- * candle at its start on the exchange's clock; a day or longer at 15:30 on its
- * first day, the NSE and BSE close. Both exchanges keep India Standard Time,
- * UTC+5:30 with no summer time, so the offset is fixed.
+ * candle at its start on the exchange's clock; a day at 15:30, the NSE and BSE
+ * close; a week or a month at 15:30 on its last day (0.87), where its close
+ * is from: on its first day, a month's Sun was 28° short of the close on
+ * average. Both exchanges keep India Standard Time, UTC+5:30 with no summer
+ * time, so the offset is fixed.
  */
 export function candleJd(c: Candle): number {
-  const clock = c.time.length > 10 ? c.time : `${c.time} 15:30`;
+  const clock = c.time.length > 10 ? c.time : `${c.end ?? c.time} 15:30`;
   return clockSeconds(clock) / 86_400 + 2_440_587.5 - 5.5 / 24;
 }
 
@@ -187,3 +199,33 @@ export const useCandles = create<State>((set, get) => ({
 
 // A new price source or token: the next look fetches again (0.73).
 onPriceSourceChange(() => useCandles.setState({ data: {}, errors: {} }));
+
+/** Minutes after 15:30 IST that one more fetch is made, so the session's last candle is complete. */
+const AFTER_CLOSE_MIN = 10;
+
+/**
+ * Whether intraday prices can still change (0.87): an NSE session day by the
+ * calendar, from 09:15 IST to a few minutes after the 15:30 close.
+ */
+export function nseTrading(nowMs: number): boolean {
+  const ist = new Date(nowMs + 5.5 * 3_600_000).toISOString();
+  const minutes = Number(ist.slice(11, 13)) * 60 + Number(ist.slice(14, 16));
+  return !isShut(NSE_CALENDAR, ist.slice(0, 10)) && minutes >= 9 * 60 + 15 && minutes <= 15 * 60 + 30 + AFTER_CLOSE_MIN;
+}
+
+/**
+ * The candles in view kept across new data for the same instrument and candle
+ * size (0.87): the range moved by however many candles came or went before
+ * the first one in view, so the same dates stay on screen; a view showing the
+ * latest candle keeps showing the latest. Null when the first candle in view
+ * is not in the new data, and the view starts again at the latest.
+ */
+export function keptRange(before: readonly Candle[], after: readonly Candle[], range: { from: number; to: number }): { from: number; to: number } | null {
+  if (before.length === 0 || after.length === 0) return null;
+  const i = Math.min(before.length - 1, Math.max(0, Math.round(range.from)));
+  const j = after.findIndex((c) => c.time === before[i]!.time);
+  if (j < 0) return null;
+  // The latest candle was in view: keep following the latest, as a chart left open in a session does.
+  const shift = range.to >= before.length - 1 ? after.length - before.length : j - i;
+  return { from: range.from + shift, to: range.to + shift };
+}

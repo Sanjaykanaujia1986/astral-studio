@@ -4,7 +4,7 @@
  * the cut where a line passes 0°/360°.
  */
 import { describe, expect, it } from 'vitest';
-import { STEP_HOURS, candleJd } from '../src/state/candles.js';
+import { STEP_HOURS, candleJd, candlesFor } from '../src/state/candles.js';
 import { HIDDEN, PLANET_IDS, degreeLabel, degreeLineData, tooFast } from '../src/components/finastro/planetLines.js';
 
 const jan2026 = 2461041.5; // 2026-01-01 00:00 UTC
@@ -14,9 +14,20 @@ describe('the moment of a candle (0.71)', () => {
     const c = { time: '2026-01-01 09:15', open: 1, high: 1, low: 1, close: 1 };
     expect(candleJd(c)).toBeCloseTo(jan2026 + 3.75 / 24, 9);
   });
-  it('reads a day, a week or a month at 15:30 IST on its first day, the close', () => {
+  it('reads a day at 15:30 IST, the close', () => {
     const c = { time: '2026-01-01', open: 1, high: 1, low: 1, close: 1 };
     expect(candleJd(c)).toBeCloseTo(jan2026 + 10 / 24, 9);
+  });
+  it('reads a week or a month at 15:30 IST on its last day, where its close is from (0.87)', () => {
+    const days = ['2026-01-01', '2026-01-02', '2026-01-05', '2026-01-30'].map((time) => ({ time, open: 1, high: 1, low: 1, close: 1 }));
+    const [month] = candlesFor('1M', days);
+    expect(month!.time).toBe('2026-01-01');
+    expect(month!.end).toBe('2026-01-30');
+    expect(candleJd(month!)).toBeCloseTo(jan2026 + 29 + 10 / 24, 9);
+    const weeks = candlesFor('1W', days);
+    expect(weeks.map((w) => [w.time, w.end])).toEqual([['2026-01-01', '2026-01-02'], ['2026-01-05', undefined], ['2026-01-30', undefined]]);
+    // A week of one session is read on that day.
+    expect(candleJd(weeks[1]!)).toBeCloseTo(jan2026 + 4 + 10 / 24, 9);
   });
 });
 

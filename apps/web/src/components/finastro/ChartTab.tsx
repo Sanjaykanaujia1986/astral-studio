@@ -22,7 +22,7 @@ import { useMoment } from '../../state/moment.js';
 import { useSticky } from '../../state/sticky.js';
 import { usePriceSource } from '../../state/priceSource.js';
 import { daysInView, useChartLink } from '../../state/chartLink.js';
-import { candleJd, candlesFor, clockSeconds, dailyCandles, SOURCE, STEP_HOURS, TIMEFRAMES, useCandles, type Candle, type Timeframe } from '../../state/candles.js';
+import { candleJd, candlesFor, clockSeconds, dailyCandles, keptRange, nseTrading, SOURCE, STEP_HOURS, TIMEFRAMES, useCandles, type Candle, type Timeframe } from '../../state/candles.js';
 import { useJy } from '../vedic/shared.js';
 import { GRAHAS, LINE, PLANET_IDS, SLOW, tooFast, type PlanetId } from './planetLines.js';
 import { MAX_HARMONICS, PlanetOverlay, SignScaleLabels, nearestLevel, type DrawAs } from './planetOverlay.js';
@@ -31,6 +31,8 @@ import { BUTTON, CARD, TD, TH } from './shared.js';
 
 /** Candles in view when a chart opens: about two sessions of 5-minute candles, a year of days. */
 const IN_VIEW: Readonly<Record<Timeframe, number>> = { '5m': 150, '15m': 130, '1h': 140, '1D': 250, '1W': 160, '1M': 240 };
+/** How old intraday prices may get while NSE is trading before they are fetched again (0.87). */
+const REFRESH_MS = 5 * 60_000;
 
 /** A CSS colour (a theme variable's value) as the rgb() or hex form the chart library reads. */
 /** No planets: the overlay switched off. */
@@ -106,10 +108,30 @@ export function ChartTab(): JSX.Element {
     () => candlesFor(tf, intraday ? intra?.candles ?? [] : dailyCandles(daily?.series.bars ?? [])),
     [tf, intraday, intra, daily],
   );
-  const hasVolume = candles.some((c) => (c.volume ?? 0) > 0);
+  // An index has no volume of its own (0.87): the figure a source gives for one is not drawn.
+  const indexNoVolume = instrumentById(pick)?.hasVolume === false;
+  const hasVolume = !indexNoVolume && candles.some((c) => (c.volume ?? 0) > 0);
+
+  /*
+   * Intraday prices while NSE is trading (0.87): fetched again every five
+   * minutes while this tab is on screen, and once more just after the close.
+   * They used to be fetched once and then go stale without a word.
+   */
+  useEffect(() => {
+    if (!intraday) return undefined;
+    const tick = (): void => {
+      if (document.visibilityState !== 'visible' || !nseTrading(Date.now())) return;
+      const at = useCandles.getState().data[`${symbol}|${source}`]?.at ?? 0;
+      if (Date.now() - at >= REFRESH_MS) void fetchIntra(symbol, source, true);
+    };
+    const timer = setInterval(tick, 30_000);
+    return () => clearInterval(timer);
+  }, [intraday, symbol, source, fetchIntra]);
+  const fetchedAt = intraday ? intra?.at ?? null : daily?.origin === 'provider' ? Date.parse(daily.importedAt) : null;
 
   // The planets at every candle (0.71), worked out in slices so the page stays responsive.
-  const posKey = JSON.stringify([key, tf, candles.length, candles[0]?.time, candles[candles.length - 1]?.time, moment.settings.zodiac, moment.settings.nodeType]);
+  // The last candle's end too: a week or month still forming gains days, and its planets move with its last day (0.87).
+  const posKey = JSON.stringify([key, tf, candles.length, candles[0]?.time, candles[candles.length - 1]?.time, candles[candles.length - 1]?.end, moment.settings.zodiac, moment.settings.nodeType]);
   const [positions, setPositions] = useState<Positions | null>(null);
   const [posFailed, setPosFailed] = useState(false);
   const wantPlanets = planets.length > 0;
@@ -157,6 +179,8 @@ export function ChartTab(): JSX.Element {
   const [hover, setHover] = useState<number | null>(null);
   /** The stock and candle size the price scale was last fitted for. */
   const fittedFor = useRef('');
+  /** The candles last drawn and what they were for, so new data for the same view keeps the reader's place (0.87). */
+  const drawnRef = useRef<{ view: string; candles: readonly Candle[] }>({ view: '', candles: [] });
   const candlesRef = useRef<readonly Candle[]>([]);
   candlesRef.current = candles;
   const viewRef = useRef({ tf, label: '' });
@@ -268,6 +292,12 @@ export function ChartTab(): JSX.Element {
   useEffect(() => {
     const c = chartRef.current;
     if (!c) return;
+    // Before the new data: what was in view, for the same instrument and candle size.
+    const view = `${key}|${tf}`;
+    const was = drawnRef.current;
+    const inView = c.chart.timeScale().getVisibleLogicalRange();
+    const kept = was.view === view && inView ? keptRange(was.candles, candles, inView) : null;
+    drawnRef.current = { view, candles };
     c.chart.applyOptions({ timeScale: { timeVisible: intraday } });
     c.price.setData(candles.map((x) => ({ time: chartTime(x, intraday), open: x.open, high: x.high, low: x.low, close: x.close })));
     const up = cssColour('--as-success-ink', '#15803d'); const down = cssColour('--as-danger-ink', '#b91c1c');
@@ -276,7 +306,12 @@ export function ChartTab(): JSX.Element {
     // cannot add a pane back once the left scale is shown.
     c.volume.setData(hasVolume ? candles.map((x) => ({ time: chartTime(x, intraday), value: x.volume ?? 0, color: tint(x.close >= x.open ? up : down) })) : []);
     c.chart.panes()[1]?.setStretchFactor(hasVolume ? 1 : 0.001);
-    if (candles.length > 0) c.chart.timeScale().setVisibleLogicalRange({ from: Math.max(0, candles.length - IN_VIEW[tf]), to: candles.length + 7 });
+    /*
+     * Another instrument or candle size opens on the latest candles. The same one with new data (a refresh,
+     * Fetch all market data) or a change of theme keeps the reader's place (0.87): both used to jump back.
+     */
+    if (kept) c.chart.timeScale().setVisibleLogicalRange(kept);
+    else if (candles.length > 0) c.chart.timeScale().setVisibleLogicalRange({ from: Math.max(0, candles.length - IN_VIEW[tf]), to: candles.length + 7 });
     // A price scale dragged or zoomed by hand stops fitting itself, and kept the last stock's range for the
     // next one (0.75: TCS drawn on INFY's 1,100 to 1,900). Another stock or candle size fits afresh.
     const shownAs = `${key}|${tf}|scale-fit`;
@@ -286,7 +321,7 @@ export function ChartTab(): JSX.Element {
       c.chart.priceScale('left').applyOptions({ autoScale: true });
     }
     setHover(null);
-  }, [candles, intraday, hasVolume, tf, mode]);
+  }, [candles, intraday, hasVolume, tf, mode]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // The legend: the candle under the pointer, else the latest.
   const shownAt = hover ?? (candles.length > 0 ? candles.length - 1 : null);
@@ -436,13 +471,19 @@ export function ChartTab(): JSX.Element {
             ))}
           </div>
         ) : null}
+        {fetchedAt !== null && Number.isFinite(fetchedAt) && candles.length > 0 ? (
+          <p className="text-xs as-text-muted" data-part="fetched-at">
+            {t('fa.ch.fetchedAt', { when: d(new Date(fetchedAt).toISOString(), { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }) })}{' '}
+            {intraday ? t('fa.ch.autoRefresh') : t('fa.ch.dailyRefresh')}
+          </p>
+        ) : null}
         {error ? <p role="alert" className="text-sm text-red-700 dark:text-red-400">{t(`provider.error.${error}` as MessageKey)}</p> : null}
         <div className="relative">
           <div ref={host} role="img" aria-label={summary} className="h-[380px] w-full sm:h-[520px]" />
           {busy && candles.length === 0 ? <p role="status" className="absolute left-3 top-3 text-sm as-text-muted">{t('fa.ch.loading')}</p> : null}
           {!busy && !error && candles.length === 0 ? <p className="absolute left-3 top-3 text-sm as-text-muted">{t('fa.ch.empty', { code })}</p> : null}
         </div>
-        <p className="text-xs as-text-muted">{priceSource === 'indmoney' && hasToken && !priceFallback ? t('fa.ch.sourceInd') : t(`fa.ch.source.${source}` as MessageKey)} {t('fa.ch.how')}</p>
+        <p className="text-xs as-text-muted">{priceSource === 'indmoney' && hasToken && !priceFallback ? t('fa.ch.sourceInd') : t(`fa.ch.source.${source}` as MessageKey)} {indexNoVolume ? `${t('fa.ch.indexNoVolume')} ` : ''}{t('fa.ch.how')}</p>
         {drawn.length > 0 ? (
           <p className="text-xs as-text-muted">
             {t(intraday ? 'fa.ch.planetsWhen.intraday' : 'fa.ch.planetsWhen.daily', { zodiac: zodiacText, node: t(`nodeType.${moment.settings.nodeType}` as MessageKey) })}{' '}

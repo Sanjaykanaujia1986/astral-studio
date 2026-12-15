@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import {
-  aggregate, candlesFor, clockSeconds, dailyCandles, monthOf, parseCandlesCsv, quarterHour, snapIntraday, SOURCE, weekOf, type Candle,
+  aggregate, candlesFor, clockSeconds, dailyCandles, keptRange, monthOf, nseTrading, parseCandlesCsv, quarterHour, snapIntraday, SOURCE, weekOf, type Candle,
 } from '../src/state/candles.js';
 
 const CSV = [
@@ -69,5 +69,37 @@ describe('grouping into longer candles (0.69)', () => {
   it('reads intraday times as UTC so the axis shows the exchange clock, and knows each timeframe\'s source', () => {
     expect(new Date(clockSeconds('2026-10-08 09:15') * 1000).toISOString()).toBe('2026-10-08T09:15:00.000Z');
     expect(SOURCE).toEqual({ '5m': '5m', '15m': '5m', '1h': '1h', '1D': '1d', '1W': '1d', '1M': '1d' });
+  });
+});
+
+describe('keeping the reader\'s place across new data (0.87)', () => {
+  const bar = (time: string) => ({ time, open: 1, high: 1, low: 1, close: 1 });
+  const days = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, k) => bar(`2026-10-${String(from + k).padStart(2, '0')}`));
+  it('keeps the same dates when the start of the window moves on', () => {
+    // Days 1-20 then 4-21: the 6th to the 10th were in view (indices 5 to 9), now at 2 to 6.
+    expect(keptRange(days(1, 20), days(4, 21), { from: 5, to: 9 })).toEqual({ from: 2, to: 6 });
+    // The same data again, as on a change of theme: nothing moves.
+    expect(keptRange(days(1, 20), days(1, 20), { from: 5, to: 9 })).toEqual({ from: 5, to: 9 });
+  });
+  it('keeps following the latest candle when it was in view', () => {
+    expect(keptRange(days(1, 20), days(1, 22), { from: 10, to: 27 })).toEqual({ from: 12, to: 29 });
+  });
+  it('starts again when the first candle in view is gone', () => {
+    expect(keptRange(days(1, 20), days(10, 25), { from: 2, to: 8 })).toBeNull();
+    expect(keptRange([], days(1, 3), { from: 0, to: 2 })).toBeNull();
+  });
+});
+
+describe('whether intraday prices can still change (0.87)', () => {
+  const at = (iso: string) => Date.parse(iso);
+  it('is true on an NSE session day from 09:15 to just after 15:30 IST', () => {
+    expect(nseTrading(at('2026-12-15T03:44:00Z'))).toBe(false); // 09:14 IST, a Tuesday
+    expect(nseTrading(at('2026-12-15T03:45:00Z'))).toBe(true); // 09:15
+    expect(nseTrading(at('2026-12-15T10:05:00Z'))).toBe(true); // 15:35
+    expect(nseTrading(at('2026-12-15T10:15:00Z'))).toBe(false); // 15:45
+  });
+  it('is false on a weekend and an NSE holiday', () => {
+    expect(nseTrading(at('2026-12-13T06:00:00Z'))).toBe(false); // a Sunday
+    expect(nseTrading(at('2026-12-25T06:00:00Z'))).toBe(false); // Christmas
   });
 });

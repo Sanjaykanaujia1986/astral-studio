@@ -239,6 +239,13 @@ drawn rather than one chosen, so nothing is picked after the fact; the legend
 gives each body's level nearest the close. Too small a *u* for the prices in
 view (over 240 repeats a body) draws nothing and says why.
 
+Each candle's planets are read at one instant: an intraday candle at its start
+on the exchange's clock, a day at the 15:30 IST close, and since 0.87 a week or
+a month at 15:30 on its last session, where its close is from. Until 0.87 a
+week or month was read on its first day: from 2015 to 2026 the Sun moved 28°
+on average between a month's first and last session, which is 28 × *u* in
+price lines.
+
 Longitudes come from `@astro/engine`, so they carry the same verified ephemeris,
 the same zodiac setting and the same fingerprint as every other number in the
 product. Whether the longitude is tropical or sidereal is the chart's setting
