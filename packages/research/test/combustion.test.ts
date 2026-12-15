@@ -12,7 +12,7 @@ import { existsSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import native from 'sweph';
-import { SwissEphWasmProvider, julianDay, norm180 } from '@astro/engine';
+import { SwissEphWasmProvider, julianDay, norm180, resolveCivilTime } from '@astro/engine';
 import {
   VENUS_COMBUSTION_V1, VENUS_COMBUSTION_CLASSICAL, validatePreset, bandFor, combustionEpisodes, sampleCombustion,
   skyDistance, episodeCrossings,
@@ -22,7 +22,7 @@ import {
   episodeObservations, dailyStateObservations, sweepOrbs, sweepCandidates, dailySampleJds, episodeSweepCandidates, inEpisodeDates,
 } from '../src/combustion/study.js';
 import { deriveChartFacts } from '../src/chartFacts.js';
-import { CHART_RECORDS, MISSING_RECORDS, INSTRUMENTS, validateRecord } from '../src/instruments.js';
+import { CHART_RECORDS, MISSING_RECORDS, INSTRUMENTS, validateRecord, recordWarnings, type ChartRecord } from '../src/instruments.js';
 
 const EPHE = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'engine', 'ephe');
 const HAVE_ORACLE = existsSync(join(EPHE, 'sepl_18.se1'));
@@ -314,6 +314,73 @@ describe('chart records', () => {
     expect(rel[1]!.source).toMatch(/Annual Report 1976-77/);
     expect(MISSING_RECORDS).toEqual([]);
   });
+  it('reads nakṣatras in Lahiri when the settings are tropical, and says so (0.95)', () => {
+    for (const rec of CHART_RECORDS) {
+      const lahiri = deriveChartFacts(provider, rec, settings);
+      const tropical = deriveChartFacts(provider, rec, { ...settings, zodiac: { kind: 'tropical' } });
+      expect(tropical.siderealSubstituted).toBe(true);
+      expect(lahiri.siderealSubstituted).toBe(false);
+      expect([tropical.moon.nakshatra, tropical.moon.pada]).toEqual([lahiri.moon.nakshatra, lahiri.moon.pada]);
+      expect(tropical.settings.zodiac).toEqual({ kind: 'sidereal', ayanamsha: 'lahiri' });
+    }
+  });
+
+  it('tells which of sign, nakṣatra and pāda a date-only Moon keeps all day (0.95)', () => {
+    const byId = (id: string) => deriveChartFacts(provider, CHART_RECORDS.find((r) => r.id === id)!, settings).moon;
+    for (const id of ['nifty50-base', 'sensex-launch', 'reliance-incorporation', 'reliance-listing']) {
+      const m = byId(id);
+      expect(m.day).not.toBeNull();
+      // 12-14° a day: never the same pāda all day, and here never the same nakṣatra.
+      expect(m.padaCertainForDay).toBe(false);
+      expect(m.certainForDay).toBe(false);
+      expect(Math.floor(m.day!.from / 30) === Math.floor(m.day!.to / 30)).toBe(m.signCertainForDay);
+    }
+    // Two of them change sign during the day.
+    expect(byId('nifty50-base').signCertainForDay).toBe(false);
+    expect(byId('reliance-listing').signCertainForDay).toBe(false);
+    expect(byId('sensex-launch').signCertainForDay).toBe(true);
+  });
+
+  it('shows how long a timed ascendant keeps its sign, and the Moon its nakṣatra and pāda (0.95)', () => {
+    const rec = CHART_RECORDS.find((r) => r.id === 'nifty50-launch-provisional')!;
+    const f = deriveChartFacts(provider, rec, settings);
+    const asc = (jd: number) => Math.floor(provider.houses(jd, rec.place.latitude, rec.place.longitude, 'wholeSign', { zodiac: settings.zodiac }).ascendant / 30);
+    const h = f.ascendant!.holds;
+    expect(h.fromJd!).toBeLessThan(f.jd!);
+    expect(h.toJd!).toBeGreaterThan(f.jd!);
+    // 10:00 is barely inside Gemini: it entered about 20 minutes before.
+    expect((f.jd! - h.fromJd!) * 1440).toBeGreaterThan(10);
+    expect((f.jd! - h.fromJd!) * 1440).toBeLessThan(40);
+    expect((h.toJd! - h.fromJd!) * 24).toBeGreaterThan(1);
+    expect((h.toJd! - h.fromJd!) * 24).toBeLessThan(3);
+    const minute = 1 / 1440;
+    expect(asc(h.fromJd! - minute)).not.toBe(asc(f.jd!));
+    expect(asc(h.fromJd! + minute)).toBe(asc(f.jd!));
+    expect(asc(h.toJd! + minute)).not.toBe(asc(f.jd!));
+    const p = f.moon.padaHolds!;
+    expect(p.fromJd!).toBeLessThan(f.jd!);
+    expect(p.toJd!).toBeGreaterThan(f.jd!);
+    expect((p.toJd! - p.fromJd!) * 24).toBeLessThan(8);
+    expect(f.moon.nakshatraHolds!.toJd! - f.moon.nakshatraHolds!.fromJd!).toBeGreaterThan(p.toJd! - p.fromJd!);
+  });
+
+  it('takes a date-only day to the next local midnight, 23 hours on a clock change (0.95)', () => {
+    const rec: ChartRecord = { id: 'x', instrumentId: 'gold', kind: 'listing', date: '2026-03-08', timeCertainty: 'date-only', place: { label: 'New York', latitude: 40.71, longitude: -74.0 }, timeZone: 'America/New_York', source: 'test' };
+    const m = deriveChartFacts(provider, rec, settings).moon;
+    const end = resolveCivilTime({ year: 2026, month: 3, day: 9 }, { hour: 0, minute: 0, second: 0 }, 'America/New_York').jdUT;
+    expect(m.day!.to).toBeCloseTo(provider.calc(end - 1e-6, 'moon', { zodiac: settings.zodiac }).longitude, 6);
+  });
+
+  it('refuses an impossible date and questions a zone far from the place (0.95)', () => {
+    const rec = { ...CHART_RECORDS.find((r) => r.id === 'reliance-listing')! };
+    expect(validateRecord({ ...rec, date: '2026-02-30' })).toContain('BAD_DATE');
+    expect(validateRecord({ ...rec, date: '2024-02-29' })).toEqual([]);
+    expect(recordWarnings(rec)).toEqual([]);
+    expect(recordWarnings({ ...rec, timeZone: 'America/New_York' })).toEqual(['ZONE_FAR_FROM_PLACE']);
+    expect(recordWarnings({ ...rec, place: { label: 'Kiritimati', latitude: 1.87, longitude: -157.4 }, timeZone: 'Pacific/Kiritimati', date: '2020-01-01' })).toEqual([]);
+    expect(recordWarnings({ ...rec, place: { label: 'Kashgar', latitude: 39.47, longitude: 75.99 }, timeZone: 'Asia/Shanghai' })).toEqual([]);
+  });
+
   it('offers roll-free ETF series beside the COMEX continuous futures', () => {
     for (const id of ['goldbees', 'silverbees']) expect(INSTRUMENTS.find((i) => i.id === id)).toMatchObject({ priceBasis: 'etf-units', currency: 'INR' });
     for (const id of ['gold', 'silver']) expect(INSTRUMENTS.find((i) => i.id === id)!.contract).toMatch(/cannot be reconstructed/);

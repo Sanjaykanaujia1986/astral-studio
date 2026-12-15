@@ -21,6 +21,7 @@
  * then reported uncertain or unavailable, never computed from an invented
  * time. When a noon convention is used it is named on every result.
  */
+import { resolveCivilTime, julianDay } from '@astro/engine';
 import type { ExchangeCalendar } from './market/calendar.js';
 import { NSE_CALENDAR, BSE_CALENDAR, COMEX_CALENDAR } from './market/calendar.js';
 import type { Bar } from './market/csv.js';
@@ -360,7 +361,8 @@ export type RecordProblem = 'BAD_DATE' | 'BAD_TIME' | 'TIME_WITHOUT_CERTAINTY' |
 /** Problems with a user-entered record; empty when it can be used. */
 export function validateRecord(r: ChartRecord): RecordProblem[] {
   const out: RecordProblem[] = [];
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(r.date) || Number.isNaN(Date.parse(`${r.date}T00:00:00Z`))) out.push('BAD_DATE');
+  // Round-tripped: Date.parse rolls 30 February into March (0.95).
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(r.date) || Number.isNaN(Date.parse(`${r.date}T00:00:00Z`)) || new Date(`${r.date}T00:00:00Z`).toISOString().slice(0, 10) !== r.date) out.push('BAD_DATE');
   if (r.time !== undefined && !/^([01]\d|2[0-3]):[0-5]\d$/.test(r.time)) out.push('BAD_TIME');
   if (r.time !== undefined && r.timeCertainty === 'date-only') out.push('TIME_WITHOUT_CERTAINTY');
   if (r.time === undefined && r.timeCertainty !== 'date-only') out.push('CERTAINTY_WITHOUT_TIME');
@@ -368,3 +370,28 @@ export function validateRecord(r: ChartRecord): RecordProblem[] {
   if (!(Math.abs(r.place.latitude) <= 90 && Math.abs(r.place.longitude) <= 180)) out.push('BAD_PLACE');
   return out;
 }
+
+export type RecordWarning = 'ZONE_FAR_FROM_PLACE';
+
+/** How far a zone's clock may sit from the place's mean solar time before it is questioned: wider than any real zone's lead. */
+const ZONE_SLACK_HOURS = 3.5;
+
+/**
+ * Things worth a second look that do not make a record unusable (0.95): a
+ * time zone whose clock on that date is more than 3½ hours from the place's
+ * own solar time (its longitude ÷ 15), say Mumbai entered with
+ * America/New_York. The difference is taken round the clock, so a zone
+ * across the date line is not flagged for that alone.
+ */
+export function recordWarnings(r: ChartRecord): RecordWarning[] {
+  if (validateRecord(r).length) return [];
+  const [y, m, d] = r.date.split('-').map(Number);
+  let offsetHours: number;
+  try {
+    const jdUT = resolveCivilTime({ year: y!, month: m!, day: d! }, { hour: 12, minute: 0, second: 0 }, r.timeZone, { onNonexistent: 'shift-forward' }).jdUT;
+    offsetHours = (julianDay({ year: y!, month: m!, day: d! }, 12) - jdUT) * 24;
+  } catch { return []; }
+  const diff = Math.abs(((offsetHours - r.place.longitude / 15) % 24 + 36) % 24 - 12);
+  return diff > ZONE_SLACK_HOURS ? ['ZONE_FAR_FROM_PLACE'] : [];
+}
+

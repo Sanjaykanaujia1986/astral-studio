@@ -228,6 +228,7 @@ if (bundle) {
     ['market diary: closed days named, full exports (0.92)', 'diary-closed'],
     ['vedha: sidereal, never-pierced targets, clean baseline, one correction (0.93)', 'vedha-never-pierced'],
     ['venus: true distance in the sky, close sampling, full and episode sweeps (0.94)', 'venus-distances'],
+    ['charts: sidereal nakṣatras, day ranges, hold times, unique own records (0.95)', 'asc-holds'],
     // AGPL §13: the source offer must reach the served bundle, not just the repo.
     ['licence notice', 'Affero'],
   ]) {

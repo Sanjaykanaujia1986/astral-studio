@@ -5,9 +5,12 @@
  * futures roll), every chart record proposed for it with its source and how
  * certain its time is, and what can honestly be derived from each under the
  * chosen settings. A date-only record gets no ascendant and a noon Moon named
- * as a convention. Reliance's incorporation and listing charts are compared
- * side by side; the listing record is missing until someone supplies an
- * exchange record, and the screen says so instead of inventing one.
+ * as a convention, with what the Moon keeps all day (sign, nakṣatra, pāda)
+ * told apart from what it changes; a record with a time shows how long its
+ * ascendant sign and the Moon's nakṣatra and pāda hold around it (0.95).
+ * Nakṣatras are sidereal, so a tropical moment is read in Lahiri here.
+ * Reliance's incorporation (1973) and Bombay listing (1978) charts are
+ * compared side by side.
  *
  * Since 0.46 any stock of an NSE index (NIFTY 50 to NIFTY 500) can be added
  * from NSE's own list; it then works as an instrument in every tab, with its
@@ -15,15 +18,15 @@
  */
 import { useEffect, useMemo, useState, type JSX } from 'react';
 import {
-  MISSING_RECORDS, chartRecordsFor, validateRecord, deriveChartFacts, instrumentById, listInstruments, builtInForNseSymbol,
-  type ChartRecord, type ChartFacts, type ChartKind, type TimeCertainty, type NseStock,
+  MISSING_RECORDS, chartRecordsFor, validateRecord, recordWarnings, deriveChartFacts, instrumentById, listInstruments, builtInForNseSymbol,
+  type ChartRecord, type ChartFacts, type ChartKind, type TimeCertainty, type NseStock, type Hold,
 } from '@astro/research';
 import { useTranslator, type MessageKey } from '@astro/i18n';
 import { getProvider } from '../../lib/engine.js';
 import { useJy } from '../vedic/shared.js';
 import { useStocks, NSE_LIST_IDS, type NseListId } from '../../state/stocks.js';
 import { useMoment } from '../../state/moment.js';
-import { DatasetCard, FIELD, BUTTON, TH, TD, CARD } from './shared.js';
+import { DatasetCard, FIELD, BUTTON, TH, TD, CARD, msOfJd } from './shared.js';
 
 const KINDS: readonly ChartKind[] = ['incorporation', 'ipo', 'listing', 'first-trade', 'index-launch', 'index-base-date'];
 /** Matches shown at once; the search narrows the rest. */
@@ -70,6 +73,7 @@ export function InstrumentsTab(): JSX.Element {
       <section className={CARD} aria-labelledby="inst-charts">
         <h3 id="inst-charts" className="font-semibold">{t('fa.charts')}</h3>
         <p className="text-xs as-text-muted">{t('fa.charts.note')} {t('fa.charts.momentNote')}</p>
+        {settings.zodiac.kind === 'tropical' ? <p role="status" className="text-xs" data-part="charts-tropical">{t('fa.charts.tropicalNote')}</p> : null}
         <RecordsTable records={records} facts={facts} own={own} onRemove={(id) => { setRemovedRecord(own.find((r) => r.id === id) ?? null); removeOwn(id); }} />
         {removedRecord ? (
           <p role="status" className="flex flex-wrap items-center gap-x-2 text-sm">
@@ -90,7 +94,7 @@ export function InstrumentsTab(): JSX.Element {
 
       <section className={CARD} aria-labelledby="inst-add">
         <h3 id="inst-add" className="font-semibold">{t('fa.charts.add')}</h3>
-        <AddRecord onAdd={addOwn} instruments={instruments} />
+        <AddRecord onAdd={addOwn} instruments={instruments} own={own} />
       </section>
     </div>
   );
@@ -98,7 +102,6 @@ export function InstrumentsTab(): JSX.Element {
 
 function RecordsTable({ records, facts, own, onRemove }: { records: readonly ChartRecord[]; facts: Record<string, ChartFacts | string>; own: readonly ChartRecord[]; onRemove: (id: string) => void }): JSX.Element {
   const { t } = useTranslator();
-  const { rn, nak, signDms } = useJy();
   return (
     <div className="overflow-x-auto">
       <table className="min-w-full text-sm">
@@ -118,11 +121,8 @@ function RecordsTable({ records, facts, own, onRemove }: { records: readonly Cha
                 <td className={TD}>{r.date}{r.time ? ` ${r.time}` : ''} <span className="as-text-muted">{r.timeZone}</span></td>
                 <td className={TD}>{t(`fa.certainty.${r.timeCertainty}` as MessageKey)}</td>
                 <td className={`${TD} whitespace-normal`}>{r.place.label}</td>
-                <td className={`${TD} whitespace-normal`}>
-                  {ok ? <>{signDms(ok.moon.longitude)} · {nak(ok.moon.nakshatra)} {ok.moon.pada}<br />
-                    <span className="text-xs as-text-muted">{t(`fa.fact.${ok.moon.status}` as MessageKey)}{ok.moon.status === 'noon-convention' ? ` · ${t(ok.moon.certainForDay ? 'fa.fact.certainForDay' : 'fa.fact.changesDuringDay')}` : ''}</span></> : typeof f === 'string' ? f : '…'}
-                </td>
-                <td className={TD}>{ok ? (ok.ascendant ? <>{rn(Math.floor(ok.ascendant.longitude / 30))}<br /><span className="text-xs as-text-muted">{t(`fa.fact.${ok.ascendant.status}` as MessageKey)}</span></> : t('fa.fact.unavailable')) : '…'}</td>
+                <td className={`${TD} whitespace-normal`}>{ok ? <MoonFacts f={ok} /> : typeof f === 'string' ? f : '…'}</td>
+                <td className={`${TD} whitespace-normal`}>{ok ? <AscendantFacts f={ok} /> : '…'}</td>
                 <td className={`${TD} whitespace-normal text-xs max-w-[22rem]`}>{r.source}{r.note ? ` ${r.note}` : ''}</td>
                 <td className={TD}>{own.some((o) => o.id === r.id) ? <button type="button" className={BUTTON} onClick={() => onRemove(r.id)}>{t('fa.remove')}</button> : null}</td>
               </tr>
@@ -134,9 +134,70 @@ function RecordsTable({ records, facts, own, onRemove }: { records: readonly Cha
   );
 }
 
+/** HH:MM on the record's own clock, with the date when it is another day. */
+function useHoldTime(): (jd: number | null, r: ChartRecord) => string {
+  const { t } = useTranslator();
+  return (jd, r) => {
+    if (jd === null) return t('fa.fact.beyond');
+    const parts = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: r.timeZone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+      .formatToParts(new Date(msOfJd(jd))).map((x) => [x.type, x.value]));
+    const date = `${parts.year}-${parts.month}-${parts.day}`;
+    return `${date === r.date ? '' : `${date} `}${parts.hour}:${parts.minute}`;
+  };
+}
+
+/**
+ * The Moon of a chart record (0.95). Date only: the noon value named as a
+ * convention, the Moon at the day's two ends, and which of sign, nakṣatra and
+ * pāda it kept all day. With a time: the value, and how long the nakṣatra
+ * and pāda hold around that time.
+ */
+function MoonFacts({ f }: { f: ChartFacts }): JSX.Element {
+  const { t } = useTranslator();
+  const { rn, nak, signDms } = useJy();
+  const at = useHoldTime();
+  const m = f.moon;
+  const span = (what: string, h: Hold | null): string => (h ? t('fa.fact.holds', { what, from: at(h.fromJd, f.record), to: at(h.toJd, f.record) }) : '');
+  if (m.day) {
+    const kept = (['sign', 'nakshatra', 'pada'] as const).filter((k) => (k === 'sign' ? m.signCertainForDay : k === 'nakshatra' ? m.certainForDay : m.padaCertainForDay));
+    const changed = (['sign', 'nakshatra', 'pada'] as const).filter((k) => !kept.includes(k));
+    const list = (ks: readonly string[]): string => ks.map((k) => t(`fa.fact.part.${k}` as MessageKey)).join(', ');
+    return (
+      <span data-part="moon-day">
+        {rn(Math.floor(m.longitude / 30))} · {nak(m.nakshatra)} {m.pada}
+        <span className="block text-xs as-text-muted">{t('fa.fact.noon-convention')} · {t('fa.fact.dayRange', { from: signDms(m.day.from), to: signDms(m.day.to) })}</span>
+        {kept.length ? <span className="block text-xs as-text-muted">{t('fa.fact.certainForDay', { list: list(kept) })}</span> : null}
+        {changed.length ? <span className="block text-xs text-amber-700 dark:text-amber-400">{t('fa.fact.changesDuringDay', { list: list(changed) })}</span> : null}
+      </span>
+    );
+  }
+  return (
+    <span>
+      {signDms(m.longitude)} · {nak(m.nakshatra)} {m.pada}
+      <span className="block text-xs as-text-muted">{t(`fa.fact.${m.status}` as MessageKey)}</span>
+      <span className="block text-xs as-text-muted" data-part="moon-holds">{span(t('fa.fact.part.nakshatra'), m.nakshatraHolds)}; {span(t('fa.fact.part.pada'), m.padaHolds)}</span>
+    </span>
+  );
+}
+
+/** The ascendant's sign and how long it holds around the record's time; unavailable without one. */
+function AscendantFacts({ f }: { f: ChartFacts }): JSX.Element {
+  const { t } = useTranslator();
+  const { rn } = useJy();
+  const at = useHoldTime();
+  if (!f.ascendant) return <>{t('fa.fact.unavailable')}</>;
+  const h = f.ascendant.holds;
+  return (
+    <span>
+      {rn(Math.floor(f.ascendant.longitude / 30))}
+      <span className="block text-xs as-text-muted">{t(`fa.fact.${f.ascendant.status}` as MessageKey)}</span>
+      <span className={`block text-xs ${f.ascendant.status === 'provisional' ? 'text-amber-700 dark:text-amber-400' : 'as-text-muted'}`} data-part="asc-holds">{t('fa.fact.holds', { what: t('fa.fact.part.sign'), from: at(h.fromJd, f.record), to: at(h.toJd, f.record) })}</span>
+    </span>
+  );
+}
+
 function RelianceComparison({ records, facts }: { records: readonly ChartRecord[]; facts: Record<string, ChartFacts | string> }): JSX.Element {
   const { t } = useTranslator();
-  const { rn, nak } = useJy();
   const inc = records.find((r) => r.kind === 'incorporation');
   const list = records.find((r) => r.kind === 'listing' || r.kind === 'first-trade');
   const cell = (r: ChartRecord | undefined): JSX.Element => {
@@ -144,9 +205,9 @@ function RelianceComparison({ records, facts }: { records: readonly ChartRecord[
     const f = facts[r.id];
     if (!f || typeof f === 'string') return <span>…</span>;
     return (
-      <span>{r.date}{r.time ? ` ${r.time}` : ''} · {t(`fa.certainty.${r.timeCertainty}` as MessageKey)}<br />
-        {t('fa.charts.moon')}: {rn(Math.floor(f.moon.longitude / 30))}, {nak(f.moon.nakshatra)} ({t(`fa.fact.${f.moon.status}` as MessageKey)})<br />
-        {t('fa.charts.ascendant')}: {f.ascendant ? rn(Math.floor(f.ascendant.longitude / 30)) : t('fa.fact.unavailable')}</span>
+      <span>{r.date}{r.time ? ` ${r.time}` : ''} · {t(`fa.certainty.${r.timeCertainty}` as MessageKey)}
+        <span className="block">{t('fa.charts.moon')}: <MoonFacts f={f} /></span>
+        <span className="block">{t('fa.charts.ascendant')}: <AscendantFacts f={f} /></span></span>
     );
   };
   return (
@@ -233,7 +294,7 @@ function StocksCard(): JSX.Element {
   );
 }
 
-function AddRecord({ onAdd, instruments }: { onAdd: (r: ChartRecord) => void; instruments: readonly { id: string; name: string }[] }): JSX.Element {
+function AddRecord({ onAdd, instruments, own }: { onAdd: (r: ChartRecord) => void; instruments: readonly { id: string; name: string }[]; own: readonly ChartRecord[] }): JSX.Element {
   const { t } = useTranslator();
   const [instrumentId, setInstrumentId] = useState('reliance');
   const [kind, setKind] = useState<ChartKind>('listing');
@@ -246,17 +307,29 @@ function AddRecord({ onAdd, instruments }: { onAdd: (r: ChartRecord) => void; in
   const [zone, setZone] = useState('Asia/Kolkata');
   const [source, setSource] = useState('');
   const [problems, setProblems] = useState<string[]>([]);
-  const submit = (): void => {
-    const r: ChartRecord = {
-      id: `own-${instrumentId}-${kind}-${date}`, instrumentId, kind, date, ...(time ? { time } : {}), timeCertainty: certainty,
+  // A warning the reader has seen for exactly this record: a second press adds it (0.95).
+  const [warned, setWarned] = useState<string | null>(null);
+  const submit = (anyway = false): void => {
+    const fields = {
+      instrumentId, kind, date, ...(time ? { time } : {}), timeCertainty: certainty,
       // An empty box is no coordinate, not 0° (which would put the chart in the Gulf of Guinea).
       place: { label: place, latitude: lat.trim() === '' ? Number.NaN : Number(lat), longitude: lon.trim() === '' ? Number.NaN : Number(lon) }, timeZone: zone, source,
     };
+    /*
+     * The id was instrument, kind and date alone, so a second record of the
+     * same day (another candidate time, another source) silently replaced the
+     * first (0.95). It is now unique; only an identical record is refused.
+     */
+    const r: ChartRecord = { id: `own-${instrumentId}-${kind}-${date}-${time || 'day'}-${Date.now().toString(36)}`, ...fields };
+    const same = (o: ChartRecord): boolean => JSON.stringify({ ...o, id: '' }) === JSON.stringify({ ...r, id: '' });
     const p = validateRecord(r);
     let zoneOk = true;
     try { new Intl.DateTimeFormat('en', { timeZone: zone }); } catch { zoneOk = false; }
-    const all = [...p, ...(zoneOk ? [] : ['BAD_ZONE'])];
-    setProblems(all);
+    const all = [...p, ...(zoneOk ? [] : ['BAD_ZONE']), ...(own.some(same) ? ['DUPLICATE'] : [])];
+    const key = JSON.stringify(fields);
+    const warnings = all.length === 0 ? recordWarnings(r) : [];
+    if (all.length === 0 && warnings.length && !(anyway && warned === key)) { setProblems(warnings); setWarned(key); return; }
+    setProblems(all); setWarned(null);
     if (all.length === 0) onAdd(r);
   };
   const L = (label: string, child: JSX.Element): JSX.Element => <label className="flex flex-col gap-1 text-sm"><span className="text-xs as-text-muted">{label}</span>{child}</label>;
@@ -276,9 +349,10 @@ function AddRecord({ onAdd, instruments }: { onAdd: (r: ChartRecord) => void; in
         {L(t('fa.charts.lat'), <input inputMode="decimal" className={`${FIELD} w-28`} value={lat} onChange={(e) => setLat(e.target.value)} />)}
         {L(t('fa.charts.lon'), <input inputMode="decimal" className={`${FIELD} w-28`} value={lon} onChange={(e) => setLon(e.target.value)} />)}
         {L(t('fa.charts.source'), <input className={`${FIELD} w-80`} value={source} onChange={(e) => setSource(e.target.value)} placeholder={t('fa.charts.sourceHint')} />)}
-        <button type="button" className={BUTTON} onClick={submit}>{t('fa.charts.addButton')}</button>
+        <button type="button" className={BUTTON} onClick={() => submit()}>{t('fa.charts.addButton')}</button>
       </div>
       {problems.length ? <ul role="alert" className="text-xs text-red-700 dark:text-red-400">{problems.map((p) => <li key={p}>{t(`fa.record.${p}` as MessageKey)}</li>)}</ul> : null}
+      {warned ? <button type="button" className={BUTTON} onClick={() => submit(true)} data-part="record-add-anyway">{t('fa.record.addAnyway')}</button> : null}
     </div>
   );
 }

@@ -95,14 +95,14 @@ export { dailyRows, FLAT_PCT, type DailyRow, type Direction } from './market/dai
 
 // Instruments and their chart records
 export {
-  INSTRUMENTS, CHART_RECORDS, MISSING_RECORDS, instrumentById, chartRecordsFor, validateRecord,
+  INSTRUMENTS, CHART_RECORDS, MISSING_RECORDS, instrumentById, chartRecordsFor, validateRecord, recordWarnings,
   NSE_SYMBOL, NSE_EQUITY_START, nseStockId, nseSymbolOf, builtInForNseSymbol, nseStockInstrument, registerNseStocks,
   registeredNseStocks, listInstruments, calendarForSymbol, nseListingRecord, allChartRecords, setAsideBeforeListing,
-  type Instrument, type PriceBasis, type ChartRecord, type ChartKind, type TimeCertainty, type RecordProblem, type NseStock, type BeforeListing,
+  type Instrument, type PriceBasis, type ChartRecord, type ChartKind, type TimeCertainty, type RecordProblem, type RecordWarning, type NseStock, type BeforeListing,
 } from './instruments.js';
 export {
-  deriveChartFacts,
-  type ChartFacts, type ChartSettings, type FactStatus, type MoonFact,
+  deriveChartFacts, siderealChartSettings,
+  type ChartFacts, type ChartSettings, type FactStatus, type MoonFact, type Hold,
 } from './chartFacts.js';
 
 // Event studies
