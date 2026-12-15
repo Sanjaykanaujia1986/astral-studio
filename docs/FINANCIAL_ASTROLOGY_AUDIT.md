@@ -155,20 +155,35 @@ Missing, and Blocked (missing evidence).
    scores or the retrograde bound if needed; validation blocks gaps,
    overlaps, a missing open band and a retrograde bound that is not above 0.
    An edit that keeps the old version is flagged.
+   Since 0.94 choose how the distance from the Sun is measured: the true
+   distance in the sky (default; counts Venus's latitude, up to about 8° at
+   an inferior conjunction) or the longitude arc of the tables; and when each
+   session's sky is read: at the exchange close (default, the instant its
+   return is measured from) or at the calculation moment's clock time, with
+   a warning when that time falls outside the day the return covers.
 4. **Calculate.** This runs in the worker, and *Cancel* terminates it.
    - The episode table lists each id, superior or inferior conjunction, entry,
      refined exact instant(s), exit and the closest separation.
    - Selecting an episode shows every event with both longitudes, speeds,
      separation, phase, band (rule) and score (rule).
 5. **Historical study.** Choose an *Episode study* (at entry, exact or exit) or
-   a *Daily-state study* (every session inside a band when sampled at the calculation moment's clock time; at the session's close before 0.50).
+   a *Daily-state study* (every session inside a band, read at the close by default since 0.94; at the calculation moment's clock time from 0.50 to 0.93).
    - The statistics table shows all observations and each group (conjunction
-     kind, or band), with the unconditional baseline below.
+     kind; a daily study by conjunction kind and by band, since 0.94, because
+     a superior conjunction holds Venus near the Sun about 80 days and an
+     inferior one about 10), with the baseline below: since 0.94 the sessions
+     of the period outside every episode, with the number left out.
    - Counts state the observations, the distinct episodes, the ones past the
      data and the merged same-day duplicates.
 6. **Orb sweep.** Set the holdout start, horizon, objective and minimum
-   training n. The table shows every orb tried with its training counts; the
-   choice is frozen, then measured once on the holdout.
+   training episodes (distinct episodes since 0.94, not sessions). The table
+   shows every orb tried, up to the preset's widest bound (10° for the
+   classical one since 0.94), with its training counts; the choice is
+   frozen, then measured once on the holdout. Since 0.94 the sweep tests the
+   study shown: in an episode study one observation per episode at the
+   chosen event (entry and exit where the distance crosses each orb), in a
+   daily study every session within the orb; an inferior conjunction counts
+   only up to its own bound.
 7. **Export:**
    - CSV per table: Episodes, Events, Samples, Observations, Statistics, Orb
      sweep, Config;

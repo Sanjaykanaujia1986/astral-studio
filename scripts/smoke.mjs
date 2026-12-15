@@ -227,6 +227,7 @@ if (bundle) {
     ['square of nine: close on its own square, downward angles (0.91)', 'spiral-angle'],
     ['market diary: closed days named, full exports (0.92)', 'diary-closed'],
     ['vedha: sidereal, never-pierced targets, clean baseline, one correction (0.93)', 'vedha-never-pierced'],
+    ['venus: true distance in the sky, close sampling, full and episode sweeps (0.94)', 'venus-distances'],
     // AGPL §13: the source offer must reach the served bundle, not just the repo.
     ['licence notice', 'Affero'],
   ]) {

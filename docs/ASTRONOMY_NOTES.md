@@ -515,11 +515,25 @@ cross-checks:
 - **Sun–Venus conjunctions** on 2025-03-23, 2026-01-06 and 2026-10-24 agree to
   under 1 s.
 
-### Combustion is geocentric longitude only
+### Combustion: longitude or the true distance in the sky (0.94)
 
-- **Separation:** the circular distance between the geocentric apparent
-  longitudes of the Sun and Venus. Latitude is ignored, as the brief's band
-  preset assumes.
+- **Separation, two measures:**
+  - *in longitude*: the circular distance between the geocentric apparent
+    longitudes of the Sun and Venus, latitude ignored, as combustion tables
+    give it (the only measure before 0.94, and still the engine's default);
+  - *in the sky* (the tab's default since 0.94): the great-circle distance
+    between the two bodies from their ecliptic longitudes and latitudes, by
+    the haversine. Never less than the longitude arc.
+- **Why it matters:** at a superior conjunction Venus stays within about 1.4°
+  of the ecliptic, so the two measures barely differ. At an inferior one it
+  passed 8.29° north (2017-03-25), 8.41° north (2025-03-23), 7.84° south
+  (2015-08-15) and 7.69° south (2023-08-13): 0° in longitude, "very strong",
+  while Venus stood 8° from the Sun and was visible. In the sky those
+  conjunctions never come within 8° and are not episodes at all.
+- **Windows in the sky** lie inside the longitude window of the same orb; the
+  distance is bracketed on Venus's 0.5-day grid and refined with Brent, the
+  closest approach by golden-section search. The *exact* event stays the
+  conjunction in longitude. Phase is the sign of the distance's rate.
 - **Ayanāṁśa:** the separation does not depend on it. The longitudes shown do.
 - **Episodes:** each episode is bracketed by the widest band's entry and exit.
   Its id is `venus-sun-` plus the date of the exact conjunction.

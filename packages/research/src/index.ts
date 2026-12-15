@@ -116,11 +116,14 @@ export {
 // Venus combustion
 export {
   VENUS_COMBUSTION_V1, VENUS_COMBUSTION_CLASSICAL, COMBUSTION_PRESETS, episodeOrb, validatePreset, bandFor, windowOrb, combustionEpisodes, sampleCombustion,
+  skyDistance, combustionStateAt, episodeCrossings,
   type CombustionBand, type CombustionPreset, type PresetProblem, type CombustionEvent, type CombustionEventKind,
   type CombustionEpisode, type CombustionProfile, type CombustionSample, type ConjunctionKind,
+  type SeparationMeasure, type CombustionState, type OrbCrossing,
 } from './combustion/venus.js';
 export {
   sessionCloseJds, closeJdOn, dailySampleJds, episodeObservations, dailyStateObservations, sweepOrbs, sweepCandidates,
+  episodeSweepCandidates, inEpisodeDates,
   sampleSessions, jdOfDate,
   type EpisodeEventChoice,
 } from './combustion/study.js';

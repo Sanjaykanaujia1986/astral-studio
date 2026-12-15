@@ -15,9 +15,12 @@ import native from 'sweph';
 import { SwissEphWasmProvider, julianDay, norm180 } from '@astro/engine';
 import {
   VENUS_COMBUSTION_V1, VENUS_COMBUSTION_CLASSICAL, validatePreset, bandFor, combustionEpisodes, sampleCombustion,
+  skyDistance, episodeCrossings,
   type CombustionPreset,
 } from '../src/combustion/venus.js';
-import { episodeObservations, dailyStateObservations, sweepOrbs, sweepCandidates, dailySampleJds } from '../src/combustion/study.js';
+import {
+  episodeObservations, dailyStateObservations, sweepOrbs, sweepCandidates, dailySampleJds, episodeSweepCandidates, inEpisodeDates,
+} from '../src/combustion/study.js';
 import { deriveChartFacts } from '../src/chartFacts.js';
 import { CHART_RECORDS, MISSING_RECORDS, INSTRUMENTS, validateRecord } from '../src/instruments.js';
 
@@ -177,6 +180,101 @@ describe('combustion episodes', () => {
     const kinds = episodes.filter((e) => e.conjunction !== null).map((e) => e.conjunction);
     for (let i = 1; i < kinds.length; i += 1) expect(kinds[i]).not.toBe(kinds[i - 1]);
   }, 30_000);
+});
+
+describe('0.94: distance in the sky, the full sweep, episode sweeps', () => {
+  const from = julianDay({ year: 2025, month: 1, day: 1 }, 0);
+  const to = julianDay({ year: 2026, month: 12, day: 31 }, 0);
+  const sky = { ...profile, measure: 'sky' as const };
+  const isoOf = (jd: number): string => new Date((jd - 2440587.5) * 864e5).toISOString().slice(0, 10);
+
+  it('measures the great-circle distance, checked against the spherical law of cosines', () => {
+    const R = Math.PI / 180;
+    const cosines = (l1: number, b1: number, l2: number, b2: number): number =>
+      Math.acos(Math.sin(b1 * R) * Math.sin(b2 * R) + Math.cos(b1 * R) * Math.cos(b2 * R) * Math.cos((l2 - l1) * R)) / R;
+    for (const [l1, b1, l2, b2] of [[10, 0, 20, 0], [359, 0.2, 3, -7.5], [100, 1, 100, 9], [45, -3, 120, 4]] as const) {
+      expect(skyDistance(l1, b1, l2, b2)).toBeCloseTo(cosines(l1, b1, l2, b2), 8);
+    }
+    expect(skyDistance(200, 0, 200, 0)).toBe(0);
+  });
+
+  it('drops the 2025 inferior conjunction, Venus 8.4° north of the Sun, and keeps the 2026 one at its true distance', () => {
+    const episodes = combustionEpisodes(provider, from, to, sky);
+    expect(episodes.map((e) => [e.id.slice(-10), e.conjunction])).toEqual([['2026-01-06', 'superior'], ['2026-10-24', 'inferior']]);
+    const inferior = episodes[1]!;
+    // At the longitude conjunction the distance is Venus's latitude, about 6.5° south.
+    const exact = inferior.events.find((x) => x.kind === 'exact')!;
+    expect(exact.state.longitudeSeparation).toBeLessThan(1e-4);
+    expect(exact.state.latitudeB).toBeLessThan(-6);
+    expect(exact.state.separation).toBeCloseTo(Math.abs(exact.state.latitudeB - exact.state.latitudeA), 3);
+    expect(inferior.closestSeparation).toBeGreaterThan(6);
+    expect(inferior.closestSeparation).toBeLessThanOrEqual(exact.state.separation + 1e-9);
+    // Its entry and exit sit on 8° of true distance; no inner band is reached.
+    const entry = inferior.events.find((x) => x.kind === 'entry')!;
+    expect(entry.state.separation).toBeCloseTo(8, 4);
+    expect(entry.state.longitudeSeparation).toBeLessThan(entry.state.separation);
+    expect(inferior.events.filter((x) => x.kind === 'band-entry').map((x) => x.band)).toEqual([]);
+    expect(entry.state.phase).toBe('applying');
+    expect(inferior.events.find((x) => x.kind === 'exit')!.state.phase).toBe('separating');
+    // Read in longitude, the same conjunction is "very strong".
+    expect(combustionEpisodes(provider, from, to, profile).find((e) => e.id === inferior.id)!.closestSeparation).toBeLessThan(1e-4);
+  });
+
+  it('agrees with longitude at a superior conjunction, where Venus is near the ecliptic', () => {
+    const [s] = combustionEpisodes(provider, from, to, sky).filter((e) => e.conjunction === 'superior');
+    const l = combustionEpisodes(provider, from, to, profile).find((e) => e.id === s!.id)!;
+    expect(s!.exitJd! - s!.entryJd!).toBeLessThan(l.exitJd! - l.entryJd!);
+    expect(Math.abs((s!.exitJd! - s!.entryJd!) - (l.exitJd! - l.entryJd!))).toBeLessThan(3);
+    for (const x of s!.events) expect(x.state.skySeparation).toBeGreaterThanOrEqual(x.state.longitudeSeparation - 1e-9);
+  });
+
+  it('sweeps up to the widest bound of the preset: 10° for the classical one', () => {
+    expect(sweepOrbs({ ...profile, preset: VENUS_COMBUSTION_CLASSICAL }).at(-1)).toBe(10);
+    expect(sweepOrbs({ ...profile, preset: VENUS_COMBUSTION_CLASSICAL })).toHaveLength(20);
+    const odd = { ...VENUS_COMBUSTION_V1, bands: [...VENUS_COMBUSTION_V1.bands.slice(0, 3), { id: 'transition', upTo: 9.7, score: -20 }, VENUS_COMBUSTION_V1.bands[4]!] };
+    expect(sweepOrbs({ ...profile, preset: odd }).slice(-2)).toEqual([9.5, 9.7]);
+  });
+
+  it('finds each episode crossing each orb, on its own band crossing, held at its own bound', () => {
+    const classical = { ...profile, preset: VENUS_COMBUSTION_CLASSICAL };
+    const episodes = combustionEpisodes(provider, from, to, classical);
+    const orbs = [0.5, 3, 9];
+    const crossings = episodeCrossings(provider, episodes, orbs, from, to, classical);
+    for (const e of episodes) {
+      const at3 = crossings.find((c) => c.episodeId === e.id && c.orb === 3)!;
+      expect(at3.entryJd).toBeCloseTo(e.events.find((x) => x.kind === 'band-entry' && x.band === 'strong')!.jd, 5);
+      expect(at3.exitJd).toBeCloseTo(e.events.find((x) => x.kind === 'band-exit' && x.band === 'strong')!.jd, 5);
+      const at9 = crossings.find((c) => c.episodeId === e.id && c.orb === 9)!;
+      if (e.conjunction === 'inferior') expect([at9.entryJd, at9.exitJd]).toEqual([e.entryJd, e.exitJd]);
+      else expect(at9.entryJd!).toBeGreaterThan(e.entryJd!);
+    }
+    const c = episodeSweepCandidates(episodes, crossings, orbs, 'entry');
+    expect(c.map((x) => x.observations.length)).toEqual([3, 3, 3]);
+    expect(new Set(c[1]!.observations.map((o) => o.episodeId)).size).toBe(3);
+    // In the sky an episode joins an orb only once it truly comes that close: the inferior ones never within 3°,
+    // and the 2026 superior one not within 0.5° (Venus was about 1° off the ecliptic).
+    const skyC = { ...classical, measure: 'sky' as const };
+    const se = combustionEpisodes(provider, from, to, skyC);
+    const sc = episodeSweepCandidates(se, episodeCrossings(provider, se, orbs, from, to, skyC), orbs, 'exact');
+    expect(sc.map((x) => x.observations.length)).toEqual(orbs.map((o) => se.filter((e) => e.closestSeparation <= o).length));
+    expect(sc.map((x) => x.observations.length).slice(0, 2)).toEqual([0, 1]);
+    expect(isoOf(se.find((e) => e.conjunction === 'superior')!.exactJds[0]!)).toBe('2026-01-06');
+  });
+
+  it('keys daily observations by conjunction, and names the sessions inside episodes', () => {
+    const days = dailySampleJds('2025-12-01', '2026-11-30', '10:00', 'Asia/Kolkata');
+    const episodes = combustionEpisodes(provider, from, to, profile);
+    const samples = sampleCombustion(provider, days.map((d) => d.jd), episodes, profile);
+    const dates = days.map((d) => d.date);
+    const obs = dailyStateObservations(dates, samples, episodes);
+    const superior = obs.filter((o) => o.keys.conjunction === 'superior').length;
+    const inferior = obs.filter((o) => o.keys.conjunction === 'inferior').length;
+    expect(superior + inferior).toBe(obs.length);
+    // About 80 days against about 10.
+    expect(superior).toBeGreaterThan(5 * inferior);
+    expect(inferior).toBeGreaterThan(0);
+    expect(inEpisodeDates(dates, samples).size).toBe(samples.filter((s) => s.episodeId !== null).length);
+  });
 });
 
 describe('chart records', () => {

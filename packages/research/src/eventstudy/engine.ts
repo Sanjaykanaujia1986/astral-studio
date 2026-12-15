@@ -191,6 +191,12 @@ export interface EventStudyOptions {
    * on one day are one exposure to that day's prices, not two.
    */
   readonly collapseSameEpisodeDay?: boolean;
+  /**
+   * Sessions (ISO dates) left out of the baseline (0.94): say the sessions
+   * inside any episode, so the baseline is the rest of the period rather
+   * than a mixture that already holds the observations it is compared with.
+   */
+  readonly baselineExcludeDates?: ReadonlySet<string>;
 }
 
 export interface EventStudyResult {
@@ -205,6 +211,8 @@ export interface EventStudyResult {
   readonly unmapped: readonly StudyObservation[];
   /** Observations folded into an earlier one of the same episode and day. */
   readonly collapsed: number;
+  /** Sessions of the period left out of the baseline by `baselineExcludeDates`. */
+  readonly baselineExcluded: number;
 }
 
 function groupKey(keys: Readonly<Record<string, string>>, by: readonly string[]): string {
@@ -256,13 +264,17 @@ export function runEventStudy(
 
   let period: EventStudyResult['period'] = null;
   const baseline: GroupResult[] = [];
+  let baselineExcluded = 0;
   if (rows.length > 0) {
     const first = Math.min(...rows.map((r) => r.reference.index));
     const last = Math.max(...rows.map((r) => r.reference.index));
     period = { from: dates[first]!, to: dates[last]! };
+    const exclude = options.baselineExcludeDates;
+    if (exclude) for (let i = first; i <= last; i += 1) if (exclude.has(dates[i]!)) baselineExcluded += 1;
     horizons.forEach((horizon) => {
       const values: number[] = []; let incomplete = 0;
       for (let i = first; i <= last; i += 1) {
+        if (exclude?.has(dates[i]!)) continue;
         const r = forwardReturns(closes, i, [horizon])[0]!;
         if (r === null) incomplete += 1; else values.push(r);
       }
@@ -270,7 +282,7 @@ export function runEventStudy(
     });
   }
 
-  return { horizons, rows, groups, baseline, period, unmapped, collapsed };
+  return { horizons, rows, groups, baseline, period, unmapped, collapsed, baselineExcluded };
 }
 
 // ------------------------------------------------------------------ parameter sweep
@@ -288,8 +300,14 @@ export interface SweepOptions {
   /** First date of the holdout; everything before it is training. */
   readonly splitDate: string;
   readonly objective: SweepObjective;
-  /** A candidate needs at least this many training observations to be chosen. */
+  /** A candidate needs at least this many training observations (or episodes, by `minimumBy`) to be chosen. */
   readonly minimumTrainingSample: number;
+  /**
+   * What the minimum counts (0.94). `observations` by default; `episodes`
+   * when many observations of one episode are not independent, so that a
+   * handful of long episodes cannot pass it on their sessions alone.
+   */
+  readonly minimumBy?: 'observations' | 'episodes';
 }
 
 export interface SweepRow {
@@ -349,7 +367,7 @@ export function sweepParameter(
       episodes.add(o.episodeId);
     }
     const training = returnStats(values);
-    return { value: candidate.value, training, trainingEpisodes: episodes.size, droppedAtSplit: dropped, eligible: training.n >= options.minimumTrainingSample };
+    return { value: candidate.value, training, trainingEpisodes: episodes.size, droppedAtSplit: dropped, eligible: (options.minimumBy === 'episodes' ? episodes.size : training.n) >= options.minimumTrainingSample };
   });
 
   const eligible = rows.filter((r) => r.eligible);

@@ -187,6 +187,17 @@ describe('runEventStudy', () => {
     expect(result.baseline[0]!.stats.n).toBe(11);
   });
 
+  it('leaves the sessions it is told to out of the baseline, and counts them (0.94)', () => {
+    const inside = new Set([bars[0]!.date, bars[1]!.date, bars[2]!.date, bars.at(-1)!.date]);
+    const result = runEventStudy(series, NSE_CALENDAR, [
+      obs('a', 'e1', ist(bars[0]!.date, '10:00')), obs('b', 'e2', ist(bars[10]!.date, '10:00')),
+    ], { horizons: [1], baselineExcludeDates: inside });
+    // Sessions 0-10, less the three inside; the last session lies outside the period.
+    expect(result.baseline[0]!.stats.n).toBe(8);
+    expect(result.baselineExcluded).toBe(3);
+    expect(runEventStudy(series, NSE_CALENDAR, [obs('a', 'e1', ist(bars[0]!.date, '10:00'))], { horizons: [1] }).baselineExcluded).toBe(0);
+  });
+
   it('leaves observations after the data unmapped', () => {
     const result = runEventStudy(series, NSE_CALENDAR, [obs('a', 'e1', ist('2027-01-04', '10:00'))]);
     expect(result.unmapped).toHaveLength(1);
@@ -228,5 +239,16 @@ describe('sweepParameter', () => {
     });
     expect(r.chosen).toBeNull();
     expect(r.holdout).toBeNull();
+  });
+
+  it('can count the minimum in episodes, so many sessions of a few episodes do not pass it (0.94)', () => {
+    const many = { value: 1, observations: [at(2, 'a'), at(3, 'a'), at(4, 'a'), at(5, 'b'), at(6, 'b'), at(7, 'b')] };
+    const opts = { horizon: 1, splitDate: split, objective: 'highest-mean' as const, minimumTrainingSample: 5 };
+    expect(sweepParameter(series, NSE_CALENDAR, [many], opts).rows[0]!.eligible).toBe(true);
+    const r = sweepParameter(series, NSE_CALENDAR, [many], { ...opts, minimumBy: 'episodes' });
+    expect(r.rows[0]!.trainingEpisodes).toBe(2);
+    expect(r.rows[0]!.eligible).toBe(false);
+    expect(r.chosen).toBeNull();
+    expect(sweepParameter(series, NSE_CALENDAR, [many], { ...opts, minimumTrainingSample: 2, minimumBy: 'episodes' }).chosen).toBe(1);
   });
 });
