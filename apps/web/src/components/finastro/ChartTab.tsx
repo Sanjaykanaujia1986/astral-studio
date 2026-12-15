@@ -9,7 +9,7 @@
  */
 import { useEffect, useId, useMemo, useRef, useState, type JSX } from 'react';
 import {
-  createChart, CandlestickSeries, HistogramSeries, LineSeries, LineStyle, ColorType, CrosshairMode,
+  createChart, CandlestickSeries, HistogramSeries, LineSeries, ColorType, CrosshairMode,
   type IChartApi, type ISeriesApi, type Time, type UTCTimestamp,
 } from 'lightweight-charts';
 import { instrumentById } from '@astro/research';
@@ -24,7 +24,8 @@ import { usePriceSource } from '../../state/priceSource.js';
 import { daysInView, useChartLink } from '../../state/chartLink.js';
 import { candleJd, candlesFor, clockSeconds, dailyCandles, SOURCE, STEP_HOURS, TIMEFRAMES, useCandles, type Candle, type Timeframe } from '../../state/candles.js';
 import { useJy } from '../vedic/shared.js';
-import { GRAHAS, LINE, PLANET_IDS, SLOW, degreeLabel, degreeLineData, tooFast, type PlanetId } from './planetLines.js';
+import { GRAHAS, LINE, PLANET_IDS, SLOW, tooFast, type PlanetId } from './planetLines.js';
+import { MAX_HARMONICS, PlanetOverlay, SignScaleLabels, nearestLevel, type DrawAs } from './planetOverlay.js';
 import { InstrumentPicker, pickerCode } from './InstrumentPicker.js';
 import { BUTTON, CARD, TD, TH } from './shared.js';
 
@@ -47,13 +48,16 @@ function cssColour(name: string, fallback: string): string {
 
 const chartTime = (c: Candle, intraday: boolean): Time => (intraday ? (clockSeconds(c.time) as UTCTimestamp) : (c.time as Time));
 
-type Lines = Readonly<Record<PlanetId, ISeriesApi<'Line'>>>;
+/** A dash pattern from the planet colours' SVG form ('7 4') for the canvas. */
+const dashOf = (dash: string | undefined): number[] => (dash ? dash.split(' ').map(Number) : []);
+/** Only a sign's start is labelled on the degrees scale (0.81); the scale's own steps of 40° meant nothing. */
+const signTick = (v: number): string => (Math.abs(v / 30 - Math.round(v / 30)) < 1e-6 && v > -0.5 && v < 360.5 ? `${Math.round(v)}°` : '');
 /** Each planet's longitude and speed at every candle, for one set of candles and one zodiac. */
 interface Positions { readonly key: string; readonly lon: Readonly<Record<PlanetId, Float64Array>>; readonly speed: Readonly<Record<PlanetId, Float64Array>> }
 
 export function ChartTab(): JSX.Element {
   const { t, n, d } = useTranslator();
-  const { gn, gshort, signDms } = useJy();
+  const { gn, gshort, signDms, rn } = useJy();
   const uid = useId();
   const mode = usePageMode();
   const moment = useMoment((s) => s.moment);
@@ -63,6 +67,9 @@ export function ChartTab(): JSX.Element {
   // The switch for the whole overlay (0.72): off draws and works out nothing, and keeps the choice for later.
   const [overlay, setOverlay] = useSticky('chart.overlay', true, (v) => typeof v === 'boolean');
   const planets = overlay ? chosen : NO_PLANETS;
+  // Degrees on their own scale, or Gann's planetary price lines on the price scale (0.81).
+  const [drawAs, setDrawAs] = useSticky<DrawAs>('chart.drawAs', 'degrees', (v) => v === 'degrees' || v === 'prices');
+  const [perDegree, setPerDegree] = useSticky('chart.perDegree', 1, (v) => typeof v === 'number' && v > 0 && Number.isFinite(v));
   const [pick, setPick] = useSticky('chart.pick', 'nifty50', (v) => typeof v === 'string' && instrumentById(v) !== undefined);
   const [tf, setTf] = useSticky<Timeframe>('chart.tf', '1D', (v) => (TIMEFRAMES as readonly unknown[]).includes(v));
   const symbol = instrumentById(pick)?.symbol ?? '^NSEI';
@@ -131,12 +138,22 @@ export function ChartTab(): JSX.Element {
     return () => { live = false; };
   }, [posKey, wantPlanets]); // eslint-disable-line react-hooks/exhaustive-deps
   const pos = positions?.key === posKey ? positions : null;
+  // Price lines too close to read: more repeats of one planet than the overlay draws across the candles in view.
+  const tooDense = useMemo(() => {
+    if (drawAs !== 'prices' || candles.length === 0) return false;
+    let lo = Infinity; let hi = -Infinity;
+    for (const c of candles.slice(-IN_VIEW[tf])) { if (c.low < lo) lo = c.low; if (c.high > hi) hi = c.high; }
+    return (hi - lo) / (360 * perDegree) > MAX_HARMONICS;
+  }, [drawAs, candles, tf, perDegree]);
   const fast = planets.filter((id) => tooFast(id, STEP_HOURS[tf]));
   const drawn = PLANET_IDS.filter((id) => planets.includes(id) && !fast.includes(id));
 
   // The chart: made once, given new colours with the theme and new candles with the choice.
   const host = useRef<HTMLDivElement>(null);
-  const chartRef = useRef<{ chart: IChartApi; price: ISeriesApi<'Candlestick'>; volume: ISeriesApi<'Histogram'>; lines: Lines } | null>(null);
+  const chartRef = useRef<{
+    chart: IChartApi; price: ISeriesApi<'Candlestick'>; volume: ISeriesApi<'Histogram'>;
+    degrees: ISeriesApi<'Line'>; overlay: PlanetOverlay; signs: SignScaleLabels;
+  } | null>(null);
   const [hover, setHover] = useState<number | null>(null);
   /** The stock and candle size the price scale was last fitted for. */
   const fittedFor = useRef('');
@@ -151,22 +168,34 @@ export function ChartTab(): JSX.Element {
       autoSize: true,
       crosshair: { mode: CrosshairMode.Normal },
       layout: { background: { type: ColorType.Solid, color: 'rgba(0,0,0,0)' }, fontSize: 12 },
-      timeScale: { rightOffset: 4, secondsVisible: false },
+      // Room after the last candle for the planets' names at the ends of their lines (0.81).
+      timeScale: { rightOffset: 7, secondsVisible: false },
     });
     // Each series formats its own scale: a chart-wide price formatter would print the degrees as prices too.
     // No price is below zero, so the scale shows nothing where it runs on under the candles into the volume.
     const price = chart.addSeries(CandlestickSeries, { priceLineVisible: true, priceFormat: { type: 'custom', minMove: 0.01, formatter: (p: number) => (p < 0 ? '' : n(p, { minimumFractionDigits: 2, maximumFractionDigits: 2 })) } });
-    price.priceScale().applyOptions({ scaleMargins: { top: 0.08, bottom: 0.24 } });
-    const volume = chart.addSeries(HistogramSeries, { priceFormat: { type: 'volume' }, priceScaleId: 'volume', lastValueVisible: false, priceLineVisible: false });
-    chart.priceScale('volume').applyOptions({ scaleMargins: { top: 0.82, bottom: 0 } });
-    // The planets' degrees on their own scale, on the left, held at 0° to 360° whatever is in view.
-    const lines = Object.fromEntries(PLANET_IDS.map((id) => [id, chart.addSeries(LineSeries, {
-      priceScaleId: 'left', lineWidth: 2, priceLineVisible: false, lastValueVisible: true, crosshairMarkerVisible: false, visible: false,
-      lineStyle: LINE[id].dash === '0.5 4.5' ? LineStyle.Dotted : LINE[id].dash ? LineStyle.Dashed : LineStyle.Solid,
+    // Volume has its own pane under the candles (0.81), so no price on the scale sits beside a volume bar.
+    price.priceScale().applyOptions({ scaleMargins: { top: 0.06, bottom: 0.06 } });
+    /*
+     * The degrees' frame: an unseen series on the left scale holding 0° to 360° whatever is in view. The
+     * planets themselves are drawn by the overlay on the candles, clipped to that band or, as price lines,
+     * on the price scale (0.81).
+     */
+    const degrees = chart.addSeries(LineSeries, {
+      priceScaleId: 'left', lineVisible: false, pointMarkersVisible: false, priceLineVisible: false, lastValueVisible: false,
+      crosshairMarkerVisible: false, color: 'rgba(0,0,0,0)',
       autoscaleInfoProvider: () => ({ priceRange: { minValue: 0, maxValue: 360 } }),
-      priceFormat: { type: 'custom', minMove: 0.01, formatter: degreeLabel },
-    })])) as unknown as Lines;
-    chart.priceScale('left').applyOptions({ visible: false, scaleMargins: { top: 0.08, bottom: 0.24 } });
+      priceFormat: { type: 'custom', minMove: 0.01, formatter: signTick },
+    });
+    chart.priceScale('left').applyOptions({ visible: false, scaleMargins: { top: 0.06, bottom: 0.06 } });
+    const volume = chart.addSeries(HistogramSeries, { priceFormat: { type: 'volume' }, lastValueVisible: false, priceLineVisible: false }, 1);
+    volume.priceScale().applyOptions({ scaleMargins: { top: 0.12, bottom: 0 } });
+    chart.panes()[0]?.setStretchFactor(4);
+    chart.panes()[1]?.setStretchFactor(1);
+    const overlay = new PlanetOverlay(degrees);
+    price.attachPrimitive(overlay);
+    const signs = new SignScaleLabels();
+    degrees.attachPrimitive(signs);
     chart.subscribeCrosshairMove((param) => {
       const i = param.logical === undefined || param.point === undefined ? null : Math.round(param.logical);
       setHover(i !== null && i >= 0 && i < candlesRef.current.length ? i : null);
@@ -180,7 +209,7 @@ export function ChartTab(): JSX.Element {
         useChartLink.getState().publish(days ? { ...days, tf: viewRef.current.tf, label: viewRef.current.label } : null);
       }, 400);
     });
-    chartRef.current = { chart, price, volume, lines };
+    chartRef.current = { chart, price, volume, degrees, overlay, signs };
     return () => { clearTimeout(settle); chart.remove(); chartRef.current = null; useChartLink.getState().publish(null); };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -193,7 +222,7 @@ export function ChartTab(): JSX.Element {
     const up = cssColour('--as-success-ink', mode === 'dark' ? '#4ade80' : '#15803d');
     const down = cssColour('--as-danger-ink', mode === 'dark' ? '#f87171' : '#b91c1c');
     c.chart.applyOptions({
-      layout: { textColor: muted },
+      layout: { textColor: muted, panes: { separatorColor: grid, separatorHoverColor: grid } },
       grid: { vertLines: { color: grid }, horzLines: { color: grid } },
       rightPriceScale: { borderColor: grid },
       leftPriceScale: { borderColor: grid },
@@ -202,8 +231,8 @@ export function ChartTab(): JSX.Element {
     });
     c.price.applyOptions({ upColor: up, downColor: down, borderUpColor: up, borderDownColor: down, wickUpColor: up, wickDownColor: down });
     c.volume.applyOptions({ color: muted });
-    for (const id of PLANET_IDS) c.lines[id].applyOptions({ color: LINE[id][mode], title: gshort(id) });
-  }, [mode, gshort]);
+    c.signs.setColours(muted, cssColour('--as-surface', mode === 'dark' ? '#140c2b' : '#ffffff'));
+  }, [mode]);
 
   // New candles in the same view (another symbol of the same length) send no range event: publish anyway.
   useEffect(() => {
@@ -215,19 +244,26 @@ export function ChartTab(): JSX.Element {
     return () => clearTimeout(timer);
   }, [candles, tf, pick]);
 
-  // The planet lines: cut where a planet passes 0°/360°, so no line runs up or down across the chart.
+  // The planets (0.81): handed to the overlay, which draws them as degrees or as price lines.
+  const signNames = useMemo(() => Array.from({ length: 12 }, (_, k) => rn(k)), [rn]);
   useEffect(() => {
     const c = chartRef.current;
     if (!c) return;
-    for (const id of PLANET_IDS) {
-      const on = pos !== null && drawn.includes(id);
-      c.lines[id].applyOptions({ visible: on });
-      if (!on) { c.lines[id].setData([]); continue; }
-      const lon = pos.lon[id];
-      c.lines[id].setData(degreeLineData(candles.map((x) => chartTime(x, intraday)), lon));
-    }
-    c.chart.priceScale('left').applyOptions({ visible: pos !== null && drawn.length > 0 });
-  }, [pos, drawn.join(), candles, intraday]); // eslint-disable-line react-hooks/exhaustive-deps
+    const on = pos !== null && drawn.length > 0;
+    const muted = cssColour('--as-ink-muted', mode === 'dark' ? '#9ca3af' : '#6b7280');
+    const grid = cssColour('--as-border', mode === 'dark' ? '#2a2a3a' : '#e5e7eb');
+    const surface = cssColour('--as-surface', mode === 'dark' ? '#140c2b' : '#ffffff');
+    c.degrees.setData(on && drawAs === 'degrees' ? candles.map((x) => ({ time: chartTime(x, intraday), value: 180 })) : []);
+    // Every pane's left scale together: the chart library fails when only one pane has it.
+    for (let pane = 0; pane < c.chart.panes().length; pane += 1) c.chart.priceScale('left', pane).applyOptions({ visible: on && drawAs === 'degrees' });
+    c.overlay.set({
+      drawAs,
+      perDegree,
+      signs: signNames,
+      muted, grid, surface,
+      lines: on ? drawn.map((id) => ({ id, short: gshort(id), colour: LINE[id][mode], dash: dashOf(LINE[id].dash), lon: pos.lon[id] })) : [],
+    });
+  }, [pos, drawn.join(), candles, intraday, drawAs, perDegree, mode, gshort, signNames]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     const c = chartRef.current;
@@ -236,8 +272,11 @@ export function ChartTab(): JSX.Element {
     c.price.setData(candles.map((x) => ({ time: chartTime(x, intraday), open: x.open, high: x.high, low: x.low, close: x.close })));
     const up = cssColour('--as-success-ink', '#15803d'); const down = cssColour('--as-danger-ink', '#b91c1c');
     const tint = (colour: string): string => colour.startsWith('#') && colour.length === 7 ? `${colour}66` : colour;
+    // An index with no volume shrinks its pane to almost nothing rather than removing it: the chart library
+    // cannot add a pane back once the left scale is shown.
     c.volume.setData(hasVolume ? candles.map((x) => ({ time: chartTime(x, intraday), value: x.volume ?? 0, color: tint(x.close >= x.open ? up : down) })) : []);
-    if (candles.length > 0) c.chart.timeScale().setVisibleLogicalRange({ from: Math.max(0, candles.length - IN_VIEW[tf]), to: candles.length + 3 });
+    c.chart.panes()[1]?.setStretchFactor(hasVolume ? 1 : 0.001);
+    if (candles.length > 0) c.chart.timeScale().setVisibleLogicalRange({ from: Math.max(0, candles.length - IN_VIEW[tf]), to: candles.length + 7 });
     // A price scale dragged or zoomed by hand stops fitting itself, and kept the last stock's range for the
     // next one (0.75: TCS drawn on INFY's 1,100 to 1,900). Another stock or candle size fits afresh.
     const shownAs = `${key}|${tf}|scale-fit`;
@@ -333,6 +372,34 @@ export function ChartTab(): JSX.Element {
             })}
           </div>
           ) : null}
+          {overlay ? (
+            <div className="flex flex-wrap items-end gap-3">
+              <div className="flex flex-col gap-1">
+                <span id={`${uid}as`} className="text-xs as-text-muted">{t('fa.ch.drawAs')}</span>
+                <div role="group" aria-labelledby={`${uid}as`} className="flex gap-1">
+                  {(['degrees', 'prices'] as const).map((x) => (
+                    <button key={x} type="button" aria-pressed={drawAs === x} onClick={() => setDrawAs(x)}
+                      className={`${BUTTON} ${drawAs === x ? 'font-semibold' : 'as-text-muted'}`}
+                      style={drawAs === x ? { background: 'var(--as-raised)', borderColor: 'var(--as-accent)' } : undefined}>
+                      {t(`fa.ch.drawAs.${x}` as MessageKey)}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              {drawAs === 'prices' ? (
+                <label className="flex flex-col gap-1">
+                  <span className="text-xs as-text-muted">{t('fa.ch.perDegree')}</span>
+                  <input type="number" inputMode="decimal" min={0.01} step={0.25} defaultValue={perDegree} key={perDegree}
+                    aria-describedby={`${uid}pd`}
+                    className="min-h-[40px] w-28 rounded-md border as-border-strong px-3 text-sm tabular-nums"
+                    style={{ background: 'var(--as-surface)', color: 'var(--as-ink)' }}
+                    onBlur={(e) => { const v = Number(e.target.value); if (v > 0 && Number.isFinite(v)) setPerDegree(v); else e.target.value = String(perDegree); }}
+                    onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }} />
+                  <span id={`${uid}pd`} className="text-xs as-text-muted">{t('fa.ch.perDegreeHint', { step: n(360 * perDegree, { maximumFractionDigits: 2 }) })}</span>
+                </label>
+              ) : null}
+            </div>
+          ) : null}
         </div>
       </section>
 
@@ -362,6 +429,9 @@ export function ChartTab(): JSX.Element {
               <span key={id} className="inline-flex items-center gap-1">
                 <svg width="14" height="6" aria-hidden="true"><line x1="1" y1="3" x2="13" y2="3" stroke={LINE[id][mode]} strokeWidth="2.5" strokeDasharray={LINE[id].dash} /></svg>
                 <span className="as-text-muted">{gshort(id)}</span> {signDms(pos.lon[id][shownAt]!)}{pos.speed[id][shownAt]! < 0 ? ' ℞' : ''}
+                {drawAs === 'prices' && shown ? (
+                  <span title={t('fa.ch.nearestLevel')}> → {price(nearestLevel(pos.lon[id][shownAt]!, shown.close, perDegree))}</span>
+                ) : null}
               </span>
             ))}
           </div>
@@ -376,11 +446,14 @@ export function ChartTab(): JSX.Element {
         {drawn.length > 0 ? (
           <p className="text-xs as-text-muted">
             {t(intraday ? 'fa.ch.planetsWhen.intraday' : 'fa.ch.planetsWhen.daily', { zodiac: zodiacText, node: t(`nodeType.${moment.settings.nodeType}` as MessageKey) })}{' '}
-            {t('fa.ch.planetsScale')}
+            {drawAs === 'prices'
+              ? t('fa.ch.pricesScale', { u: n(perDegree, { maximumFractionDigits: 4 }), step: n(360 * perDegree, { maximumFractionDigits: 2 }) })
+              : t('fa.ch.planetsScale')}
           </p>
         ) : null}
         {wantPlanets && !pos && !posFailed && candles.length > 0 ? <p role="status" className="text-xs as-text-muted">{t('fa.pl.working')}</p> : null}
         {posFailed ? <p role="alert" className="text-xs text-red-700 dark:text-red-400">{t('fa.pl.failed')}</p> : null}
+        {tooDense ? <p role="status" className="text-xs">{t('fa.ch.tooDense')}</p> : null}
         {fast.length > 0 ? <p role="status" className="text-xs">{t('fa.ch.tooFast', { list: fast.map(planetName).join(', ') })}</p> : null}
         {recent.length > 0 ? (
           <details className="text-sm">

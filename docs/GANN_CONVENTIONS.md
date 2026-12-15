@@ -196,6 +196,17 @@ Since 0.80 every figure is drawn large enough for its numbers to be 12px
 number's diagonal along and across the rings), up to 3200 units, and the page
 zooms and scrolls it rather than shrinking the text.
 
+**On the price chart** (Financial astrology, 0.81) the planets are drawn one of
+two ways. *Degrees*: each longitude on its own 0°–360° scale on the left, with
+a line at each sign's start; a line meeting a candle there means nothing, as the
+caption says. *Price lines*: Gann's planetary price lines, which are the linear
+mapping above with a base of 0 at 0° Aries, repeated every turn:
+`price = (λ + 360° × n) × u` for every whole *n* that falls among the prices in
+view, with *u* the reader's price per degree (1 by default). Here every turn is
+drawn rather than one chosen, so nothing is picked after the fact; the legend
+gives each body's level nearest the close. Too small a *u* for the prices in
+view (over 240 repeats a body) draws nothing and says why.
+
 Longitudes come from `@astro/engine`, so they carry the same verified ephemeris,
 the same zodiac setting and the same fingerprint as every other number in the
 product. Whether the longitude is tropical or sidereal is the chart's setting

@@ -214,6 +214,7 @@ if (bundle) {
     ['planets inside the wheel and polygon (0.78)', 'planets-on-ring'],
     ['clearer planet cells and key (0.79)', 'key-short'],
     ['Gann figure zoom box (0.80)', 'figure-viewport'],
+    ['planets as price lines on the chart (0.81)', 'chart.drawAs'],
     // AGPL §13: the source offer must reach the served bundle, not just the repo.
     ['licence notice', 'Affero'],
   ]) {

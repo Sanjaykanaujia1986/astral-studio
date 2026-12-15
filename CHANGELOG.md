@@ -2,6 +2,11 @@
 
 Newest first.
 
+## 0.81.0 — 2026-12-15
+- FIX: **Financial astrology, Price chart: the planet lines are drawn properly.** Each planet now runs right to the 0° or 360° edge and on from the other edge; before, every line stopped a whole candle short there, so the Moon seemed to turn back at about 320°. The degrees scale on the left is marked at each sign's start (0°, 30°, 60° …), with a dotted line across the chart and the sign's name in each band; before, it ticked every 40°, which means nothing in the zodiac. Each line ends in the planet's short name instead of a coloured badge on the scale, which covered the scale's own numbers.
+- FIX: **Volume has its own pane under the candles,** so prices on the scale no longer sit beside the volume bars. An index with no volume gives its room back to the candles.
+- NEW: **Draw planets as Price lines.** Gann's planetary price lines: each planet's longitude times a price per degree you choose (1 by default), repeated every 360°, drawn on the price scale itself, so where a line meets a candle is a real price. A planet passing 0° Aries simply carries on as its next line. The legend shows each planet's level nearest the candle's close. Too small a price per degree for the prices in view would crowd the chart, so then nothing is drawn and the page says why. Your choice and the price per degree are remembered in this browser. The note under the chart says this is geometry, not a forecast.
+
 ## 0.80.0 — 2026-12-08
 - FIX: **More rings no longer make the numbers too small to read.** The Square of Nine, the wheel and the polygon spiral were drawn at one fixed size, so every ring added made each number smaller (at 10 rings of five-digit prices about 7px). Each figure now grows with its rings so its numbers stay at reading size (12px) up to a very large figure; only beyond that do they shrink. The polygon also keeps its numbers apart at any number of sides and rings.
 - NEW: **Zoom for the Gann figures.** The figure sits in a box that scrolls both ways and can be dragged with the mouse. Above it: − and + zoom out and in (50% to 200%), the middle button shows the zoom and returns to 100% (reading size), and Fit shows the whole figure across the box, giving the size that works out to. The choice is remembered in this browser. Download SVG still saves the whole figure at full size.
