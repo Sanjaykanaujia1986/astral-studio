@@ -153,13 +153,14 @@ export function runBacktest(
   return {
     bars,
     ...summarisePerformance(strategyReturns, periodsPerYear),
-    maxDrawdown: maxDrawdown(equityCurve),
+    // From the starting equity (0.96): a fall that begins on the first bar is a drawdown too.
+    maxDrawdown: maxDrawdown([0, ...equityCurve]),
     exposure: barsInPosition / bars,
     turnover: years > 0 ? positionChanges / years : 0,
     costPaidLogReturn: costPaid,
     buyAndHold: {
       ...summarisePerformance(holdReturns, periodsPerYear),
-      maxDrawdown: maxDrawdown(cumulative(holdReturns)),
+      maxDrawdown: maxDrawdown([0, ...cumulative(holdReturns)]),
     },
     equityCurve,
   };

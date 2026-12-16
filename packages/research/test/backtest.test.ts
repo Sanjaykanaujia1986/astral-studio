@@ -152,6 +152,14 @@ describe('maxDrawdown', () => {
   });
 });
 
+describe('drawdown from the start (0.96)', () => {
+  it('counts a fall that begins on the first bar', () => {
+    const result = runBacktest(points([-0.1, 0.05]), [true, true], { ...FREE, signalLag: 0 });
+    expect(result.maxDrawdown).toBeCloseTo(-Math.expm1(-0.1), 12);
+    expect(result.buyAndHold.maxDrawdown).toBeCloseTo(-Math.expm1(-0.1), 12);
+  });
+});
+
 describe('input validation', () => {
   it('rejects mismatched lengths', () => {
     expect(() => runBacktest(points([0.1, 0.2]), [true], FREE)).toThrow(/matching lengths/);

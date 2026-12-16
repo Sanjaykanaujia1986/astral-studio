@@ -18,6 +18,8 @@ import {
   runStudy,
   runBacktest,
   evaluateSignal,
+  returnMask,
+  MINIMUM_ACTIVE_BARS,
   describeSignal,
   truncatedHistory,
   listInstruments,
@@ -28,6 +30,9 @@ import {
   type StudyResult,
   type BacktestResult,
   type StudyWarning,
+  type SignalJudgement,
+  type PriorTest,
+  type Series,
 } from '@astro/research';
 import { useTranslator, type Translator, type MessageKey } from '@astro/i18n';
 import { getProvider } from '../lib/engine.js';
@@ -96,6 +101,53 @@ const FIELD =
 const TH = 'px-2 py-2 text-left text-xs font-medium uppercase tracking-wide as-text-muted';
 const TD = 'px-2 py-2 whitespace-nowrap tabular-nums';
 
+/*
+ * Every signal tested on one series with one set of settings, kept in this
+ * browser (0.96), so the corrections count them all: running a signal again on
+ * its own after seeing it among eleven would otherwise correct it as one test.
+ */
+const FAMILY_KEY = 'astro.fa.signalFamilies';
+const FAMILY_LIMIT = 40;
+type Family = { at: number; tests: Record<string, { p: number; held?: number }> };
+
+function familyId(series: Series, sampling: string, judge: SignalJudgement, holdout: number): string {
+  return [series.symbol, series.firstDate, series.lastDate, series.bars.length, sampling, judge, holdout].join('|');
+}
+
+function readFamilies(): Record<string, Family> {
+  try {
+    const raw = localStorage.getItem(FAMILY_KEY);
+    const parsed: unknown = raw ? JSON.parse(raw) : {};
+    return parsed && typeof parsed === 'object' ? (parsed as Record<string, Family>) : {};
+  } catch {
+    return {};
+  }
+}
+
+function priorTestsOf(id: string): PriorTest[] {
+  const family = readFamilies()[id];
+  if (!family) return [];
+  return Object.entries(family.tests)
+    .filter(([sid, v]) => AVAILABLE_SIGNALS.some((x) => x.id === sid) && Number.isFinite(v.p) && v.p >= 0 && v.p <= 1)
+    .map(([sid, v]) => ({ id: sid, pValue: v.p, ...(typeof v.held === 'number' && v.held >= 0 && v.held <= 1 ? { heldPValue: v.held } : {}) }));
+}
+
+function rememberFamily(id: string, result: StudyResult): void {
+  try {
+    const all = readFamilies();
+    const tests = { ...(all[id]?.tests ?? {}) };
+    for (const st of result.signals) {
+      const held = st.outOfSample && !st.outOfSample.tooFew ? st.outOfSample.rotationPValue : undefined;
+      tests[st.signalId] = { p: st.rotation?.pValue ?? 1, ...(held === undefined ? {} : { held }) };
+    }
+    all[id] = { at: Date.now(), tests };
+    const kept = Object.entries(all).sort((a, b) => b[1].at - a[1].at).slice(0, FAMILY_LIMIT);
+    localStorage.setItem(FAMILY_KEY, JSON.stringify(Object.fromEntries(kept)));
+  } catch {
+    // Storage full or blocked: the run still stands, uncounted later.
+  }
+}
+
 function warningText(warning: StudyWarning, t: Translator['t'], n: Translator['n']): string {
   // Percentages and probabilities are formatted HERE, not in the engine: the
   // engine emits raw numbers so no rounding decision is baked into a code.
@@ -152,6 +204,8 @@ export function ResearchPanel(): JSX.Element {
    */
   const moment = useMoment((s) => s.moment);
   const [sampleAt, setSampleAt] = useSticky<'close' | 'moment'>('signals.sampleAt', 'close', oneOf(['close', 'moment']));
+  // Any day since the previous bar by default (0.96): a weekend new moon belongs to Monday's return.
+  const [judgeBy, setJudgeBy] = useSticky<SignalJudgement>('signals.judgeBy', 'span', oneOf(['span', 'close']));
   const seriesCalendar = useMemo(() => (series ? calendarForSymbol(series.symbol) : null), [series]);
   const closeCalendar = seriesCalendar ?? NSE_CALENDAR;
   const momentClock = useMemo(() => {
@@ -162,6 +216,7 @@ export function ResearchPanel(): JSX.Element {
     () => (sampleAt === 'close' ? (date: string): number => closeJdOn(date, closeCalendar) : momentClock),
     [sampleAt, closeCalendar, momentClock],
   );
+  const samplingKey = sampleAt === 'close' ? `close:${closeCalendar.name}` : `moment:${moment.time}@${moment.place.timezone}`;
   /** The moment's clock time falls outside the hours that make up its own day's return. */
   const momentOutsideDay = useMemo(() => {
     const at = momentClock(moment.date);
@@ -185,7 +240,7 @@ export function ResearchPanel(): JSX.Element {
   }, [moment.date, momentClock]);
   const nowIds = activeNow && activeNow.jdOf === momentClock && activeNow.date === moment.date ? activeNow.ids : null;
   const [result, setResult] = useState<StudyResult | null>(null);
-  const [backtest, setBacktest] = useState<{ id: string; result: BacktestResult } | null>(null);
+  const [backtest, setBacktest] = useState<{ spec: SignalSpec; first: string; last: string; result: BacktestResult } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -232,14 +287,17 @@ export function ResearchPanel(): JSX.Element {
     try {
       const provider = await getProvider();
       const specs = AVAILABLE_SIGNALS.filter((spec) => selected.includes(spec.id));
-      setResult(
-        runStudy(provider, series, specs, {
-          alpha,
-          iterations: 2000,
-          outOfSampleFraction: holdoutPercent / 100,
-          jdOf,
-        }),
-      );
+      const family = familyId(series, samplingKey, judgeBy, holdoutPercent);
+      const study = runStudy(provider, series, specs, {
+        alpha,
+        iterations: 2000,
+        outOfSampleFraction: holdoutPercent / 100,
+        jdOf,
+        judgeBy,
+        priorTests: priorTestsOf(family),
+      });
+      rememberFamily(family, study);
+      setResult(study);
     } catch (cause) {
       console.error('study failed', cause);
       setError(t('error.unknown'));
@@ -247,10 +305,14 @@ export function ResearchPanel(): JSX.Element {
     } finally {
       setBusy(false);
     }
-  }, [series, selected, alpha, holdoutPercent, jdOf, t]);
+  }, [series, selected, alpha, holdoutPercent, jdOf, judgeBy, samplingKey, t]);
 
-  // Results sampled at another time or place are not this moment's: they go, rather than stay under it.
-  useEffect(() => { setResult(null); setBacktest(null); }, [jdOf]);
+  /*
+   * Results sampled at another time or place, judged another way, or run on
+   * another series are not these: they go, rather than stay under them. Before
+   * 0.96 a new NSE stock kept the last stock's table (same close, same sampler).
+   */
+  useEffect(() => { setResult(null); setBacktest(null); }, [jdOf, judgeBy, series]);
 
   const runBacktestFor = useCallback(
     async (spec: SignalSpec) => {
@@ -260,11 +322,14 @@ export function ResearchPanel(): JSX.Element {
       try {
         const provider = await getProvider();
         const returns = logReturns(series);
-        const signal = evaluateSignal(provider, spec, returns.map((r) => r.date), jdOf);
+        // The same mask as the study, judged the same way (0.96).
+        const active = returnMask(provider, spec, returns, jdOf, judgeBy);
         setBacktest({
-          id: spec.id,
+          spec,
+          first: returns[0]?.date ?? series.firstDate,
+          last: returns.at(-1)?.date ?? series.lastDate,
           // The study compares each day's signal with that day's return; the backtest trades the same days (0.85).
-          result: runBacktest(returns, signal.active, {
+          result: runBacktest(returns, active, {
             periodsPerYear: frequency.periodsPerYear,
             signalLag: 0,
           }),
@@ -276,7 +341,7 @@ export function ResearchPanel(): JSX.Element {
         setBusy(false);
       }
     },
-    [series, frequency, jdOf, t],
+    [series, frequency, jdOf, judgeBy, t],
   );
 
   const percent = (value: number) =>
@@ -471,6 +536,14 @@ export function ResearchPanel(): JSX.Element {
             {momentOutsideDay ? <span role="alert" className="block as-text-warning">{t('research.sampleAt.outside', { time: closeCalendar.closeLocal, zone: closeCalendar.timeZone })}</span> : null}
           </p>
         )}
+        <div className="flex flex-wrap items-center gap-2 text-sm" data-part="judge-by">
+          <label htmlFor="signals-judge-by" className="font-medium as-text">{t('research.judgeBy.label')}</label>
+          <select id="signals-judge-by" value={judgeBy} onChange={(e) => setJudgeBy(e.target.value as SignalJudgement)} className={`min-h-[40px] ${FIELD}`}>
+            <option value="span">{t('research.judgeBy.span')}</option>
+            <option value="close">{t('research.judgeBy.close')}</option>
+          </select>
+        </div>
+        <p className="text-xs as-text-muted">{t(judgeBy === 'span' ? 'research.judgeBy.spanNote' : 'research.judgeBy.closeNote')}</p>
         {nowIds ? (
           <p role="status" className="text-sm">
             {nowIds.size > 0
@@ -546,7 +619,10 @@ export function ResearchPanel(): JSX.Element {
       {result ? (
         <section className="space-y-3">
           <div className="rounded-lg border border-slate-300 as-surface-inset p-3">
-            <h4 className="text-sm font-semibold as-text">
+            <p className="text-sm font-medium as-text" data-part="result-for">
+              {t('research.resultFor', { symbol: result.symbol, first: result.firstDate, last: result.lastDate, bars: n(result.bars) })}
+            </p>
+            <h4 className="mt-2 text-sm font-semibold as-text">
               {t('research.correction.heading')}
             </h4>
             <p className="mt-1 text-xs leading-relaxed as-text">
@@ -559,6 +635,14 @@ export function ResearchPanel(): JSX.Element {
                 holm: n(result.correction.holmBelowAlpha),
               })}
             </p>
+            {result.earlierTests.length > 0 ? (
+              <p className="mt-1 text-xs leading-relaxed as-text" data-part="earlier-tests">
+                {t('research.earlier', {
+                  count: result.earlierTests.length,
+                  list: AVAILABLE_SIGNALS.filter((x) => result.earlierTests.includes(x.id)).map((x) => signalLabel(x, t)).join('; '),
+                })}
+              </p>
+            ) : null}
             {result.split ? (
               <p className="mt-1 text-xs leading-relaxed as-text">{t('research.split', { ...result.split })}</p>
             ) : null}
@@ -610,6 +694,10 @@ export function ResearchPanel(): JSX.Element {
                       <td className={TD}>{meanPercent(Math.expm1(study.outOfSignal.mean))}</td>
                       <td className={TD}>
                         {study.rotation ? pValue(study.rotation.pValue) : '—'}
+                        {/* The parametric cross-check, in small type: its assumptions are false here (0.96). */}
+                        {Number.isFinite(study.welch.t) ? (
+                          <span className="block text-xs as-text-muted" data-part="welch">{t('research.welch', { p: pValue(study.welch.pValue) })}</span>
+                        ) : null}
                       </td>
                       {/*
                         The floor is shown next to the p-value on purpose: a
@@ -637,6 +725,8 @@ export function ResearchPanel(): JSX.Element {
                             <span className="block text-xs as-text-muted">
                               {study.outOfSample.verdict === 'not-tested'
                                 ? t('research.oos.notTested')
+                                : study.outOfSample.verdict === 'too-few'
+                                ? t('research.oos.tooFew', { active: n(study.outOfSample.activeBars), minimum: n(MINIMUM_ACTIVE_BARS) })
                                 : t(study.outOfSample.verdict === 'confirmed' ? 'research.oos.confirmed' : 'research.oos.notConfirmed', { p: pValue(study.outOfSample.adjustedPValue ?? 1) })}
                             </span>
                           </span>
@@ -674,9 +764,10 @@ export function ResearchPanel(): JSX.Element {
       {backtest ? (
         <section className="space-y-2 rounded-lg border as-border-hair p-3">
           <h4 className="text-sm font-semibold as-text">
-            {t('research.backtest')} — <span className="font-mono text-xs">{backtest.id}</span>
+            {t('research.backtest')} — <span title={describeSignal(backtest.spec)}>{signalLabel(backtest.spec, t)}</span>
           </h4>
           <p className="text-xs leading-relaxed as-text-muted">{t('research.backtest.note')}</p>
+          <p className="text-xs as-text-muted" data-part="backtest-span">{t('research.backtest.span', { first: backtest.first, last: backtest.last })}</p>
           <div className="overflow-x-auto">
             <table className="w-full border-collapse text-sm">
               <thead>

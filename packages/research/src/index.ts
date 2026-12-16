@@ -73,9 +73,9 @@ export {
 
 // Studies
 export {
-  runStudy, maximumOverlap,
+  runStudy, maximumOverlap, returnMask,
   MINIMUM_ACTIVE_BARS, MINIMUM_ACTIVE_SHARE, MINIMUM_BARS, OVERLAP_WARNING_THRESHOLD,
-  type SignalStudy, type StudyOptions, type StudyResult,
+  type SignalStudy, type SignalJudgement, type PriorTest, type StudyOptions, type StudyResult,
   type StudyWarning, type StudyWarningCode,
 } from './study/engine.js';
 

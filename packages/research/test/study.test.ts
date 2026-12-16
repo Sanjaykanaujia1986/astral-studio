@@ -9,9 +9,9 @@
  */
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { SwissEphWasmProvider } from '@astro/engine';
-import { makeSeries, type Series } from '../src/market/series.js';
+import { makeSeries, logReturns, type Series } from '../src/market/series.js';
 import { evaluateSignal, dateRange } from '../src/signals/evaluate.js';
-import { runStudy } from '../src/study/engine.js';
+import { runStudy, returnMask } from '../src/study/engine.js';
 import { mulberry32 } from '../src/stats/tests.js';
 import type { SignalSpec } from '../src/signals/types.js';
 import { closeJdOn } from '../src/combustion/study.js';
@@ -329,5 +329,65 @@ describe('the close a day is read at (0.85)', () => {
     expect(calendarForSymbol('tcs.ns')).toBe(NSE_CALENDAR);
     expect(calendarForSymbol('ABC.BO')).toBe(BSE_CALENDAR);
     expect(calendarForSymbol('SYNTHETIC')).toBeNull();
+  });
+});
+
+describe('signal study fixes (0.96)', () => {
+  it('counts a weekend new or full moon for the next bar when judged over the span', () => {
+    const series = randomWalk('2015-01-01', '2024-12-31', 11);
+    const returns = logReturns(series);
+    const days = dateRange(returns[0]!.date, returns.at(-1)!.date);
+    const onDay = evaluateSignal(provider, FULL_MOON, days).active;
+    const episodes: number[][] = [];
+    onDay.forEach((on, i) => { if (on) { if (i > 0 && onDay[i - 1]) episodes.at(-1)!.push(i); else episodes.push([i]); } });
+    const dayIndex = new Map(days.map((d, i) => [d, i]));
+    const missed = (mask: readonly boolean[]): number => episodes.filter((ep) => !returns.some((r, k) => {
+      if (!mask[k]) return false;
+      const end = dayIndex.get(r.date)!;
+      return ep.some((d) => d > end - r.gapDays && d <= end);
+    })).length;
+    const close = returnMask(provider, FULL_MOON, returns, undefined, 'close');
+    const span = returnMask(provider, FULL_MOON, returns, undefined, 'span');
+    expect(missed(close)).toBeGreaterThan(15);
+    expect(missed(span)).toBe(0);
+    // Span only adds bars: everything active at the close stays active.
+    expect(close.every((on, k) => !on || span[k])).toBe(true);
+  });
+
+  it('keeps earlier tests in the family the corrections count', () => {
+    const series = driftOnSignal('2010-01-01', '2024-12-31', 7, () => 0.004);
+    const alone = runStudy(provider, series, [MERCURY_RX], { iterations: 500 });
+    const priors = Array.from({ length: 10 }, (_, k) => ({ id: `earlier-${k}`, pValue: 1 }));
+    const family = runStudy(provider, series, [MERCURY_RX], { iterations: 500, priorTests: [...priors, { id: 'mercury-rx', pValue: 0.9 }] });
+    expect(family.correction.tested).toBe(11);
+    expect(family.earlierTests).toHaveLength(10);
+    expect(family.earlierTests).not.toContain('mercury-rx');
+    expect(family.signals[0]!.rotation!.pValue).toBe(alone.signals[0]!.rotation!.pValue);
+    expect(family.signals[0]!.familyWiseAdjusted!).toBeGreaterThan(alone.signals[0]!.familyWiseAdjusted!);
+    expect(family.warnings.find((w) => w.code === 'MULTIPLE_TESTS')!.params!.tests).toBe(11);
+  });
+
+  it('counts an earlier passing test among the held-back candidates', () => {
+    const series = driftOnSignal('2010-01-01', '2024-12-31', 7, () => 0.004);
+    const opts = { iterations: 500, outOfSampleFraction: 0.3 } as const;
+    const alone = runStudy(provider, series, [MERCURY_RX], opts).signals[0]!.outOfSample!;
+    const withEarlier = runStudy(provider, series, [MERCURY_RX], { ...opts, priorTests: [{ id: 'earlier', pValue: 0.0001, heldPValue: 0.9 }] }).signals[0]!.outOfSample!;
+    expect(withEarlier.adjustedPValue!).toBeGreaterThan(alone.adjustedPValue!);
+  });
+
+  it('says too few rather than not confirmed when the held-back part is thin', () => {
+    const series = driftOnSignal('2010-01-01', '2024-12-31', 7, () => 0.004);
+    const study = runStudy(provider, series, [MERCURY_RX], { iterations: 500, outOfSampleFraction: 0.01 }).signals[0]!;
+    expect(study.falseDiscoveryRate).toBeLessThanOrEqual(0.05);
+    expect(study.outOfSample!.activeBars).toBeLessThan(30);
+    expect(study.outOfSample!.tooFew).toBe(true);
+    expect(study.outOfSample!.verdict).toBe('too-few');
+    expect(study.outOfSample!.adjustedPValue).toBeUndefined();
+  });
+
+  it('reports how the bars were judged', () => {
+    const series = randomWalk('2024-01-01', '2024-12-31', 3);
+    expect(runStudy(provider, series, [FULL_MOON], { iterations: 100 }).judgeBy).toBe('close');
+    expect(runStudy(provider, series, [FULL_MOON], { iterations: 100, judgeBy: 'span' }).judgeBy).toBe('span');
   });
 });

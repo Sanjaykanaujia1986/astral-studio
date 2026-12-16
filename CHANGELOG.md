@@ -2,6 +2,14 @@
 
 Newest first.
 
+## 0.96.0 — 2026-12-16
+- FIX: **A new or full moon over a weekend now counts for the next bar.** The Signal study read each bar's sky only at its own close, but a return runs from the previous close, so a weekend belongs to Monday's bar. Over 2015–2024 at the NSE close, 25 of 124 new moons and 25 of 124 full moons fell wholly between Friday's close and Monday's: they were never active, and the Monday that held each was counted among the other days. By default a bar is now a signal bar when the signal held on any day since the previous bar (NIFTY's Full Moon bars: 231, against 164 at the closes alone); "at the bar's own close" is still a choice, and the backtest uses the same days.
+- FIX: **Running a signal again on its own no longer escapes the correction.** The corrections counted only the signals in the current run, so a signal picked out of eleven and run alone was corrected as one test. Every signal tested on the same series with the same settings is now kept in this browser and counted, and the page names the ones from earlier runs.
+- FIX: **A new stock clears the last stock's result.** Fetching another NSE symbol kept the old table under the new series, because the sampling time did not change. Results now go when the series changes, and are headed with the symbol, dates and bar count they were run on.
+- FIX: **"Not confirmed" no longer stands for "too few days".** With fewer than 30 active bars in the held-back part, a signal that passed in training now reads "too few held-back days to tell" and is not counted among the held-back tests.
+- FIX: **The backtest's maximum drawdown counts a fall from the first bar**, for the strategy and for buy-and-hold. The backtest is headed with the signal's name and says it covers the whole series, held-back part included.
+- FIX: The t-test the method note mentions is now shown, in small type under the rotation p-value; the mean columns say they are mean log returns; a code comment that said stationary days were left out now says they count with the other days.
+
 ## 0.95.0 — 2026-12-15
 - FIX: **Chart records read their nakṣatras in Lahiri when the moment is tropical.** Instruments and charts used the calculation moment's zodiac, so a tropical moment put every Moon about 24° out, two nakṣatras: the NIFTY launch Moon showed in Punarvasu instead of Mṛgaśirā. Tropical settings are now read in Lahiri here, as Vedha does since 0.93, and the page says so.
 - FIX: **A date-only Moon says which of sign, nakṣatra and pāda it kept all day.** The cell showed the noon Moon to the arc-second with its sign and pāda, beside a check of the nakṣatra alone. It now shows the noon value as a convention, the Moon at 00:00 and 24:00, what stayed the same all day and what changed. On the built-in records the pāda changes on every one and the sign on two (the NIFTY base date and the Reliance listing).

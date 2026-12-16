@@ -51,6 +51,12 @@ produce confident nonsense. So:
   the cost of having asked many questions.
 - The signal menu is a fixed, enumerable list rather than a free-form builder,
   because a correction is only honest when the number of tests is knowable.
+- Since 0.96 the family is every signal tested **on the same series with the
+  same settings** (sampling, judging, holdout), earlier runs included. The page
+  keeps each signal's p-value in this browser (`astro.fa.signalFamilies`) and
+  passes the ones not run again as `priorTests`, so running one signal again on
+  its own after seeing it among eleven is still corrected as one of twelve.
+  An earlier test that passed is also a candidate in the held-back check.
 
 A regression test screens 1,000 null p-values and asserts that ~50 fall below
 0.05 raw and **zero** survive either correction.
@@ -234,6 +240,18 @@ time falls outside the hours a day's return covers. Read at 20:00, for
 example, each day's sky came after its price had settled: between 09:30 and
 20:00 IST, 84 of about 160 full-moon days (2015–2025) change.
 The library's default, used when a caller gives no instant, is still 00:00 UT.
+
+**Which days a bar covers (0.96).** A return runs from the previous bar's close,
+so a weekend or holiday belongs to the next bar. Read only at the closes, a
+short window is missed when it falls wholly between two of them: over
+2015–2024 at the NSE close, 25 of 124 new moons and 25 of 124 full moons were
+never active, and the Monday that held each was counted among the other days.
+The Signal study now judges a bar, by default, as a signal bar when the signal
+held at the sampling time on **any calendar day since the previous bar**
+(`returnMask(..., 'span')`, used by both the study and its backtest); "at the
+bar's own close" is still a choice. The held-back check says *too few to tell*
+when that part has fewer than 30 active (or inactive) bars, instead of
+reading a test without power as a refutation.
 
 A sign signal (`sign-occupancy`) names its zodiac in the spec, and the
 evaluation reads the sign in it (0.86). Before, every sign was read in the

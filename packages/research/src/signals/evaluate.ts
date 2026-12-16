@@ -184,9 +184,9 @@ export function evaluateSignal(
     switch (spec.kind) {
       case 'retrograde': {
         const position = positions[0]!;
-        // Stationary days are excluded: the sign of the speed is not
-        // trustworthy there, and counting them either way would put the least
-        // reliable observations at the boundary of the comparison.
+        // A stationary day (speed under 1e-4°/day, almost never met on a
+        // daily sample) is not active: the sign of the speed is not
+        // trustworthy there. It is counted with the other days, not left out.
         active.push(position.retrograde && !position.stationary);
         break;
       }

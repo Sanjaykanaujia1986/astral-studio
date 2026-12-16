@@ -21,9 +21,9 @@
  * follows.
  */
 import type { EphemerisProvider } from '@astro/engine';
-import { evaluateSignal, type DateSampler } from '../signals/evaluate.js';
+import { evaluateSignal, dateRange, jdForDate, type DateSampler } from '../signals/evaluate.js';
 import type { SignalSpec } from '../signals/types.js';
-import { logReturns, profileSeries, inferPeriodsPerYear, type Series } from '../market/series.js';
+import { logReturns, profileSeries, inferPeriodsPerYear, type ReturnPoint, type Series } from '../market/series.js';
 import {
   describe as summarise,
   partition,
@@ -80,6 +80,62 @@ export const OVERLAP_WARNING_THRESHOLD = 0.8;
  */
 export const ROTATION_FLOOR_WARNING_RATIO = 0.5;
 
+/**
+ * How a bar's return is matched to the sky (0.96).
+ *
+ * `close`: the signal as it stood at the bar's own close. `span`: the signal
+ * held at the sampling time on ANY calendar day since the previous bar, the
+ * days the return actually covers. A daily return on Monday runs from
+ * Friday's close, so a new moon that falls on Saturday belongs to it; read at
+ * the closes only, about one new moon and one full moon in five (2015-2024,
+ * NSE close) was never active at all, and the Monday that held it was counted
+ * among the other days.
+ */
+export type SignalJudgement = 'close' | 'span';
+
+/**
+ * A signal's mask over a series of returns, one flag per return.
+ *
+ * The study and the backtest both use this, so the two always trade and
+ * compare the same days.
+ */
+export function returnMask(
+  provider: EphemerisProvider,
+  spec: SignalSpec,
+  returns: readonly ReturnPoint[],
+  jdOf: DateSampler = jdForDate,
+  judge: SignalJudgement = 'close',
+): boolean[] {
+  if (returns.length === 0) return [];
+  const dates = returns.map((r) => r.date);
+  if (judge === 'close') return [...evaluateSignal(provider, spec, dates, jdOf).active];
+  const first = returns[0]!;
+  const start = new Date(Date.parse(`${first.date}T00:00:00Z`) - (Math.max(1, first.gapDays) - 1) * 86_400_000).toISOString().slice(0, 10);
+  const days = dateRange(start, dates[dates.length - 1]!);
+  const on = evaluateSignal(provider, spec, days, jdOf).active;
+  const index = new Map(days.map((d, i) => [d, i]));
+  return returns.map((r) => {
+    const end = index.get(r.date);
+    if (end === undefined) return false;
+    for (let k = Math.max(0, end - r.gapDays + 1); k <= end; k++) if (on[k]) return true;
+    return false;
+  });
+}
+
+/**
+ * A signal tested earlier on the same data with the same settings (0.96).
+ *
+ * It stays in the family the corrections count: running a signal on its own
+ * after seeing it among eleven would otherwise correct it as a single test.
+ */
+export interface PriorTest {
+  readonly id: string;
+  /** Its rotation p-value on the training part. */
+  readonly pValue: number;
+  /** Its held-back rotation p-value, when the held-back part had enough days to test. */
+  readonly heldPValue?: number;
+}
+
 export interface SignalStudy {
   readonly signalId: string;
   readonly spec: SignalSpec;
@@ -111,6 +167,11 @@ export interface SignalStudy {
     /** True when the out-of-sample difference has the same sign as in-sample. */
     readonly signAgrees: boolean;
     /**
+     * Fewer than MINIMUM_ACTIVE_BARS active (or inactive) bars in the held-back
+     * part (0.96): too few to bear a signal out or not.
+     */
+    readonly tooFew: boolean;
+    /**
      * The held-out p-value, Holm-corrected across the signals that passed on
      * the training part (0.85). Undefined for a signal that did not pass: it
      * was never a candidate, so it is not tested again.
@@ -123,7 +184,7 @@ export interface SignalStudy {
      * training part. A matching sign alone happens by chance half the time,
      * so before 0.85 its tick said almost nothing.
      */
-    readonly verdict: 'confirmed' | 'not-confirmed' | 'not-tested';
+    readonly verdict: 'confirmed' | 'not-confirmed' | 'not-tested' | 'too-few';
   };
   readonly warnings: readonly StudyWarning[];
 }
@@ -142,6 +203,10 @@ export interface StudyOptions {
   readonly outOfSampleFraction?: number;
   /** The instant each date is sampled at; 00:00 UT when not given (0.50). */
   readonly jdOf?: DateSampler;
+  /** At the close only, or on any day since the previous bar (0.96); `close` when not given. */
+  readonly judgeBy?: SignalJudgement;
+  /** Signals tested earlier on this data with these settings, kept in the family (0.96). */
+  readonly priorTests?: readonly PriorTest[];
 }
 
 export interface StudyResult {
@@ -156,6 +221,9 @@ export interface StudyResult {
   readonly signals: readonly SignalStudy[];
   /** Raw versus corrected survivor counts, side by side. */
   readonly correction: ReturnType<typeof survivorCounts>;
+  /** Ids of earlier tests counted in the correction but not run again here (0.96). */
+  readonly earlierTests: readonly string[];
+  readonly judgeBy: SignalJudgement;
   readonly warnings: readonly StudyWarning[];
   /**
    * With a holdout, the return dates each part covers (0.45): signals are
@@ -188,6 +256,7 @@ export function runStudy(
   const seed = options.seed ?? 20260826;
   const iterations = options.iterations ?? 10_000;
   const holdout = options.outOfSampleFraction ?? 0;
+  const judgeBy = options.judgeBy ?? 'close';
 
   const profile = profileSeries(series);
   const { periodsPerYear, label } = inferPeriodsPerYear(profile);
@@ -211,8 +280,7 @@ export function runStudy(
   const masks: (readonly boolean[])[] = [];
 
   for (const spec of specs) {
-    const evaluated = evaluateSignal(provider, spec, dates, options.jdOf);
-    const active = evaluated.active;
+    const active = returnMask(provider, spec, returns, options.jdOf, judgeBy);
     const trainActive = active.slice(0, splitIndex);
     const activeDays = trainActive.reduce<number>((n, on) => n + (on ? 1 : 0), 0);
     const warnings: StudyWarning[] = [];
@@ -259,6 +327,7 @@ export function runStudy(
       const heldActive = active.slice(splitIndex);
       const heldActiveCount = heldActive.reduce<number>((n, on) => n + (on ? 1 : 0), 0);
       if (heldActiveCount >= 2 && heldActiveCount <= heldActive.length - 2) {
+        const tooFew = Math.min(heldActiveCount, heldActive.length - heldActiveCount) < MINIMUM_ACTIVE_BARS;
         const held = rotationTest(heldValues, heldActive, { iterations, seed: seed + 1 });
         const inSampleDifference = summarise(inSignal).mean - summarise(outOfSignal).mean;
         outOfSampleResult = {
@@ -266,6 +335,7 @@ export function runStudy(
           difference: held.observed,
           rotationPValue: held.pValue,
           signAgrees: Math.sign(held.observed) === Math.sign(inSampleDifference),
+          tooFew,
           verdict: 'not-tested',
         };
       }
@@ -296,7 +366,9 @@ export function runStudy(
    * Signals with no usable test still contribute a p-value of 1 rather than
    * being dropped, so the test count stays honest.
    */
-  const pValues = studies.map((study) => study.rotation?.pValue ?? 1);
+  const ran = new Set(specs.map((spec) => spec.id));
+  const earlier = (options.priorTests ?? []).filter((prior) => !ran.has(prior.id));
+  const pValues = [...studies.map((study) => study.rotation?.pValue ?? 1), ...earlier.map((prior) => prior.pValue)];
   const fdr = benjaminiHochberg(pValues);
   const holm = holmBonferroni(pValues);
 
@@ -306,8 +378,21 @@ export function runStudy(
    * among themselves, because reading every held-out p-value and keeping the
    * small ones would be the same screen run twice.
    */
-  const candidates = studies.flatMap((study, index) => (fdr[index]!.adjusted <= alpha && study.outOfSample ? [index] : []));
-  const heldHolm = holmBonferroni(candidates.map((index) => studies[index]!.outOfSample!.rotationPValue));
+  /*
+   * Earlier tests that passed are candidates too, with their own held-back
+   * p-values; a passing signal whose held-back part is too thin is not tested
+   * there at all (0.96), so it neither counts nor is counted against.
+   */
+  const heldOf = (index: number): number | undefined => {
+    if (fdr[index]!.adjusted > alpha) return undefined;
+    if (index < studies.length) {
+      const held = studies[index]!.outOfSample;
+      return held && !held.tooFew ? held.rotationPValue : undefined;
+    }
+    return earlier[index - studies.length]!.heldPValue;
+  };
+  const candidates = pValues.flatMap((_, index) => (heldOf(index) === undefined ? [] : [index]));
+  const heldHolm = holmBonferroni(candidates.map((index) => heldOf(index)!));
   const heldAdjusted = new Map(candidates.map((index, k) => [index, heldHolm[k]!.adjusted]));
 
   const withCorrections = studies.map((study, index) => {
@@ -319,17 +404,17 @@ export function runStudy(
       familyWiseAdjusted: holm[index]!.adjusted,
       ...(held ? {
         outOfSample: adjusted === undefined
-          ? { ...held, verdict: 'not-tested' as const }
+          ? { ...held, verdict: held.tooFew && fdr[index]!.adjusted <= alpha ? 'too-few' as const : 'not-tested' as const }
           : { ...held, adjustedPValue: adjusted, verdict: adjusted <= alpha && held.signAgrees ? 'confirmed' as const : 'not-confirmed' as const },
       } : {}),
     };
   });
 
   const warnings: StudyWarning[] = [];
-  if (specs.length > 1) {
+  if (pValues.length > 1) {
     warnings.push({
       code: 'MULTIPLE_TESTS',
-      params: { tests: specs.length, expected: specs.length * alpha },
+      params: { tests: pValues.length, expected: pValues.length * alpha },
     });
   }
   if (holdout <= 0) warnings.push({ code: 'IN_SAMPLE_ONLY' });
@@ -361,6 +446,8 @@ export function runStudy(
     seed,
     signals: withCorrections,
     correction: survivorCounts(pValues, alpha),
+    earlierTests: earlier.map((prior) => prior.id),
+    judgeBy,
     warnings,
     ...(splitIndex > 0 && splitIndex < dates.length
       ? { split: { trainFrom: dates[0]!, trainTo: dates[splitIndex - 1]!, holdoutFrom: dates[splitIndex]!, holdoutTo: dates[dates.length - 1]! } }
