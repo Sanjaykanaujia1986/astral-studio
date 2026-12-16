@@ -2,7 +2,7 @@
   "name": "astro-platform",
   "private": true,
   "license": "AGPL-3.0-or-later",
-  "version": "0.97.0",
+  "version": "0.98.0",
   "type": "module",
   "workspaces": [
     "packages/*",
@@ -22,7 +22,7 @@
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.1.0",
-    "zod": "^4.6.5"
+    "zod": "^4.6.6"
   },
   "devDependencies": {
     "@types/node": "^24.13.4"

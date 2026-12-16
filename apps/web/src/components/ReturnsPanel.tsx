@@ -76,8 +76,9 @@ export function ReturnsPanel({ chart }: ReturnsPanelProps): JSX.Element {
       const yearLengthDays = useJulianYear ? JULIAN_YEAR_DAYS : TROPICAL_YEAR_DAYS;
 
       if (technique === 'progressed') {
+        // The natal chart's own settings: a sidereal chart progresses in its sidereal zodiac.
         const progressed = secondaryProgression(provider, {
-          natalJd: chart.jdUT, targetJd, place, yearLengthDays,
+          natalJd: chart.jdUT, targetJd, place, yearLengthDays, settings: chart.settings,
         });
         setOutcome({
           technique,
@@ -88,6 +89,8 @@ export function ReturnsPanel({ chart }: ReturnsPanelProps): JSX.Element {
       } else if (technique === 'solarArc') {
         const directed = solarArcDirections(provider, {
           natalJd: chart.jdUT, targetJd, place, yearLengthDays, natalChart: chart,
+          // The arc is progressed Sun minus natal Sun, so both must be in one zodiac.
+          settings: chart.settings,
         });
         setOutcome({
           technique,
@@ -104,6 +107,10 @@ export function ReturnsPanel({ chart }: ReturnsPanelProps): JSX.Element {
           natalLongitude: natalLongitudeOf(chart, body),
           fromJd: targetJd - 1,
           place,
+          // The natal longitude is in the chart's zodiac; the search must be too,
+          // or a sidereal chart's solar return lands about 24 days late.
+          zodiac: chart.settings.zodiac,
+          settings: chart.settings,
         });
         setOutcome({
           technique,

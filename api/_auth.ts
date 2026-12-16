@@ -99,18 +99,35 @@ export function resetSchemaCacheForTests(): void {
 
 // ------------------------------------------------------------------ inputs
 
+/** Days in a proleptic Gregorian month; the engine treats every date that way. */
+function daysInMonth(year: number, month: number): number {
+  const leap = (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
+  return [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1]!;
+}
+
+/** A real calendar date: 31 February is refused here, not later by the engine. */
 const civilDate = z.object({
   year: z.number().int().min(-2999).max(2999),
   month: z.number().int().min(1).max(12),
   day: z.number().int().min(1).max(31),
-});
+}).refine((d) => d.day <= daysInMonth(d.year, d.month), { message: 'NO_SUCH_DAY' });
+
+/** Whether this runtime knows the IANA zone name; an unknown one cannot cast a chart. */
+function knownZone(name: string): boolean {
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone: name });
+    return true;
+  } catch {
+    return false;
+  }
+}
 const civilTime = z.object({
   hour: z.number().int().min(0).max(23),
   minute: z.number().int().min(0).max(59),
   second: z.number().int().min(0).max(59).optional(),
 });
 const zone = z.union([
-  z.object({ kind: z.literal('iana'), zone: z.string().min(1).max(64) }),
+  z.object({ kind: z.literal('iana'), zone: z.string().min(1).max(64).refine(knownZone, { message: 'UNKNOWN_ZONE' }) }),
   z.object({ kind: z.literal('fixedOffset'), offsetMinutes: z.number().int().min(-840).max(840) }),
   z.object({ kind: z.literal('fixed'), offsetMinutes: z.number().int().min(-840).max(840) }),
 ]);
@@ -186,11 +203,19 @@ export const clearedCookie = `${SESSION_COOKIE}=; Path=/; HttpOnly; Secure; Same
 
 export async function startSession(userId: string): Promise<string> {
   const token = randomBytes(32).toString('hex');
+  // Expired sessions are never read again; clear this person's as a new one starts.
+  await db().query('DELETE FROM app_sessions WHERE user_id = $1 AND expires_at <= now()', [userId]);
   await db().query(
     `INSERT INTO app_sessions (token_hash, user_id, expires_at) VALUES ($1, $2, now() + interval '${SESSION_DAYS} days')`,
     [sha256(token), userId],
   );
   return token;
+}
+
+/** Sign this person out everywhere except the session making the request. */
+export async function endOtherSessions(request: Request, userId: string): Promise<void> {
+  const token = cookieFrom(request) ?? '';
+  await db().query('DELETE FROM app_sessions WHERE user_id = $1 AND token_hash <> $2', [userId, sha256(token)]);
 }
 
 export async function endSession(request: Request): Promise<void> {

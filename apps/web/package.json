@@ -1,6 +1,6 @@
 {
   "name": "@astro/web",
-  "version": "0.97.0",
+  "version": "0.98.0",
   "private": true,
   "license": "AGPL-3.0-or-later",
   "type": "module",
@@ -22,7 +22,7 @@
     "@astro/research": "*",
     "@astro/ui": "*",
     "@astro/vedic": "*",
-    "@capacitor/android": "^8.5.0",
+    "@capacitor/android": "^8.5.1",
     "@capacitor/core": "^8.5.0",
     "@fontsource-variable/noto-sans": "^5.3.0",
     "@fontsource-variable/noto-sans-devanagari": "^5.3.0",
@@ -36,7 +36,7 @@
     "react-dom": "^19.2.7",
     "react-hook-form": "^7.81.0",
     "react-router-dom": "^7.18.5",
-    "zod": "^4.4.3",
+    "zod": "^4.6.6",
     "zustand": "^5.0.14"
   },
   "devDependencies": {

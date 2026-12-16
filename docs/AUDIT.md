@@ -126,6 +126,10 @@ No accounts, no login, no server, no telemetry. Birth data and imported market
 data live only in the browser; the CSV import reads the file locally and
 uploads nothing.
 
+*Out of date since 0.38:* there are now accounts (admin and customer) on a
+Neon database, and the price routes fetch market data server-side. Charts are
+still computed on the device. See the full-system review below.
+
 ---
 
 ## Accessibility
@@ -213,6 +217,28 @@ closing the two gaps carried since M2:
 Vitest runs the web suite on the `threads` pool: the default forked pool times
 out starting a worker on this Windows setup. (The engine package needs `forks`
 for the opposite reason — its native oracle keeps C-level globals.)
+
+---
+
+## Full-system review (0.98, 16 Dec 2026)
+
+Every package suite, the API tests, typecheck and the build were run, every page was opened in the browser, and the server routes and the chart-dependent panels were read for logic.
+
+| Area | Finding | Fix |
+|---|---|---|
+| Returns, Solar arc, progressions | A sidereal chart's natal longitudes were searched against tropical positions; the solar return came out ~24 days late, the solar arc was off by the ayanāṁśa | The chart's own zodiac and settings are passed to `findNextReturn`, `secondaryProgression` and `solarArcDirections` |
+| Transits, dashboard, Alerts | Same mix: sidereal targets, tropical transits | `zodiac: chart.settings.zodiac` on every transit search |
+| Relationships | The second person was cast in the form's zodiac (tropical by default); Davison in the default settings | Partner cast in the open chart's zodiac, Davison with its settings; the form hides the zodiac choice |
+| Sky events | Ingresses were tropical only, with no way to ask for sidereal | Zodiac choice, starting from the open chart's |
+| Password change | Other sessions stayed signed in | `endOtherSessions` after a change |
+| Login lock | After a lock ran out, one wrong attempt locked again | Count restarts after an expired lock |
+| Birth input (server) | 31 February and unknown zone names accepted | Calendar check and `Intl` zone check in `birthSchema` |
+| Sign-up / change request | A race gave a 500, or two open requests | `ON CONFLICT DO NOTHING` and a single guarded `INSERT` |
+| Sessions | Expired sessions were never deleted | Cleared at each new sign-in |
+| `/api/ephemeris` | 2026-02-31 reached the database and returned 500 | Rejected with 400 |
+| Dependencies | zod (GHSA-mrhx-c7xc-m3w5) and @capacitor/android (GHSA-rvm3-566m-v7fv) | zod 4.6.7, Capacitor 8.7.1; the dev-only glob/minimatch advisories are left for a tooling update |
+
+Tests: `packages/api-tests` gains seven checks; `apps/web/test/zodiacConsistency.test.tsx` fails on the old Returns code and passes on the new.
 
 ---
 

@@ -17,7 +17,7 @@
 import { z } from 'zod';
 import { db, fail, HttpError, json, preflight, readJson } from './_lib.js';
 import {
-  burnPasswordTime, clearedCookie, currentUser, emailSchema, endSession, ensureSchema, hashPassword,
+  burnPasswordTime, clearedCookie, currentUser, emailSchema, endOtherSessions, endSession, ensureSchema, hashPassword,
   LOGIN_LIMITS, passwordSchema, profileBirthSchema, requireJson, requireUser, roleFor, sessionCookie,
   startSession, syncRole, toUser, USER_COLUMNS, verifyPassword,
 } from './_auth.js';
@@ -79,13 +79,16 @@ export async function POST(request: Request): Promise<Response> {
         const { email, password, name, birth } = parsed.data;
         const exists = await sql.query('SELECT 1 FROM app_users WHERE email = $1', [email]);
         if (exists.length > 0) throw new HttpError(409, 'EMAIL_TAKEN');
+        // Two sign-ups racing for one address: the loser gets the same 409, not a 500.
         const rows = await sql.query(
           `INSERT INTO app_users (email, password_hash, role, name, birth, settings)
-           VALUES ($1, $2, $3, $4, $5::jsonb, $6::jsonb) RETURNING ${USER_COLUMNS}`,
+           VALUES ($1, $2, $3, $4, $5::jsonb, $6::jsonb)
+           ON CONFLICT (email) DO NOTHING RETURNING ${USER_COLUMNS}`,
           [email, await hashPassword(password), roleFor(email), name,
             JSON.stringify({ ...birth, name }), JSON.stringify(CUSTOMER_SETTINGS)],
         );
-        const user = toUser(rows[0]!);
+        if (!rows[0]) throw new HttpError(409, 'EMAIL_TAKEN');
+        const user = toUser(rows[0]);
         const token = await startSession(user.id);
         return json(request, { user }, 201, { 'set-cookie': sessionCookie(token) });
       }
@@ -109,8 +112,16 @@ export async function POST(request: Request): Promise<Response> {
         }
         if (!(await verifyPassword(password, String(row.password_hash)))) {
           await sql.query(
-            `UPDATE app_users SET failed_logins = failed_logins + 1,
-                    locked_until = CASE WHEN failed_logins + 1 >= $2
+            /*
+             * A lock that has run out starts a fresh count. Without this the
+             * count stayed at the limit, so after the first lock every single
+             * wrong attempt locked the account for another 15 minutes.
+             */
+            `UPDATE app_users
+                SET failed_logins = CASE WHEN locked_until IS NOT NULL AND locked_until <= now()
+                                         THEN 1 ELSE failed_logins + 1 END,
+                    locked_until = CASE WHEN (CASE WHEN locked_until IS NOT NULL AND locked_until <= now()
+                                                   THEN 1 ELSE failed_logins + 1 END) >= $2
                                         THEN now() + interval '${LOGIN_LIMITS.LOCK_MINUTES} minutes' END
               WHERE id = $1`,
             [row.id, LOGIN_LIMITS.MAX_FAILED],
@@ -138,6 +149,8 @@ export async function POST(request: Request): Promise<Response> {
         }
         await sql.query('UPDATE app_users SET password_hash = $1, updated_at = now() WHERE id = $2',
           [await hashPassword(parsed.data.next), user.id]);
+        // A new password should shut out anyone holding the old one's sessions.
+        await endOtherSessions(request, user.id);
         return json(request, { ok: true });
       }
 
@@ -167,16 +180,15 @@ export async function POST(request: Request): Promise<Response> {
         const user = await requireUser(request);
         const parsed = requestBody.safeParse(await readJson(request));
         if (!parsed.success) throw new HttpError(422, 'INVALID_REQUEST');
-        const open = await sql.query(
-          "SELECT 1 FROM change_requests WHERE user_id = $1 AND status IN ('open', 'granted')",
-          [user.id],
-        );
-        if (open.length > 0) throw new HttpError(409, 'REQUEST_ALREADY_OPEN');
+        // One statement, so a double-tap cannot open two requests side by side.
         const rows = await sql.query(
-          `INSERT INTO change_requests (user_id, message) VALUES ($1, $2)
+          `INSERT INTO change_requests (user_id, message)
+           SELECT $1, $2 WHERE NOT EXISTS (
+             SELECT 1 FROM change_requests WHERE user_id = $1 AND status IN ('open', 'granted'))
            RETURNING id, message, status, note, created_at, resolved_at`,
           [user.id, parsed.data.message],
         );
+        if (!rows[0]) throw new HttpError(409, 'REQUEST_ALREADY_OPEN');
         return json(request, { request: rows[0] }, 201);
       }
 

@@ -160,6 +160,8 @@ export function DashboardPanel(): JSX.Element {
             (target) => target.kind !== 'angle' || target.id === 'asc' || target.id === 'mc',
           ),
           aspects: ['conjunction', 'opposition', 'square', 'trine', 'sextile'],
+          // In the chart's own zodiac: a sidereal chart's targets sit ~24° from tropical ones.
+          zodiac: natal.settings.zodiac,
         });
         if (live) setHits(found.slice(0, MAX_HITS));
       } catch (cause) {

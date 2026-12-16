@@ -64,8 +64,14 @@ export function SynastryPanel({ chart }: SynastryPanelProps): JSX.Element {
       setError(null);
       try {
         const provider = await getProvider();
+        /*
+         * The second chart takes the open chart's zodiac. Inter-aspects,
+         * composite midpoints and house overlays compare longitudes across
+         * the two charts, so a tropical partner against a sidereal chart
+         * would put every contact about 24 degrees out.
+         */
         const partner = calculateNatalChart(provider, birth, {
-          settings: { ...chartSettings, aspects: ALL_ASPECTS },
+          settings: { ...chartSettings, zodiac: chart.settings.zodiac, aspects: ALL_ASPECTS },
         });
         setComparison({
           partner,
@@ -74,6 +80,7 @@ export function SynastryPanel({ chart }: SynastryPanelProps): JSX.Element {
           davison: davisonChart(provider, {
             jdA: chart.jdUT, placeA: chart.place,
             jdB: partner.jdUT, placeB: partner.place,
+            settings: chart.settings,
           }),
         });
       } catch (cause) {
@@ -110,9 +117,16 @@ export function SynastryPanel({ chart }: SynastryPanelProps): JSX.Element {
           <h3 className="mb-1 text-sm font-semibold as-text">
             {t('synastry.secondPerson')}
           </h3>
-          <p className="mb-3 text-xs as-text-muted">{t('synastry.needsSecond')}</p>
+          <p className="mb-3 text-xs as-text-muted">
+            {t('synastry.needsSecond')}{' '}
+            {t('synastry.sameZodiac', {
+              zodiac: chart.settings.zodiac.kind === 'tropical'
+                ? t('zodiac.tropical')
+                : `${t('zodiac.sidereal')} · ${t(`ayanamsha.${chart.settings.zodiac.ayanamsha}` as 'ayanamsha.lahiri')}`,
+            })}
+          </p>
           <div className="max-w-md">
-            <BirthForm onSubmit={compare} busy={busy} />
+            <BirthForm onSubmit={compare} busy={busy} zodiacFixed />
           </div>
           {error ? <p role="alert" className="mt-2 text-sm as-text-danger">{error}</p> : null}
         </div>

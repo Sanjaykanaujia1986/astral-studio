@@ -24,6 +24,12 @@ export async function GET(request: Request): Promise<Response> {
     const from = date ?? params.get('from');
     const to = date ?? params.get('to');
     if (!from || !to || !ISO.test(from) || !ISO.test(to)) throw new HttpError(400, 'INVALID_DATE');
+    // Date.parse rolls 2026-02-31 over to 3 March; the database would refuse it with a 500.
+    const real = (iso: string): boolean => {
+      const ms = Date.parse(`${iso}T00:00:00Z`);
+      return Number.isFinite(ms) && new Date(ms).toISOString().slice(0, 10) === iso;
+    };
+    if (!real(from) || !real(to)) throw new HttpError(400, 'INVALID_DATE');
     const span = (Date.parse(to) - Date.parse(from)) / 86_400_000;
     if (!Number.isFinite(span) || span < 0) throw new HttpError(400, 'INVALID_RANGE');
     if (span >= MAX_DAYS) throw new HttpError(400, 'RANGE_TOO_LARGE');

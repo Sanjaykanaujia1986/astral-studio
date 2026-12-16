@@ -231,6 +231,7 @@ if (bundle) {
     ['charts: sidereal nakṣatras, day ranges, hold times, unique own records (0.95)', 'asc-holds'],
     ['signals: bars judged over their span, earlier tests kept in the family (0.96)', 'judge-by'],
     ['backtest: costs shown, calendar annualising, parts, slid-signal rank (0.97)', 'backtest-rotation'],
+    ['full-system review: one zodiac per chart, sign-in fixes (0.98)', 'ingress-zodiac'],
     // AGPL §13: the source offer must reach the served bundle, not just the repo.
     ['licence notice', 'Affero'],
   ]) {

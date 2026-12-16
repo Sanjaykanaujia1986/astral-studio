@@ -73,6 +73,8 @@ export function TransitsPanel({ chart }: TransitsPanelProps): JSX.Element {
           transitBodies: includeFast ? ALL_TRANSIT_BODIES : SLOW_BODIES,
           targets,
           aspects: MAJOR_ASPECTS,
+          // The targets are in the chart's zodiac, so the transits must be too.
+          zodiac: chart.settings.zodiac,
         }),
       );
     } catch (cause) {
@@ -82,7 +84,7 @@ export function TransitsPanel({ chart }: TransitsPanelProps): JSX.Element {
     } finally {
       setBusy(false);
     }
-  }, [months, includeFast, targets, t]);
+  }, [months, includeFast, targets, chart.settings.zodiac, t]);
 
   return (
     <div className="space-y-3">

@@ -57,13 +57,19 @@ export type BirthFormValues = z.infer<ReturnType<typeof buildSchema>>;
 export interface BirthFormProps {
   readonly onSubmit: (birth: BirthData, settings: Partial<ChartSettings>) => void;
   readonly busy?: boolean;
+  /**
+   * Leave the zodiac out of the form: the caller sets it (Relationships casts
+   * the second person in the open chart's zodiac, so offering a choice there
+   * would be a control that does nothing).
+   */
+  readonly zodiacFixed?: boolean;
 }
 
 const LABEL = 'block text-sm font-medium as-text';
 const FIELD =
   'mt-1 w-full rounded-md border as-border-strong px-3 py-2 text-sm focus:as-border-strong focus:outline-none focus:ring-1 focus:ring-slate-500';
 
-export function BirthForm({ onSubmit, busy = false }: BirthFormProps) {
+export function BirthForm({ onSubmit, busy = false, zodiacFixed = false }: BirthFormProps) {
   const { t } = useTranslator();
   const [city, setCity] = useState<CityRecord | null>(null);
   const [cityError, setCityError] = useState<string | undefined>(undefined);
@@ -204,14 +210,14 @@ export function BirthForm({ onSubmit, busy = false }: BirthFormProps) {
           <p className="mt-1 text-xs as-text-muted">{t('form.nodeType.explain')}</p>
         </div>
 
-        <div>
+        {zodiacFixed ? null : (<div>
           <label htmlFor="zodiac" className={LABEL}>{t('form.zodiac')}</label>
           <select id="zodiac" {...register('zodiac')} className={FIELD}>
             <option value="tropical">{t('zodiac.tropical')}</option>
             <option value="sidereal">{t('zodiac.sidereal')}</option>
           </select>
-        </div>
-        {zodiac === 'sidereal' ? (
+        </div>)}
+        {zodiac === 'sidereal' && !zodiacFixed ? (
           <div className="col-span-2">
             <label htmlFor="ayanamsha" className={LABEL}>{t('form.ayanamsha')}</label>
             <select id="ayanamsha" {...register('ayanamsha')} className={FIELD}>

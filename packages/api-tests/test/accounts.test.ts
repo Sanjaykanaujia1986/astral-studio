@@ -12,6 +12,7 @@ import { resetSchemaCacheForTests } from '../../../api/_auth.js';
 import * as auth from '../../../api/auth.js';
 import * as admin from '../../../api/admin.js';
 import * as charts from '../../../api/charts.js';
+import * as ephemeris from '../../../api/ephemeris.js';
 
 type Handler = (request: Request) => Promise<Response>;
 
@@ -269,5 +270,67 @@ describe('roles follow ADMIN_EMAILS', () => {
     expect((await boss.del(admin.DELETE, `/api/admin?id=${id}`)).status).toBe(200);
     expect((await victim.get(auth.GET, '/api/auth?action=me')).body.user).toBeNull();
     expect((await pg.query('SELECT 1 FROM change_requests WHERE user_id = $1', [id])).rows).toHaveLength(0);
+  });
+});
+
+describe('full-system review fixes (0.98)', () => {
+  it('refuses a day the month does not have, and a zone nobody knows', async () => {
+    const b = browser();
+    expect((await register(b, 'feb31@example.com', { birth: { ...BIRTH, date: { year: 1990, month: 2, day: 31 } } })).status).toBe(422);
+    expect((await register(b, 'feb29@example.com', { birth: { ...BIRTH, date: { year: 1990, month: 2, day: 29 } } })).status).toBe(422);
+    expect((await register(b, 'leap@example.com', { birth: { ...BIRTH, date: { year: 2000, month: 2, day: 29 } } })).status).toBe(201);
+    expect((await register(browser(), 'zone@example.com', { birth: { ...BIRTH, zone: { kind: 'iana', zone: 'Mars/Olympus' } } })).status).toBe(422);
+  });
+
+  it('answers two sign-ups for one address with 409, not 500', async () => {
+    const [a, b] = await Promise.all([register(browser(), 'twice@example.com'), register(browser(), 'twice@example.com')]);
+    expect([a.status, b.status].sort()).toEqual([201, 409]);
+  });
+
+  it('signs out the other sessions when a person changes their own password', async () => {
+    const phone = browser();
+    await register(phone, 'moving@example.com');
+    const laptop = browser();
+    expect((await laptop.post(auth.POST, '/api/auth?action=login', { email: 'moving@example.com', password: 'correct horse battery' })).status).toBe(200);
+    expect((await laptop.post(auth.POST, '/api/auth?action=password', { current: 'correct horse battery', next: 'a brand new pass' })).status).toBe(200);
+    expect((await laptop.get(auth.GET, '/api/auth?action=me')).body.user?.email).toBe('moving@example.com');
+    expect((await phone.get(auth.GET, '/api/auth?action=me')).body.user).toBeNull();
+  });
+
+  it('starts a fresh count once a lock has run out', async () => {
+    const b = browser();
+    const id = (await register(b, 'relock@example.com')).body.user.id;
+    await pg.query("UPDATE app_users SET failed_logins = 8, locked_until = now() - interval '1 minute' WHERE id = $1", [id]);
+    expect((await b.post(auth.POST, '/api/auth?action=login', { email: 'relock@example.com', password: 'one typo here' })).status).toBe(401);
+    const row = (await pg.query('SELECT failed_logins, locked_until FROM app_users WHERE id = $1', [id])).rows[0] as any;
+    expect(row.failed_logins).toBe(1);
+    expect(row.locked_until).toBeNull();
+    expect((await b.post(auth.POST, '/api/auth?action=login', { email: 'relock@example.com', password: 'correct horse battery' })).status).toBe(200);
+  });
+
+  it('opens one change request even when asked twice at once', async () => {
+    const b = browser();
+    await register(b, 'doubletap@example.com');
+    const [x, y] = await Promise.all([
+      b.post(auth.POST, '/api/auth?action=request', { message: 'please' }),
+      b.post(auth.POST, '/api/auth?action=request', { message: 'please' }),
+    ]);
+    expect([x.status, y.status].sort()).toEqual([201, 409]);
+  });
+
+  it('refuses an ephemeris day that does not exist with 400, not a database 500', async () => {
+    for (const q of ['date=2026-02-31', 'from=2026-01-01&to=2026-13-01']) {
+      const r = await ephemeris.GET(new Request(`https://astro.test/api/ephemeris?${q}`));
+      expect(r.status).toBe(400);
+    }
+  });
+
+  it('clears a person’s expired sessions when they sign in again', async () => {
+    const b = browser();
+    const id = (await register(b, 'stale@example.com')).body.user.id;
+    await pg.query("UPDATE app_sessions SET expires_at = now() - interval '1 day' WHERE user_id = $1", [id]);
+    await browser().post(auth.POST, '/api/auth?action=login', { email: 'stale@example.com', password: 'correct horse battery' });
+    const left = (await pg.query('SELECT expires_at > now() AS live FROM app_sessions WHERE user_id = $1', [id])).rows as any[];
+    expect(left).toEqual([{ live: true }]);
   });
 });

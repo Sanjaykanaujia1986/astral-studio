@@ -2,6 +2,16 @@
 
 Newest first.
 
+## 0.98.0 — 2026-12-16
+- FIX: **Everything that measures the sky against an open chart now uses that chart's zodiac.** With a sidereal chart open, Returns, Solar arc, Transits, the dashboard's coming transits and Alerts compared sidereal natal longitudes with tropical sky positions, so every answer was out by the ayanāṁśa (about 24°). A sidereal solar return came out about 24 days after the birthday, and a Saturn transit could be off by years. Progressed charts were cast tropical too.
+- FIX: **Relationships casts the second person in the open chart's zodiac**, and the Davison chart uses the open chart's settings. A tropical partner beside a sidereal chart put every inter-aspect, composite midpoint and house overlay about 24° out. The partner form no longer offers a zodiac choice that would be overridden, and the page says which zodiac is used.
+- NEW: **Sign ingresses can be read in a sidereal zodiac** (Lahiri, KP, Raman) as well as tropical. The choice starts at the open chart's zodiac.
+- FIX: Alerts show the time and say UTC (they showed a UTC date without saying so); the progressed date is labelled UTC.
+- FIX (accounts): changing your own password now signs out every other device; only an admin reset did before.
+- FIX (accounts): once a lock ran out, one wrong password locked the account for another 15 minutes. A run-out lock now starts a fresh count.
+- FIX (accounts): birth details must be a real date (31 February was accepted) in a time zone the server knows; two sign-ups for one email at once give "email taken", not a server error; a double-tapped change request opens one request, not two; expired sessions are cleared at the next sign-in; an impossible ephemeris date gives 400, not 500.
+- SECURITY: zod 4.6.7 (memory exhaustion while validating oversized collections, GHSA-mrhx-c7xc-m3w5; the API validates every request body with it) and Capacitor 8.7.1 (remote content loaded at the app origin through the Android proxy, GHSA-rvm3-566m-v7fv). `npm audit --omit=dev`: 0.
+
 ## 0.97.0 — 2026-12-16
 - FIX: **The backtest shows what costs do, and lets you set them.** 0.1% was charged on every entry and every exit (the code's description called it round-trip), and nothing on the page said so. The backtest now shows the cost each way (changeable, the table recomputes), the return before costs, costs per year and trades per year. NIFTY's Full Moon trades about 25 times a year: +0.36% a year before costs, −2.1% after.
 - FIX: **Annual figures use calendar time.** They assumed 252 bars a year; NSE data has about 245, so every annual figure was overstated: NIFTY's 2007–2026 buy-and-hold read 9.81% a year against its actual compound growth of 9.54%.

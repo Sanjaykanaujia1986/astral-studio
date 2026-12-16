@@ -94,6 +94,7 @@ export function AlertsPanel({
             transitBodies: [alert.transitBody],
             targets: [target],
             aspects: [alert.aspect],
+            zodiac: chart.settings.zodiac,
           });
           for (const hit of hits) found.push({ alert, hit });
         }
@@ -245,7 +246,7 @@ export function AlertsPanel({
             {matches.map(({ alert, hit }) => (
               <li key={`${alert.id}-${hit.exactJd}`} className="text-sm">
                 <span className="tabular-nums">
-                  {d(hit.exactUtcIso, { dateStyle: 'medium', timeZone: 'UTC' })}
+                  {d(hit.exactUtcIso, { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' })} UTC
                 </span>
                 {' — '}
                 {describe(alert)}
