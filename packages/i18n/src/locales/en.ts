@@ -460,15 +460,25 @@ export const en = {
 
   'research.backtest': 'Backtest',
   'research.backtest.note':
-    'A backtest describes what a rule would have done on data already seen. It is the most persuasive and least reliable artefact in this field, and it looks better the more variants you try. Costs are charged on every position change and buy-and-hold is shown alongside. The position is held on the signal’s own days, the days the study compares: where a planet will stand is known in advance, so this is not look-ahead.',
+    'A backtest describes what a rule would have done on data already seen. It is the most persuasive and least reliable artefact in this field, and it looks better the more variants you try. Costs are charged on every entry and every exit, and buy-and-hold is shown alongside. The position is held on the signal’s own days, the days the study compares: where a planet will stand is known in advance, so this is not look-ahead.',
   'research.backtest.strategy': 'Strategy',
   'research.backtest.buyHold': 'Buy and hold',
-  'research.backtest.annualised': 'Annualised return',
+  'research.backtest.annualised': 'Annualised return, after costs',
   'research.backtest.volatility': 'Volatility',
   'research.backtest.sharpe': 'Sharpe (rf = 0)',
   'research.backtest.maxDrawdown': 'Max drawdown',
   'research.backtest.exposure': 'Exposure',
-  'research.backtest.turnover': 'Turnover / year',
+  'research.backtest.turnover': 'Trades per year',
+  'research.backtest.cost': 'Cost each way, % of the amount traded',
+  'research.backtest.costNote': 'Paid on every entry and every exit: getting in on the first day and out after the last count too, for buy and hold as well. 0.1% each way is a typical figure for NSE cash shares; index futures cost less.',
+  'research.backtest.part.whole': 'Whole series',
+  'research.backtest.part.training': 'Training part',
+  'research.backtest.part.heldBack': 'Held-back part',
+  'research.backtest.beforeCosts': 'Annualised return, before costs',
+  'research.backtest.costPerYear': 'Costs per year',
+  'research.backtest.rotation': 'Slid to {iterations} random starting points along the whole series, the same signal did at least as well after costs {share} of the time. Because the signal repeats, that share cannot fall much below {floor}, however good the days.',
+  'research.backtest.annualisedBy': 'Annual figures use the calendar time each part covers ({perYear} bars a year here), not an assumed 252.',
+  'research.backtest.limits': 'Prices are closes adjusted for splits but not for dividends (an index such as ^NSEI is a price index), so buy and hold leaves out dividends. While the strategy is out of the market its money earns nothing, as if held as cash without interest. The two push in opposite directions.',
 
   // Study warnings. Codes come from the engine; the wording lives here.
   'studyWarning.SMALL_ACTIVE_SAMPLE':
@@ -2357,7 +2367,6 @@ export const en = {
   'research.earlier': 'The count includes {count, plural, one {# signal} other {# signals}} tested earlier on this series with these settings and not run again: {list}.',
   'research.welch': 't-test {p}',
   'research.oos.tooFew': 'too few held-back days to tell ({active}; {minimum} needed)',
-  'research.backtest.span': 'Over the whole series, {first} – {last}, held-back part included.',
   'research.oos.note': 'Out of sample: the difference in the held-back part. Only a signal that passed in the training part (q ≤ {alpha}) is tested there; its held-back p-value is Holm-corrected across the signals that passed, and it counts as confirmed when that p is at most {alpha} and the difference has the same sign. A matching sign alone happens half the time by chance.',
   'fa.vedha.sampledClose': 'Transits at {time} {zone}, the {exchange} close that ends each day’s price move. Rahu/Ketu: {node}, from Calculation moment above.',
   'research.activeAt': 'Active at {date} {time}: {list}.',

@@ -10,13 +10,14 @@
  * the clearest possible statement of how much of an apparent result was the
  * cost of having asked many questions.
  */
-import { useCallback, useEffect, useMemo, useState, type ChangeEvent, type JSX } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type JSX } from 'react';
 import {
   profileSeries,
   inferPeriodsPerYear,
   logReturns,
   runStudy,
-  runBacktest,
+  runBacktestParts,
+  backtestRotation,
   evaluateSignal,
   returnMask,
   MINIMUM_ACTIVE_BARS,
@@ -29,6 +30,8 @@ import {
   type SignalSpec,
   type StudyResult,
   type BacktestResult,
+  type BacktestParts,
+  type BacktestRotation,
   type StudyWarning,
   type SignalJudgement,
   type PriorTest,
@@ -240,7 +243,11 @@ export function ResearchPanel(): JSX.Element {
   }, [moment.date, momentClock]);
   const nowIds = activeNow && activeNow.jdOf === momentClock && activeNow.date === moment.date ? activeNow.ids : null;
   const [result, setResult] = useState<StudyResult | null>(null);
-  const [backtest, setBacktest] = useState<{ spec: SignalSpec; first: string; last: string; result: BacktestResult } | null>(null);
+  const [backtest, setBacktest] = useState<{ spec: SignalSpec; parts: BacktestParts; rotation: BacktestRotation | null } | null>(null);
+  // Cost per side, % of the amount traded (0.97): shown and changeable, since it can outweigh a signal's whole result.
+  const [costPct, setCostPct] = useSticky('signals.costPct', 0.1, (v) => isNum(v) && (v as number) >= 0 && (v as number) <= 5);
+  const [costText, setCostText] = useState(() => String(costPct));
+  const backtestSpec = useRef<SignalSpec | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -324,15 +331,18 @@ export function ResearchPanel(): JSX.Element {
         const returns = logReturns(series);
         // The same mask as the study, judged the same way (0.96).
         const active = returnMask(provider, spec, returns, jdOf, judgeBy);
+        /*
+         * The study compares each day's signal with that day's return; the
+         * backtest trades the same days (0.85). Annual figures come from the
+         * calendar time the bars cover (0.97), not 252 a year; the parts are
+         * split where the study splits them.
+         */
+        const options = { signalLag: 0 as const, costBasisPoints: costPct * 100 };
+        backtestSpec.current = spec;
         setBacktest({
           spec,
-          first: returns[0]?.date ?? series.firstDate,
-          last: returns.at(-1)?.date ?? series.lastDate,
-          // The study compares each day's signal with that day's return; the backtest trades the same days (0.85).
-          result: runBacktest(returns, active, {
-            periodsPerYear: frequency.periodsPerYear,
-            signalLag: 0,
-          }),
+          parts: runBacktestParts(returns, active, options, holdoutPercent / 100),
+          rotation: returns.length >= 3 ? backtestRotation(returns, active, options, { iterations: 2000 }) : null,
         });
       } catch (cause) {
         console.error('backtest failed', cause);
@@ -341,8 +351,15 @@ export function ResearchPanel(): JSX.Element {
         setBusy(false);
       }
     },
-    [series, frequency, jdOf, judgeBy, t],
+    [series, frequency, jdOf, judgeBy, costPct, holdoutPercent, t],
   );
+
+  // A changed cost or holdout recomputes the backtest on screen rather than leaving the old figures (0.97).
+  useEffect(() => {
+    if (backtestSpec.current) void runBacktestFor(backtestSpec.current);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [costPct, holdoutPercent]);
+  useEffect(() => { if (!backtest) backtestSpec.current = null; }, [backtest]);
 
   const percent = (value: number) =>
     n(value, { style: 'percent', maximumFractionDigits: 2 });
@@ -767,49 +784,111 @@ export function ResearchPanel(): JSX.Element {
             {t('research.backtest')} — <span title={describeSignal(backtest.spec)}>{signalLabel(backtest.spec, t)}</span>
           </h4>
           <p className="text-xs leading-relaxed as-text-muted">{t('research.backtest.note')}</p>
-          <p className="text-xs as-text-muted" data-part="backtest-span">{t('research.backtest.span', { first: backtest.first, last: backtest.last })}</p>
-          <div className="overflow-x-auto">
-            <table className="w-full border-collapse text-sm">
-              <thead>
-                <tr className="border-b as-border-strong">
-                  <th className={TH} />
-                  <th className={TH}>{t('research.backtest.strategy')}</th>
-                  <th className={TH}>{t('research.backtest.buyHold')}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {([
-                  ['research.backtest.annualised', backtest.result.annualisedReturn, backtest.result.buyAndHold.annualisedReturn, percent],
-                  ['research.backtest.volatility', backtest.result.annualisedVolatility, backtest.result.buyAndHold.annualisedVolatility, percent],
-                  ['research.backtest.maxDrawdown', backtest.result.maxDrawdown, backtest.result.buyAndHold.maxDrawdown, percent],
-                ] as const).map(([key, strategy, hold, format]) => (
-                  <tr key={key} className="border-b as-border-hair last:border-0">
-                    <th scope="row" className={`${TD} text-left font-normal`}>{t(key)}</th>
-                    <td className={TD}>{format(strategy)}</td>
-                    <td className={`${TD} as-text-muted`}>{format(hold)}</td>
-                  </tr>
-                ))}
-                <tr className="border-b as-border-hair">
-                  <th scope="row" className={`${TD} text-left font-normal`}>
-                    {t('research.backtest.sharpe')}
-                  </th>
-                  <td className={TD}>{n(backtest.result.sharpe, { maximumFractionDigits: 2 })}</td>
-                  <td className={`${TD} as-text-muted`}>
-                    {n(backtest.result.buyAndHold.sharpe, { maximumFractionDigits: 2 })}
-                  </td>
-                </tr>
-                <tr>
-                  <th scope="row" className={`${TD} text-left font-normal`}>
-                    {t('research.backtest.exposure')}
-                  </th>
-                  <td className={TD}>{percent(backtest.result.exposure)}</td>
-                  <td className={`${TD} as-text-muted`}>{percent(1)}</td>
-                </tr>
-              </tbody>
-            </table>
+          <div className="flex flex-wrap items-end gap-3">
+            <label className="text-sm">
+              <span className="block font-medium as-text">{t('research.backtest.cost')}</span>
+              <input
+                type="number"
+                min={0}
+                max={5}
+                step={0.01}
+                inputMode="decimal"
+                value={costText}
+                data-part="backtest-cost"
+                onChange={(e) => {
+                  setCostText(e.target.value);
+                  const v = Number(e.target.value);
+                  if (e.target.value.trim() !== '' && Number.isFinite(v) && v >= 0 && v <= 5) setCostPct(v);
+                }}
+                onBlur={() => setCostText(String(costPct))}
+                className={`mt-1 w-24 ${FIELD}`}
+              />
+            </label>
+            <p className="pb-1 text-xs as-text-muted">{t('research.backtest.costNote')}</p>
           </div>
+          <BacktestTable parts={backtest.parts} t={t} n={n} />
+          {backtest.rotation ? (
+            <p className="text-xs leading-relaxed as-text" data-part="backtest-rotation">
+              {t('research.backtest.rotation', {
+                iterations: n(backtest.rotation.iterations),
+                share: n(backtest.rotation.share, { style: 'percent', maximumFractionDigits: 1 }),
+                floor: n(backtest.rotation.floor, { style: 'percent', maximumFractionDigits: 1 }),
+              })}
+            </p>
+          ) : null}
+          <p className="text-xs leading-relaxed as-text-muted" data-part="backtest-limits">
+            {t('research.backtest.annualisedBy', { perYear: n(backtest.parts.whole.periodsPerYear, { maximumFractionDigits: 1 }) })}
+            {' '}
+            {t('research.backtest.limits')}
+          </p>
         </section>
       ) : null}
+    </div>
+  );
+}
+
+/**
+ * The backtest by part (0.97): the whole series, then the training and
+ * held-back parts on their own when the study holds a part back, each with
+ * buy-and-hold beside it.
+ */
+function BacktestTable({ parts, t, n }: { parts: BacktestParts; t: Translator['t']; n: Translator['n'] }): JSX.Element {
+  const percent = (value: number): string => n(value, { style: 'percent', maximumFractionDigits: 2 });
+  const two = (value: number): string => n(value, { maximumFractionDigits: 2 });
+  const one = (value: number): string => n(value, { maximumFractionDigits: 1 });
+  const candidates: readonly (readonly [MessageKey, BacktestResult | undefined])[] = [
+    ['research.backtest.part.whole', parts.whole],
+    ['research.backtest.part.training', parts.training],
+    ['research.backtest.part.heldBack', parts.heldBack],
+  ];
+  const columns = candidates.flatMap(([key, r]) => (r ? [[key, r] as const] : []));
+  const holdGross = (r: BacktestResult): number => Math.expm1((r.buyAndHold.totalLogReturn + r.buyAndHold.costPaidLogReturn) / r.years);
+  const rows: readonly (readonly [MessageKey, (r: BacktestResult) => readonly [string, string]])[] = [
+    ['research.backtest.annualised', (r) => [percent(r.annualisedReturn), percent(r.buyAndHold.annualisedReturn)]],
+    ['research.backtest.beforeCosts', (r) => [percent(r.beforeCosts.annualisedReturn), percent(holdGross(r))]],
+    ['research.backtest.costPerYear', (r) => [percent(r.costPerYear), percent(-Math.expm1(-r.buyAndHold.costPaidLogReturn / r.years))]],
+    ['research.backtest.turnover', (r) => [one(r.turnover), one(2 / r.years)]],
+    ['research.backtest.volatility', (r) => [percent(r.annualisedVolatility), percent(r.buyAndHold.annualisedVolatility)]],
+    ['research.backtest.maxDrawdown', (r) => [percent(r.maxDrawdown), percent(r.buyAndHold.maxDrawdown)]],
+    ['research.backtest.sharpe', (r) => [two(r.sharpe), two(r.buyAndHold.sharpe)]],
+    ['research.backtest.exposure', (r) => [percent(r.exposure), percent(1)]],
+  ];
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full border-collapse text-sm" data-part="backtest-table">
+        <thead>
+          <tr className="border-b as-border-hair">
+            <th className={TH} />
+            {columns.map(([key, r]) => (
+              <th key={key} colSpan={2} className={`${TH} border-l as-border-hair`} scope="colgroup">
+                {t(key)}
+                <span className="block whitespace-nowrap font-normal normal-case tracking-normal tabular-nums">{r.firstDate} – {r.lastDate}</span>
+              </th>
+            ))}
+          </tr>
+          <tr className="border-b as-border-strong">
+            <th className={TH} />
+            {columns.map(([key]) => [
+              <th key={`${key}-s`} className={`${TH} border-l as-border-hair`}>{t('research.backtest.strategy')}</th>,
+              <th key={`${key}-h`} className={TH}>{t('research.backtest.buyHold')}</th>,
+            ])}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map(([key, values]) => (
+            <tr key={key} className="border-b as-border-hair last:border-0">
+              <th scope="row" className={`${TD} text-left font-normal`}>{t(key)}</th>
+              {columns.map(([part, r]) => {
+                const [strategy, hold] = values(r);
+                return [
+                  <td key={`${part}-s`} className={`${TD} border-l as-border-hair`}>{strategy}</td>,
+                  <td key={`${part}-h`} className={`${TD} as-text-muted`}>{hold}</td>,
+                ];
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   );
 }

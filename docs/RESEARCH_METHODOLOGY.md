@@ -155,12 +155,35 @@ So the unflattering facts are made hard to avoid:
   traded the day after instead: only 32.5% of the days after a full-moon day
   (170°–190°, 2015–2025) are themselves full-moon days, so two thirds of a
   "Full moon" backtest was spent on days the study never counted.
-- **Costs are not optional.** Charged on every position change, defaulting to
-  10bp round-trip — generous for a liquid index, optimistic for anything else.
+- **Costs are not optional.** Charged per side on every unit of position
+  change, defaulting to 10bp each way (0.97: the code always charged per side,
+  but called it round-trip). Getting in on the first bar and out after the last
+  are charged too, for buy-and-hold as well. The page shows the cost per side
+  (changeable), the return before costs, costs per year and trades per year:
+  NIFTY's Full Moon trades about 25 times a year, and its +0.36% a year before
+  costs becomes −2.1% after them.
+- **Annual figures use calendar time** (0.97). With no `periodsPerYear` given,
+  bars per year are measured from the dates the bars cover, so an annualised
+  buy-and-hold is the compound annual growth. NSE data has about 245 bars a
+  year; 252 put NIFTY's 2007–2026 buy-and-hold at 9.81% instead of 9.54%.
+- **Shorts earn the negative of the simple return**, log(2 − e^r), re-set each
+  bar (0.97); −r overstated every short a little. The page does not short.
 - **Buy-and-hold is always shown alongside.** A rule long 80% of the time in a
   rising market has not necessarily done anything.
+- **The parts are reported apart** (`runBacktestParts`, 0.97): the whole
+  series, then the training part and the held-back part, split where the
+  Signal study splits them.
+- **Ranked among slid copies of itself** (`backtestRotation`, 0.97). A rule in
+  the market 7% of the days is not comparable with buy-and-hold. The same mask
+  slid along the returns to random starting points keeps its exposure, run
+  lengths and costs and loses only the alignment; the page says what share of
+  2,000 such copies did at least as well after costs, and the share the
+  signal's repetition makes the least attainable.
 - **Turnover and exposure are reported.** A strategy trading daily makes a far
   stronger claim than one trading twice a year.
+- **What the prices leave out is stated.** Yahoo closes are adjusted for
+  splits, not dividends, and an index like ^NSEI is a price index, so
+  buy-and-hold misses dividends; a flat strategy's money earns nothing.
 - **The risk-free rate is fixed at zero and is not configurable**, because a
   configurable one invites quoting a Sharpe against whichever rate flatters it.
 

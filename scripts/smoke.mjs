@@ -230,6 +230,7 @@ if (bundle) {
     ['venus: true distance in the sky, close sampling, full and episode sweeps (0.94)', 'venus-distances'],
     ['charts: sidereal nakṣatras, day ranges, hold times, unique own records (0.95)', 'asc-holds'],
     ['signals: bars judged over their span, earlier tests kept in the family (0.96)', 'judge-by'],
+    ['backtest: costs shown, calendar annualising, parts, slid-signal rank (0.97)', 'backtest-rotation'],
     // AGPL §13: the source offer must reach the served bundle, not just the repo.
     ['licence notice', 'Affero'],
   ]) {

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { runBacktest, maxDrawdown } from '../src/backtest/engine.js';
+import { runBacktest, runBacktestParts, backtestRotation, maxDrawdown } from '../src/backtest/engine.js';
 import type { ReturnPoint } from '../src/market/series.js';
 
 /** Synthetic return points at one-day spacing. */
@@ -70,8 +70,8 @@ describe('costs', () => {
     const result = runBacktest(returns, active, {
       periodsPerYear: 252, costBasisPoints: 10, inactivePosition: -1,
     });
-    // Flat→long is 1 unit, long→short is 2 units.
-    expect(result.costPaidLogReturn).toBeCloseTo(3 * 0.001, 12);
+    // Flat→long is 1 unit, long→short is 2 units, and closing the short after the last bar 1 more (0.97).
+    expect(result.costPaidLogReturn).toBeCloseTo(4 * 0.001, 12);
   });
 
   it('applies a default cost rather than letting a caller forget', () => {
@@ -167,5 +167,80 @@ describe('input validation', () => {
 
   it('rejects a series too short to trade', () => {
     expect(() => runBacktest(points([0.1]), [true], FREE)).toThrow(/at least two bars/);
+  });
+});
+
+describe('backtest fixes (0.97)', () => {
+  /** Weekday return points from `from`, so the dates carry real weekend gaps. */
+  function weekdays(from: string, count: number, r: (i: number) => number): ReturnPoint[] {
+    const out: ReturnPoint[] = [];
+    let t = Date.parse(`${from}T00:00:00Z`);
+    let previous = t - 86_400_000;
+    while (out.length < count) {
+      const w = new Date(t).getUTCDay();
+      if (w !== 0 && w !== 6) {
+        out.push({ date: new Date(t).toISOString().slice(0, 10), logReturn: r(out.length), gapDays: Math.round((t - previous) / 86_400_000) });
+        previous = t;
+      }
+      t += 86_400_000;
+    }
+    return out;
+  }
+
+  it('charges the cost per side, getting in and out, for buy-and-hold too', () => {
+    const returns = points([0, 0, 0]);
+    const result = runBacktest(returns, [true, true, true], { periodsPerYear: 252, costBasisPoints: 10, signalLag: 0 });
+    expect(result.costPaidLogReturn).toBeCloseTo(0.002, 12);
+    expect(result.buyAndHold.costPaidLogReturn).toBeCloseTo(0.002, 12);
+    expect(result.buyAndHold.totalLogReturn).toBeCloseTo(-0.002, 12);
+    expect(result.turnover).toBeCloseTo(2 / (3 / 252), 9);
+  });
+
+  it('shows the result before costs', () => {
+    const returns = points([0.01, -0.02, 0.03, 0]);
+    const result = runBacktest(returns, [true, false, true, false], { periodsPerYear: 252, costBasisPoints: 25, signalLag: 0 });
+    expect(result.beforeCosts.totalLogReturn).toBeCloseTo(result.totalLogReturn + result.costPaidLogReturn, 12);
+    expect(result.beforeCosts.totalLogReturn).toBeCloseTo(0.04, 12);
+  });
+
+  it('annualises by calendar time when no period is given, so buy-and-hold reads as compound growth', () => {
+    const returns = weekdays('2021-01-04', 520, (i) => (i % 3 ? 0.002 : -0.001));
+    const result = runBacktest(returns, new Array<boolean>(520).fill(true), { costBasisPoints: 0, signalLag: 0 });
+    const days = (Date.parse(`${returns.at(-1)!.date}T00:00:00Z`) - Date.parse('2021-01-03T00:00:00Z')) / 86_400_000;
+    expect(result.years).toBeCloseTo(days / 365.25, 12);
+    const total = returns.reduce((s, p) => s + p.logReturn, 0);
+    expect(result.buyAndHold.annualisedReturn).toBeCloseTo(Math.expm1(total / result.years), 12);
+    expect(result.periodsPerYear).toBeGreaterThan(255);
+    expect(result.periodsPerYear).toBeLessThan(265);
+  });
+
+  it('earns a short the negative of the simple return', () => {
+    const result = runBacktest(points([Math.log(1.1), Math.log(0.8)]), [false, false], { periodsPerYear: 252, costBasisPoints: 0, inactivePosition: -1, signalLag: 0 });
+    // Down 10%, then up 20%: 0.9 × 1.2.
+    expect(result.totalLogReturn).toBeCloseTo(Math.log(0.9 * 1.2), 12);
+  });
+
+  it('reports the training and held-back parts on their own, split where the study splits', () => {
+    const returns = weekdays('2020-01-01', 400, (i) => Math.sin(i) * 0.01);
+    const active = returns.map((_, i) => i % 7 < 3);
+    const parts = runBacktestParts(returns, active, { costBasisPoints: 10, signalLag: 0 }, 0.3);
+    expect(parts.training!.bars).toBe(Math.floor(400 * 0.7));
+    expect(parts.heldBack!.bars).toBe(400 - Math.floor(400 * 0.7));
+    expect(parts.training!.lastDate < parts.heldBack!.firstDate).toBe(true);
+    expect(parts.whole.bars).toBe(400);
+    expect(runBacktestParts(returns, active, { costBasisPoints: 10, signalLag: 0 }).training).toBeUndefined();
+  });
+
+  it('ranks the result among the same signal slid to random starting points', () => {
+    const returns = weekdays('2020-01-01', 600, (i) => (i % 10 < 2 ? 0.01 : -0.001));
+    const lucky = returns.map((_, i) => i % 10 < 2);
+    const options = { costBasisPoints: 10, signalLag: 0 } as const;
+    const rank = backtestRotation(returns, lucky, options, { iterations: 500 });
+    expect(rank.observed).toBeCloseTo(runBacktest(returns, lucky, options).totalLogReturn, 12);
+    // Every 10th shift lines up again, so the share sits on its floor, not below it.
+    expect(rank.share).toBeGreaterThanOrEqual(rank.floor * 0.5);
+    expect(rank.share).toBeLessThan(0.2);
+    const unlucky = returns.map((_, i) => i % 10 >= 5 && i % 10 < 7);
+    expect(backtestRotation(returns, unlucky, options, { iterations: 500 }).share).toBeGreaterThan(0.5);
   });
 });

@@ -81,8 +81,8 @@ export {
 
 // Backtesting
 export {
-  runBacktest, maxDrawdown,
-  type BacktestOptions, type BacktestResult,
+  runBacktest, runBacktestParts, backtestRotation, maxDrawdown,
+  type BacktestOptions, type BacktestResult, type BacktestParts, type BacktestRotation,
 } from './backtest/engine.js';
 
 // Exchange calendars

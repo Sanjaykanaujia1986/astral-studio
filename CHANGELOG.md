@@ -2,6 +2,14 @@
 
 Newest first.
 
+## 0.97.0 — 2026-12-16
+- FIX: **The backtest shows what costs do, and lets you set them.** 0.1% was charged on every entry and every exit (the code's description called it round-trip), and nothing on the page said so. The backtest now shows the cost each way (changeable, the table recomputes), the return before costs, costs per year and trades per year. NIFTY's Full Moon trades about 25 times a year: +0.36% a year before costs, −2.1% after.
+- FIX: **Annual figures use calendar time.** They assumed 252 bars a year; NSE data has about 245, so every annual figure was overstated: NIFTY's 2007–2026 buy-and-hold read 9.81% a year against its actual compound growth of 9.54%.
+- FIX: **The training and held-back parts are shown apart.** The backtest ran over the whole series with the held-back years mixed in. It now has three column pairs: whole series, training part, held-back part, split where the study splits them.
+- FIX: **A fair comparison beside buy-and-hold.** A rule in the market 7% of the days was compared only with being in every day. The backtest now says what share of 2,000 copies of the same signal, slid to random starting points, did at least as well after costs (Full Moon on NIFTY: 59.9%), and how low that share could go for a signal that repeats.
+- FIX: **What the prices leave out is said under the table**: Yahoo closes are not adjusted for dividends (^NSEI is a price index), and money out of the market earns nothing.
+- FIX: Shorts earn the negative of the simple return (the engine overstated them; the page never shorts); buy-and-hold pays to get in and out like the strategy, and an open position pays its exit at the end.
+
 ## 0.96.0 — 2026-12-16
 - FIX: **A new or full moon over a weekend now counts for the next bar.** The Signal study read each bar's sky only at its own close, but a return runs from the previous close, so a weekend belongs to Monday's bar. Over 2015–2024 at the NSE close, 25 of 124 new moons and 25 of 124 full moons fell wholly between Friday's close and Monday's: they were never active, and the Monday that held each was counted among the other days. By default a bar is now a signal bar when the signal held on any day since the previous bar (NIFTY's Full Moon bars: 231, against 164 at the closes alone); "at the bar's own close" is still a choice, and the backtest uses the same days.
 - FIX: **Running a signal again on its own no longer escapes the correction.** The corrections counted only the signals in the current run, so a signal picked out of eleven and run alone was corrected as one test. Every signal tested on the same series with the same settings is now kept in this browser and counted, and the page names the ones from earlier runs.
