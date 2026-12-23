@@ -225,7 +225,8 @@ export function AspectarianPanel(): JSX.Element {
           {t('aspectarian.heliocentric')}
         </label>
         <CsvButton
-          fileName={`aspectarian-${new Date(range.fromMs).toISOString().slice(0, 10)}${helio ? '-helio' : ''}.csv`}
+          // Named for what it holds: the selected day when one is picked, else the period.
+          fileName={`aspectarian-${selectedDay ?? `${period}-${new Date(range.fromMs).toISOString().slice(0, 10)}`}${helio ? '-helio' : ''}.csv`}
           columns={[
             { key: 'utc', label: t('transit.column.date') }, { key: 'a', label: 'A' }, { key: 'aspect', label: t('table.column.aspect') },
             { key: 'b', label: 'B' }, { key: 'relativeSpeed', label: t('transit.column.speed') },

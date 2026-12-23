@@ -86,7 +86,12 @@ export class HouseCalculationError extends EphemerisError {
  * centre of the Sun, where the Earth is a planet and the Sun and Moon are not
  * bodies at all.
  */
-export type ReferenceFrame = 'geocentric' | 'topocentric' | 'heliocentric';
+/**
+ * 'barycentric' (0.99.1): from the solar system's centre of mass. The Sun itself
+ * circles that point by about its own radius, mostly with Jupiter's 12-year
+ * period, so slow outer planets' distance extremes are only clean measured from it.
+ */
+export type ReferenceFrame = 'geocentric' | 'topocentric' | 'heliocentric' | 'barycentric';
 
 export interface Observer {
   readonly latitude: Degrees;

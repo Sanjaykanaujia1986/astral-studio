@@ -66,10 +66,24 @@ export function findLatitudeEvents(
       events.push({ kind: 'latitude', type, jd, utcIso: julianDayToIsoUtc(jd), body, latitude: p.latitude, longitude: p.longitude });
     };
     scan(fromJd, toJd, step, (jd) => at(jd).latitude, (jd) => push(jd, at(jd).latitudeSpeed > 0 ? 'northward' : 'southward'));
-    scan(fromJd, toJd, step, (jd) => at(jd).latitudeSpeed, (jd) => push(jd, at(jd).latitude > 0 ? 'maximum' : 'minimum'));
+    // A turning point is a maximum when the latitude falls after it. Its sign
+    // says nothing: a slow planet's latitude wobbles yearly with the Earth's
+    // motion, so it can dip while still north of the ecliptic (before 0.99.1
+    // every turn north of the ecliptic was called a maximum, half of Saturn's wrongly).
+    const h = Math.max(step / 20, 0.01);
+    scan(fromJd, toJd, step, (jd) => at(jd).latitudeSpeed, (jd) => push(jd, at(jd + h).latitudeSpeed < 0 ? 'maximum' : 'minimum'));
   }
   return events.sort((a, b) => a.jd - b.jd);
 }
+
+/**
+ * Bodies whose distance extremes are measured from the solar system's centre
+ * of mass. Measured from the Sun's centre, Neptune shows false perihelia and
+ * aphelia (1965, 1968, 2049, 2050), because the Sun's own wobble (about 0.01 AU,
+ * Jupiter's 12 years) outweighs Neptune's real change in distance near its
+ * extremes. The inner bodies orbit the Sun, so for them the Sun's centre is right.
+ */
+const FROM_BARYCENTRE: ReadonlySet<Body> = new Set(['uranus', 'neptune', 'pluto']);
 
 /** Bodies with no heliocentric orbit of their own; asked for perihelia they are skipped. */
 const NOT_ORBITING_SUN: ReadonlySet<Body> = new Set(['sun', 'moon', 'trueNode', 'meanNode', 'southNode', 'meanSouthNode', 'lilith', 'trueLilith']);
@@ -86,7 +100,8 @@ export function findDistanceEvents(
   for (const body of bodies) {
     // Heliocentric distance changes slowly and smoothly; a coarse grid is enough.
     const step = options.stepDays ?? (helio ? Math.max(DEFAULT_STEP_DAYS[body], 2) : DEFAULT_STEP_DAYS[body]);
-    const at = (jd: number) => provider.calc(jd, body, helio ? { frame: 'heliocentric' } : {});
+    const frame = helio ? (FROM_BARYCENTRE.has(body) ? 'barycentric' as const : 'heliocentric' as const) : undefined;
+    const at = (jd: number) => provider.calc(jd, body, frame ? { frame } : {});
     scan(fromJd, toJd, step, (jd) => at(jd).distanceSpeed, (jd) => {
       const p = at(jd);
       const growing = at(jd + step / 10).distanceSpeed > 0;

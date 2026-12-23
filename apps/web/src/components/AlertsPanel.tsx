@@ -21,8 +21,10 @@ import {
   type NatalChart,
   type TransitHit,
   type TransitTarget,
+  type ZodiacMode,
 } from '@astro/engine';
-import { useTranslator } from '@astro/i18n';
+import { useTranslator, type MessageKey } from '@astro/i18n';
+import { formatLongitude, splitForDisplay } from '@astro/ui';
 import { getProvider } from '../lib/engine.js';
 import { useAlerts, targetId, type Alert, type AlertTarget } from '../state/alerts.js';
 
@@ -103,7 +105,8 @@ export function AlertsPanel({
             transitBodies: [alert.transitBody],
             targets: [target],
             aspects: [alert.aspect],
-            zodiac: chart.settings.zodiac,
+            // A degree is searched in the zodiac it was chosen in; natal points in the chart's.
+            zodiac: alert.target.kind === 'degree' && alert.target.zodiac ? alert.target.zodiac : chart.settings.zodiac,
           });
           for (const hit of hits) found.push({ alert, hit });
         }
@@ -118,21 +121,36 @@ export function AlertsPanel({
     return () => { live = false; };
   }, [chart, enabled, fromJd, lookaheadDays]);
 
-  const describe = (alert: Alert): string => t('alerts.describe', {
-    transit: t(`body.${alert.transitBody}` as 'body.sun'),
-    aspect: t(`aspect.${alert.aspect}` as 'aspect.conjunction'),
-    target: alert.target.kind === 'angle'
-      ? t(`angle.${alert.target.id}` as 'angle.asc')
-      : alert.target.kind === 'natalBody'
-        ? t(`body.${alert.target.body}` as 'body.sun')
-        : `${n(alert.target.longitude)}°`,
-    orb: n(alert.orb, { maximumFractionDigits: 2 }),
-  });
+  const zodiacName = (zodiac: ZodiacMode): string => (zodiac.kind === 'tropical'
+    ? t('zodiac.tropical')
+    : `${t('zodiac.sidereal')} · ${t(`ayanamsha.${zodiac.ayanamsha}` as MessageKey)}`);
+
+  const describe = (alert: Alert): string => {
+    const target = alert.target;
+    const common = {
+      transit: t(`body.${alert.transitBody}` as 'body.sun'),
+      aspect: t(`aspect.${alert.aspect}` as 'aspect.conjunction'),
+      orb: n(alert.orb, { maximumFractionDigits: 2 }),
+    };
+    if (target.kind === 'degree') {
+      // A chosen degree is not a natal point; say which zodiac it is in.
+      const place = formatLongitude(target.longitude, {
+        precision: 'minute', signLabel: t(`sign.${splitForDisplay(target.longitude, 'minute').sign}`),
+      });
+      return t('alerts.describeDegree', { ...common, target: target.zodiac ? `${place} (${zodiacName(target.zodiac)})` : place });
+    }
+    return t('alerts.describe', {
+      ...common,
+      target: target.kind === 'angle'
+        ? t(`angle.${target.id}` as 'angle.asc')
+        : t(`body.${target.body}` as 'body.sun'),
+    });
+  };
 
   const chosenTarget = (): AlertTarget => (targetBody === 'asc' || targetBody === 'mc'
     ? { kind: 'angle', id: targetBody }
     : targetBody === 'degree'
-      ? { kind: 'degree', longitude: degreeValue }
+      ? { kind: 'degree', longitude: degreeValue, ...(chart ? { zodiac: chart.settings.zodiac } : {}) }
       : { kind: 'natalBody', body: targetBody as Body });
 
   return (

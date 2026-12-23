@@ -44,6 +44,8 @@ export interface TransitHit {
   readonly totalPasses: number;
   /** Speed of the transiting body at exactness, degrees/day. */
   readonly speed: number;
+  /** Moving under a tenth of its mean speed: "1° takes" is not meaningful (0.99.1). */
+  readonly nearStation?: boolean;
 }
 
 /**

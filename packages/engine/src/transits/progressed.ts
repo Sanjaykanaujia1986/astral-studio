@@ -64,8 +64,11 @@ export function findProgressedHits(
   });
 
   return hits
-    // A progressed body sits on its own natal place at birth by definition.
-    .filter((hit) => !(hit.target.kind === 'natalBody' && hit.target.id === hit.transitBody && hit.aspect === 'conjunction'))
+    // A progressed body sits on its own natal place at the moment of birth, by
+    // definition; only that root is dropped. A later return to the natal place
+    // (the progressed lunar return near age 27) is a real event and stays.
+    .filter((hit) => !(hit.target.kind === 'natalBody' && hit.target.id === hit.transitBody
+      && hit.aspect === 'conjunction' && Math.abs(hit.exactJd - options.natalJd) < 1e-3))
     .map((hit) => {
       const real = toReal(hit.exactJd);
       return {
@@ -76,4 +79,26 @@ export function findProgressedHits(
         speedPerYear: hit.speed,
       };
     });
+}
+
+const NORTH_NODES: ReadonlySet<string> = new Set(['trueNode', 'meanNode']);
+const SOUTH_NODES: ReadonlySet<string> = new Set(['southNode', 'meanSouthNode']);
+
+/**
+ * Drop the mirror image of a node aspect (0.99.1). The two nodes are exactly
+ * opposite, so every aspect to one is an aspect to the other at the same
+ * moment (square Rahu is square Ketu, trine Ketu is sextile Rahu): listing both
+ * doubles the row. The north node's row is kept, except that a conjunction with
+ * the south node is kept in place of the opposition to the north.
+ */
+export function dropMirroredNodeHits<T extends TransitHit>(hits: readonly T[]): T[] {
+  const isNode = (h: T) => h.target.kind === 'natalBody' && (NORTH_NODES.has(h.target.id) || SOUTH_NODES.has(h.target.id));
+  const isSouth = (h: T) => SOUTH_NODES.has(h.target.id);
+  return hits.filter((h) => {
+    if (!isNode(h)) return true;
+    const mirror = hits.find((k) => k !== h && isNode(k) && isSouth(k) !== isSouth(h)
+      && k.transitBody === h.transitBody && Math.abs(k.exactJd - h.exactJd) < 0.01);
+    if (!mirror) return true;
+    return isSouth(h) ? h.aspect === 'conjunction' : mirror.aspect !== 'conjunction';
+  });
 }

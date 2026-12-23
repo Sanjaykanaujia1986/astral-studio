@@ -59,6 +59,15 @@ const SIDEREAL_PERIOD_DAYS: Readonly<Record<Body, number>> = {
 };
 
 /**
+ * Mean geocentric speed in degrees a day. Mercury and Venus keep pace with the
+ * Sun on average as seen from the Earth, so theirs is the Sun's, not 360 over
+ * their own year.
+ */
+export function meanGeocentricSpeed(body: Body): number {
+  return 360 / (body === 'mercury' || body === 'venus' ? SIDEREAL_PERIOD_DAYS.sun : SIDEREAL_PERIOD_DAYS[body]);
+}
+
+/**
  * Expected synodic period from two sidereal periods.
  *
  * `1/T_syn = |1/T_a - 1/T_b|`. Geocentric motion is not truly Keplerian, so

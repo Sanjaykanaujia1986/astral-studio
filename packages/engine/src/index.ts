@@ -94,14 +94,14 @@ export {
 
 // Transits & aspectarian
 export {
-  findTransitHits, buildAspectarian, targetsFromChart,
+  findTransitHits, buildAspectarian, targetsFromChart, isNearStation,
   type AspectarianOptions, type TransitOptions,
 } from './transits/engine.js';
 export {
-  findProgressedHits, type ProgressedHit, type ProgressedSearchOptions,
+  findProgressedHits, dropMirroredNodeHits, type ProgressedHit, type ProgressedSearchOptions,
 } from './transits/progressed.js';
 export {
-  FIXED_STARS, fixedStarTargets, degreeTarget, type FixedStarName,
+  FIXED_STARS, STAR_LATITUDE_LIMIT, fixedStarTargets, degreeTarget, type FixedStarName,
 } from './transits/stars.js';
 export {
   DEFAULT_STEP_DAYS,

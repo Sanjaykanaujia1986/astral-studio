@@ -46,8 +46,10 @@ function targetLabel(target: TransitTarget, t: Translator['t']): string {
  * "3.5 days", "1.2 years": SE_Cycles prints the same figure, and it says how
  * sharp the moment is. A body near its station has no useful figure.
  */
-export function perDegreeLabel(speed: number, per: 'day' | 'year', t: Translator['t']): string {
+export function perDegreeLabel(speed: number, per: 'day' | 'year', t: Translator['t'], nearStation = false): string {
   const magnitude = Math.abs(speed);
+  // Near a station the speed is a pause, and dividing by it would promise years.
+  if (nearStation) return t('transit.nearStation');
   if (!(magnitude > 1e-6)) return '—';
   const units = 1 / magnitude;
   if (per === 'year') {
@@ -74,6 +76,8 @@ export function TransitTable({ hits, className, speedPer = 'day' }: TransitTable
   }
 
   const anyMultiPass = hits.some((h) => h.totalPasses > 1);
+  // A star or a chosen degree is not a natal point.
+  const anyOtherTarget = hits.some((h) => h.target.kind === 'star' || h.target.kind === 'degree');
 
   return (
     <div className={className}>
@@ -89,7 +93,7 @@ export function TransitTable({ hits, className, speedPer = 'day' }: TransitTable
               <th scope="col" className={TH}>{t('transit.column.date')}</th>
               <th scope="col" className={TH}>{t(speedPer === 'year' ? 'progression.hits.progressed' : 'transit.column.transiting')}</th>
               <th scope="col" className={TH}>{t('table.column.aspect')}</th>
-              <th scope="col" className={TH}>{t('transit.column.target')}</th>
+              <th scope="col" className={TH}>{t(anyOtherTarget ? 'transit.column.targetAny' : 'transit.column.target')}</th>
               <th scope="col" className={TH}>{t('table.column.motion')}</th>
               <th scope="col" className={TH}>{t('transit.column.pass')}</th>
               <th scope="col" className={TH}>{t('transit.column.speed')}</th>
@@ -149,7 +153,7 @@ export function TransitTable({ hits, className, speedPer = 'day' }: TransitTable
                     })}
                   </td>
                   <td className={`${TD} tabular-nums as-text-muted`} data-part="transit-per-degree">
-                    {perDegreeLabel(hit.speed, speedPer, t)}
+                    {perDegreeLabel(hit.speed, speedPer, t, hit.nearStation)}
                   </td>
                 </tr>
               );

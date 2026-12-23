@@ -11,11 +11,19 @@ import type { EphemerisProvider } from '../ephemeris/provider.js';
 import type { ZodiacMode } from '../ephemeris/types.js';
 import type { TransitTarget } from './types.js';
 
-/** The stars offered, in zodiac order. Names as the catalogue spells them. */
+/**
+ * The stars offered, in zodiac order, names as the catalogue spells them: only
+ * stars within 10° of the ecliptic (0.99.1). A conjunction is judged by
+ * longitude alone, so for a star far off the ecliptic it is no meeting in the
+ * sky at all: Vega is 62° north, Sirius 40° south, both offered before 0.99.1.
+ */
 export const FIXED_STARS = [
-  'Algol', 'Alcyone', 'Aldebaran', 'Betelgeuse', 'Sirius', 'Pollux', 'Regulus',
-  'Spica', 'Arcturus', 'Antares', 'Vega', 'Altair', 'Fomalhaut',
+  'Hamal', 'Alcyone', 'Aldebaran', 'Elnath', 'Alhena', 'Pollux', 'Acubens', 'Regulus',
+  'Spica', 'Zuben Elgenubi', 'Zuben Eschamali', 'Antares', 'Sabik', 'Nunki', 'Deneb Algedi',
 ] as const;
+
+/** Largest ecliptic latitude, in degrees, of a star offered as a target. */
+export const STAR_LATITUDE_LIMIT = 10;
 
 export type FixedStarName = (typeof FIXED_STARS)[number];
 

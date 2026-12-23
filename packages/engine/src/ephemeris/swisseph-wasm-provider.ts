@@ -44,6 +44,7 @@ const SEFLG_SPEED = 256;
 const SEFLG_EQUATORIAL = 2048;
 const SEFLG_SIDEREAL = 65536;
 const SEFLG_HELCTR = 8;
+const SEFLG_BARYCTR = 16384;
 /** No heliocentric position exists for these. See `#applyFrame`. */
 const NO_HELIOCENTRIC: ReadonlySet<Body> = new Set([
   'sun', 'moon', 'trueNode', 'meanNode', 'southNode', 'meanSouthNode', 'lilith', 'trueLilith',
@@ -292,6 +293,14 @@ export class SwissEphWasmProvider implements EphemerisProvider {
   #applyFrame(options: CalcOptions, body: Body): number {
     const frame = options.frame ?? 'geocentric';
     if (frame === 'geocentric') return 0;
+
+    if (frame === 'barycentric') {
+      // The Sun has a barycentric place; the Moon, nodes and Black Moons still belong to the Earth.
+      if (body !== 'sun' && NO_HELIOCENTRIC.has(body)) {
+        throw new FrameError(`${body} has no barycentric position: it is defined by an orbit around the Earth.`);
+      }
+      return SEFLG_BARYCTR;
+    }
 
     if (frame === 'heliocentric') {
       if (NO_HELIOCENTRIC.has(body)) {

@@ -201,3 +201,90 @@ describe('fixed-star and degree targets (0.99)', () => {
     expect(() => degreeTarget(360)).toThrow();
   });
 });
+
+import { STAR_LATITUDE_LIMIT } from '../../src/transits/stars.js';
+
+describe('review fixes (0.99.1)', () => {
+  it('gives Neptune one perihelion and one aphelion, measured from the barycentre', () => {
+    const events = findDistanceEvents(provider, { fromJd: jdOf(1950, 1, 1), toJd: jdOf(2100, 1, 1), bodies: ['neptune'], from: 'sun' });
+    expect(events.map((e) => e.type)).toEqual(['aphelion', 'perihelion']);
+    expect(events[1]!.utcIso.slice(0, 3)).toBe('204');
+    // Uranus and Pluto, also from the barycentre, keep their single extremes.
+    const pluto = findDistanceEvents(provider, { fromJd: jdOf(1940, 1, 1), toJd: jdOf(2140, 1, 1), bodies: ['pluto'], from: 'sun' });
+    expect(pluto.map((e) => e.type)).toEqual(['perihelion', 'aphelion']);
+    expect(pluto[0]!.utcIso.slice(0, 4)).toMatch(/^198[89]$/);
+  });
+
+  it('labels every latitude turning point by the way it turns, north of the ecliptic or not', () => {
+    for (const body of ['saturn', 'pluto', 'mercury', 'venus', 'moon'] as const) {
+      const turns = findLatitudeEvents(provider, { fromJd: jdOf(2026, 1, 1), toJd: jdOf(2028, 1, 1), bodies: [body] })
+        .filter((e) => e.type === 'maximum' || e.type === 'minimum');
+      expect(turns.length, body).toBeGreaterThan(0);
+      for (const e of turns) {
+        const before = provider.calc(e.jd - 2, body).latitude;
+        const after = provider.calc(e.jd + 2, body).latitude;
+        expect(e.type === 'maximum', `${body} ${e.utcIso}`).toBe(e.latitude > before && e.latitude > after);
+      }
+    }
+  });
+
+  it('keeps the progressed lunar return', () => {
+    const natal = calculateNatalChart(provider, {
+      date: { year: 1990, month: 1, day: 15 }, time: { hour: 9, minute: 0, second: 0 },
+      zone: { kind: 'fixedOffset', offsetMinutes: 0 }, place: { latitude: 19, longitude: 73 },
+    });
+    const hits = findProgressedHits(provider, {
+      natalJd: natal.jdUT, fromJd: natal.jdUT, toJd: jdOf(2020, 1, 1), bodies: ['moon'],
+      targets: targetsFromChart(natal).filter((x) => x.id === 'moon'), aspects: ['conjunction'],
+    });
+    // Not the birth moment itself; the return at about 27 years.
+    expect(hits).toHaveLength(1);
+    expect(Number(hits[0]!.exactUtcIso.slice(0, 4))).toBeGreaterThanOrEqual(2016);
+  });
+
+  it('numbers passes per side: a waxing and a waning sextile are two aspects', () => {
+    // Jupiter sextile 0° Aries from behind (300°, 2033) and ahead (60°, 2024 and again later).
+    const hits = findTransitHits(provider, {
+      fromJd: jdOf(2023, 1, 1), toJd: jdOf(2035, 1, 1), transitBodies: ['jupiter'], targets: [degreeTarget(0)], aspects: ['sextile'],
+    });
+    const ahead = hits.filter((h) => h.target.longitude === 0 && Math.abs(provider.calc(h.exactJd, 'jupiter').longitude - 60) < 1);
+    const behind = hits.filter((h) => Math.abs(provider.calc(h.exactJd, 'jupiter').longitude - 300) < 1);
+    expect(ahead.length).toBeGreaterThan(0);
+    expect(behind.length).toBeGreaterThan(0);
+    for (const group of [ahead, behind]) {
+      group.forEach((h, i) => { expect(h.passIndex).toBe(i + 1); expect(h.totalPasses).toBe(group.length); });
+    }
+  });
+
+  it('offers only stars near the ecliptic', () => {
+    for (const star of fixedStarTargets(provider, FIXED_STARS, jdOf(2026, 1, 1))) {
+      expect(Math.abs(provider.fixedStar(jdOf(2026, 1, 1), star.id).latitude), star.id).toBeLessThanOrEqual(STAR_LATITUDE_LIMIT);
+    }
+  });
+
+  it('marks hits at a station so "1° takes" is not extrapolated from a pause', () => {
+    // Saturn's three passes over a point: the middle one falls far from its stations,
+    // but a degree chosen at a station longitude is crossed near one.
+    const station = findTransitHits(provider, {
+      fromJd: jdOf(2026, 1, 1), toJd: jdOf(2027, 12, 31), transitBodies: ['mars'], targets: [degreeTarget(provider.calc(jdOf(2027, 1, 10), 'mars').longitude)], aspects: ['conjunction'],
+    });
+    expect(station.some((h) => h.nearStation)).toBe(true);
+    expect(station.every((h) => h.nearStation === (Math.abs(h.speed) < 0.1 * 360 / 686.98))).toBe(true);
+  });
+});
+
+import { dropMirroredNodeHits } from '../../src/transits/progressed.js';
+
+describe('mirrored node hits (0.99.1)', () => {
+  const hit = (id: string, aspect: 'conjunction' | 'opposition' | 'square' | 'trine' | 'sextile', jd = 100) => ({
+    transitBody: 'sun' as const, target: { kind: 'natalBody' as const, id, longitude: 0 }, aspect,
+    exactJd: jd, exactUtcIso: '', direction: 'direct' as const, passIndex: 1, totalPasses: 1, speed: 1,
+  });
+  it('keeps the north node row, or the south node conjunction', () => {
+    expect(dropMirroredNodeHits([hit('meanNode', 'square'), hit('meanSouthNode', 'square')]).map((h) => h.target.id)).toEqual(['meanNode']);
+    expect(dropMirroredNodeHits([hit('trueNode', 'opposition'), hit('southNode', 'conjunction')]).map((h) => h.target.id)).toEqual(['southNode']);
+    expect(dropMirroredNodeHits([hit('meanNode', 'trine'), hit('meanSouthNode', 'sextile')]).map((h) => h.aspect)).toEqual(['trine']);
+    // Different moments are different events.
+    expect(dropMirroredNodeHits([hit('meanNode', 'square', 100), hit('meanSouthNode', 'square', 200)])).toHaveLength(2);
+  });
+});

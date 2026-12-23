@@ -19,6 +19,7 @@ import {
   JULIAN_YEAR_DAYS,
   MAJOR_ASPECTS,
   findProgressedHits,
+  dropMirroredNodeHits,
   targetsFromChart,
   type Body,
   type ProgressedHit,
@@ -97,7 +98,7 @@ export function ReturnsPanel({ chart }: ReturnsPanelProps): JSX.Element {
         // aspect a progressed body makes to a natal body, the Ascendant or the
         // Midheaven within five years either side of the chosen date.
         const span = PROGRESSED_SPAN_YEARS * yearLengthDays;
-        const progressedHits = findProgressedHits(provider, {
+        const progressedHits = dropMirroredNodeHits(findProgressedHits(provider, {
           natalJd: chart.jdUT,
           fromJd: Math.max(chart.jdUT + 1, targetJd - span),
           toJd: targetJd + span,
@@ -106,7 +107,7 @@ export function ReturnsPanel({ chart }: ReturnsPanelProps): JSX.Element {
           aspects: MAJOR_ASPECTS,
           yearLengthDays,
           zodiac: chart.settings.zodiac,
-        });
+        }));
         setOutcome({
           technique,
           exactUtcIso: progressed.progressedUtcIso,
@@ -278,7 +279,7 @@ export function ReturnsPanel({ chart }: ReturnsPanelProps): JSX.Element {
                   rows={outcome.progressedHits.map((h) => ({
                     utc: h.exactUtcIso, body: t(`body.${h.transitBody}`), aspect: t(`aspect.${h.aspect}`),
                     target: h.target.kind === 'natalBody' ? t(`body.${h.target.id as Body}`) : t(`angle.${h.target.id as 'asc' | 'mc'}`),
-                    speed: h.speedPerYear, perDegree: perDegreeLabel(h.speedPerYear, 'year', t),
+                    speed: h.speedPerYear, perDegree: perDegreeLabel(h.speedPerYear, 'year', t, h.nearStation),
                   }))}
                 />
               </div>

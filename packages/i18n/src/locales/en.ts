@@ -2767,7 +2767,7 @@ export const en = {
   'transit.aspects.harmonic': 'Classical and harmonic (36°, 40°, 51.4°, 108°, 165°)',
   'transit.aspects.harmonicShort': 'Harmonic aspects',
   'transit.extraBodies': 'Chiron and asteroids',
-  'transit.stars': 'Fixed stars as targets',
+  'transit.stars': 'Fixed stars near the ecliptic',
   'transit.degree': 'Also to a degree',
   'transit.degree.hint': 'A zodiac degree from 0 to 360 in the chart\'s zodiac: 0 is 0° Aries, 90 is 0° Cancer. Leave it empty for none.',
   'transit.degree.invalid': 'The degree must be at least 0 and less than 360.',
@@ -2792,8 +2792,8 @@ export const en = {
   'skyEvents.kind.eclipse': 'Eclipses',
   'skyEvents.latitude.northward': '{body} crosses the ecliptic going north at {position}',
   'skyEvents.latitude.southward': '{body} crosses the ecliptic going south at {position}',
-  'skyEvents.latitude.maximum': '{body} farthest north of the ecliptic, {latitude}° N',
-  'skyEvents.latitude.minimum': '{body} farthest south of the ecliptic, {latitude}° S',
+  'skyEvents.latitude.maximum': '{body} turns back south, latitude {latitude}',
+  'skyEvents.latitude.minimum': '{body} turns back north, latitude {latitude}',
   'skyEvents.distance.perihelion': '{body} at perihelion, {distance} from the Sun',
   'skyEvents.distance.aphelion': '{body} at aphelion, {distance} from the Sun',
   'skyEvents.distance.perigee': '{body} at perigee, {distance} from the Earth',
@@ -2811,6 +2811,13 @@ export const en = {
   'skyEvents.eclipseType.hybrid': 'Hybrid',
   'skyEvents.eclipseType.partial': 'Partial',
   'skyEvents.eclipseType.penumbral': 'Penumbral',
+  // 0.99.1: review fixes.
+  'skyEvents.latitude.north': '{value}° N',
+  'skyEvents.latitude.south': '{value}° S',
+  'transit.column.targetAny': 'Point',
+  'transit.nearStation': 'near a station',
+  'transit.stars.hint': 'Only stars within 10° of the ecliptic: a conjunction is judged by longitude, which says nothing about a star far north or south of the planets’ path.',
+  'alerts.describeDegree': '{transit} {aspect} {target}, within {orb}°',
 } as const;
 
 /** The message key set, derived from English so the two can never drift. */

@@ -18,13 +18,18 @@
  * for.
  */
 import { create } from 'zustand';
-import type { AspectName, Body } from '@astro/engine';
+import type { AspectName, Body, ZodiacMode } from '@astro/engine';
 
 /** What an alert watches. A natal body, an angle, or a fixed ecliptic degree. */
 export type AlertTarget =
   | { readonly kind: 'natalBody'; readonly body: Body }
   | { readonly kind: 'angle'; readonly id: 'asc' | 'mc' }
-  | { readonly kind: 'degree'; readonly longitude: number };
+  /**
+   * `zodiac` (0.99.1): the zodiac the degree was chosen in. Without it the same
+   * number meant a point about 24° away whenever a chart of the other zodiac
+   * was open. Alerts saved before 0.99.1 have none and follow the open chart.
+   */
+  | { readonly kind: 'degree'; readonly longitude: number; readonly zodiac?: ZodiacMode };
 
 export interface Alert {
   readonly id: string;

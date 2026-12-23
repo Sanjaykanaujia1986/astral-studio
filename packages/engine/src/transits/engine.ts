@@ -27,6 +27,33 @@ import { ASPECT_DEFINITIONS, type AspectName } from '../aspects/definitions.js';
 import type { CalcOptions, EphemerisProvider } from '../ephemeris/provider.js';
 import type { Body, ZodiacMode } from '../ephemeris/types.js';
 import { julianDayToIsoUtc } from '../time/julian.js';
+import { signedDelta } from '../math/angles.js';
+import { meanGeocentricSpeed } from '../cycles/engine.js';
+
+/**
+ * Pass numbers counted per side of an aspect (0.99.1). A sextile 60° ahead and
+ * one 60° behind are two different aspects, not two passes of one; numbering
+ * them "1 of 2", "2 of 2" read as a retrograde loop that never happened.
+ * Conjunction and opposition have one side.
+ */
+function passesBySide(sides: readonly number[]): { passIndex: number; totalPasses: number }[] {
+  return sides.map((side, i) => ({
+    passIndex: sides.slice(0, i + 1).filter((s) => s === side).length,
+    totalPasses: sides.filter((s) => s === side).length,
+  }));
+}
+
+function sideOf(lonA: number, lonB: number, aspect: AspectName): number {
+  return ASPECT_DEFINITIONS[aspect].symmetric ? 0 : signedDelta(lonA, lonB) >= 0 ? 1 : -1;
+}
+
+/**
+ * True when a body moves under a tenth of its mean geocentric speed: close
+ * enough to a station that "1° takes" would only extrapolate a pause.
+ */
+export function isNearStation(body: Body, speed: number): boolean {
+  return Math.abs(speed) < 0.1 * meanGeocentricSpeed(body);
+}
 import {
   DEFAULT_STEP_DAYS,
   type AspectEvent,
@@ -107,8 +134,10 @@ export function findTransitHits(
 
         const roots = findCrossings(track.jds, values, f, { detectTangencies });
 
+        const positions = roots.map((jd) => provider.calc(jd, body, options.zodiac ? { zodiac: options.zodiac } : {}));
+        const passes = passesBySide(positions.map((position) => sideOf(position.longitude, target.longitude, aspect)));
         roots.forEach((jd, index) => {
-          const position = provider.calc(jd, body, options.zodiac ? { zodiac: options.zodiac } : {});
+          const position = positions[index]!;
           const direction: CrossingDirection =
             position.longitudeSpeed < 0 ? 'retrograde' : 'direct';
           hits.push({
@@ -118,9 +147,9 @@ export function findTransitHits(
             exactJd: jd,
             exactUtcIso: julianDayToIsoUtc(jd),
             direction,
-            passIndex: index + 1,
-            totalPasses: roots.length,
+            ...passes[index]!,
             speed: position.longitudeSpeed,
+            nearStation: isNearStation(body, position.longitudeSpeed),
           });
         });
       }
@@ -217,9 +246,10 @@ export function buildAspectarian(
           detectTangencies: options.detectTangencies ?? true,
         });
 
+        const pairs = roots.map((jd) => [provider.calc(jd, a, zodiacOption), provider.calc(jd, b, zodiacOption)] as const);
+        const passes = passesBySide(pairs.map(([pa, pb]) => sideOf(pa.longitude, pb.longitude, aspect)));
         roots.forEach((jd, index) => {
-          const posA = provider.calc(jd, a, zodiacOption);
-          const posB = provider.calc(jd, b, zodiacOption);
+          const [posA, posB] = pairs[index]!;
           events.push({
             bodyA: a,
             bodyB: b,
@@ -229,8 +259,7 @@ export function buildAspectarian(
             relativeSpeed: posA.longitudeSpeed - posB.longitudeSpeed,
             retrogradeA: posA.retrograde,
             retrogradeB: posB.retrograde,
-            passIndex: index + 1,
-            totalPasses: roots.length,
+            ...passes[index]!,
           });
         });
       }

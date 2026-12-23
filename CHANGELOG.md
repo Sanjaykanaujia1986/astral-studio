@@ -2,6 +2,15 @@
 
 Newest first.
 
+## 0.99.1 — 2026-12-23
+- FIX: **Neptune showed false perihelia and aphelia** (1965, 1968, 2049, 2050). Uranus, Neptune and Pluto are now measured from the solar system's centre of mass, because the Sun's own wobble outweighed Neptune's real change in distance.
+- FIX: **Latitude turning points were mislabelled for slow planets** (half of Saturn's and Pluto's): a turn was called "farthest north" whenever the planet was north of the ecliptic. They are now named by the way they turn ("turns back south, latitude 2.23° S").
+- FIX: **The progressed lunar return was hidden.** Only the birth moment itself is now left out.
+- FIX: **Pass numbers count per side of an aspect.** A sextile 60° ahead and one 60° behind were numbered "1 of 2" and "2 of 2" as if one retrograde loop; each is now its own aspect (transits, progressions and the aspectarian).
+- FIX: **Fixed stars are limited to those within 10° of the ecliptic.** A conjunction by longitude meant nothing for Vega (62° north) or Sirius (40° south).
+- FIX: **A degree alert keeps the zodiac it was chosen in**, and says so; before, opening a chart of the other zodiac moved it about 24°.
+- FIX: Stars and degrees are no longer called "natal"; "1° takes" says "near a station" instead of promising years; the aspectarian CSV is named for the day it holds; a node aspect is listed once in the progressed list, not again for the opposite node.
+
 ## 0.99.0 — 2026-12-23
 - NEW: **Methods from SE_Cycles**, implemented independently (its installer was read, never run; nothing of its code, text or data copied). See docs/ASTRONOMY_NOTES.md § 14.
 - NEW: **Ceres, Pallas, Juno, Vesta, Pholus and the true Black Moon** as searchable bodies (Transits, Aspectarian, Aspect windows, Sky events). Charts are unchanged.

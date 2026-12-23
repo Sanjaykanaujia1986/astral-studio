@@ -208,6 +208,7 @@ export function TransitsPanel({ chart }: TransitsPanelProps): JSX.Element {
           {t('transit.stars')}
         </label>
       </div>
+      {includeStars ? <p className="px-3 text-xs as-text-muted" data-part="star-hint">{t('transit.stars.hint')}</p> : null}
       <p id="transit-degree-hint" className={`px-3 text-xs ${degreeInvalid ? 'as-text-danger' : 'as-text-muted'}`}>
         {degreeInvalid ? t('transit.degree.invalid') : t('transit.degree.hint')}
       </p>
@@ -222,8 +223,8 @@ export function TransitsPanel({ chart }: TransitsPanelProps): JSX.Element {
             fileName={`transits-${new Date().toISOString().slice(0, 10)}.csv`}
             columns={[
               { key: 'utc', label: t('transit.column.date') }, { key: 'body', label: t('transit.column.transiting') },
-              { key: 'aspect', label: t('table.column.aspect') }, { key: 'target', label: t('transit.column.target') },
-              { key: 'targetLongitude', label: `${t('transit.column.target')} (°)` },
+              { key: 'aspect', label: t('table.column.aspect') }, { key: 'target', label: t('transit.column.targetAny') },
+              { key: 'targetLongitude', label: `${t('transit.column.targetAny')} (°)` },
               { key: 'motion', label: t('table.column.motion') }, { key: 'pass', label: t('transit.column.pass') },
               { key: 'speed', label: t('transit.column.speed') }, { key: 'perDegree', label: t('transit.column.perDegree') },
             ]}
@@ -231,7 +232,7 @@ export function TransitsPanel({ chart }: TransitsPanelProps): JSX.Element {
               utc: h.exactUtcIso, body: t(`body.${h.transitBody}`), aspect: t(`aspect.${h.aspect}`),
               target: targetText(h.target), targetLongitude: Math.round(h.target.longitude * 1e4) / 1e4,
               motion: h.direction === 'retrograde' ? t('motion.retrograde') : t('motion.direct'),
-              pass: `${h.passIndex}/${h.totalPasses}`, speed: h.speed, perDegree: perDegreeLabel(h.speed, 'day', t),
+              pass: `${h.passIndex}/${h.totalPasses}`, speed: h.speed, perDegree: perDegreeLabel(h.speed, 'day', t, h.nearStation),
             }))}
           />
         </div>

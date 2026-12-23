@@ -71,7 +71,7 @@ describe('Transits: SE_Cycles options (0.99)', () => {
     wrap(<TransitsPanel chart={sidereal} />);
     fireEvent.change(screen.getByLabelText('Aspects'), { target: { value: 'harmonic' } });
     fireEvent.click(screen.getByLabelText('Chiron and asteroids'));
-    fireEvent.click(screen.getByLabelText('Fixed stars as targets'));
+    fireEvent.click(screen.getByLabelText('Fixed stars near the ecliptic'));
     fireEvent.change(screen.getByLabelText('Also to a degree'), { target: { value: '120' } });
     fireEvent.click(screen.getByRole('button', { name: 'Find transits' }));
     await waitFor(() => expect(transitCalls).toHaveLength(1));
@@ -100,6 +100,8 @@ describe('Transits: SE_Cycles options (0.99)', () => {
     };
     wrap(<TransitTable hits={[hit]} />);
     expect(screen.getByText('Regulus (star)')).toBeTruthy();
+    // A star is not a natal point (0.99.1).
+    expect(screen.getByRole('columnheader', { name: 'Point' })).toBeTruthy();
     expect(screen.getByText('Septile')).toBeTruthy();
     expect(screen.getByText('+0.0800°/day')).toBeTruthy();
     expect(screen.getByText('12.5 days')).toBeTruthy();
@@ -170,7 +172,8 @@ describe('Sky events: latitude, distance and eclipses (0.99)', () => {
     fireEvent.click(screen.getByLabelText('Moon'));
     await search('latitude', '2026-01-01', '3');
     await waitFor(() => expect(screen.getAllByText(/Moon crosses the ecliptic going north at/).length).toBeGreaterThanOrEqual(3), { timeout: 20_000 });
-    expect(screen.getAllByText(/Moon farthest north of the ecliptic, 5\.\d+° N/).length).toBeGreaterThanOrEqual(2);
+    expect(screen.getAllByText(/Moon turns back south, latitude 5\.\d+° N/).length).toBeGreaterThanOrEqual(2);
+    expect(screen.queryByText(/farthest/)).toBeNull();
   }, 30_000);
 });
 
@@ -200,7 +203,9 @@ describe('Alerts to a zodiac degree (0.99)', () => {
     fireEvent.change(screen.getByLabelText('Natal point'), { target: { value: 'degree' } });
     fireEvent.change(screen.getByLabelText('A zodiac degree'), { target: { value: '0' } });
     fireEvent.click(screen.getByRole('button', { name: 'Add alert' }));
-    expect(useAlerts.getState().alerts[0]!.target).toEqual({ kind: 'degree', longitude: 0 });
+    expect(useAlerts.getState().alerts[0]!.target).toEqual({ kind: 'degree', longitude: 0, zodiac: { kind: 'tropical' } });
+    expect(screen.getAllByText(/Saturn Conjunction 00°00' Aries \(Tropical\), within 1°/).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/natal 00°00'/)).toBeNull();
     // Saturn reaches 0° Aries three times in 2025–26.
     await waitFor(() => expect(screen.getByText("3 upcoming")).toBeTruthy(), { timeout: 20_000 });
   }, 30_000);
@@ -214,5 +219,62 @@ describe('CSV export (0.99)', () => {
     );
     expect(csv.charCodeAt(0)).toBe(0xfeff);
     expect(csv.slice(1)).toBe('Body,Note\r\nशनि,"a, ""b"""\r\nMars,1.5\r\n');
+  });
+});
+
+describe('review fixes (0.99.1)', () => {
+  it('keeps a degree alert in the zodiac it was chosen in when a chart of the other zodiac is open', async () => {
+    const fromJd = julianDay({ year: 2025, month: 1, day: 1 }, 0);
+    // Chosen with the sidereal chart: sidereal 0° Aries, which Saturn reaches in 2027.
+    const first = wrap(<AlertsPanel chart={sidereal} fromJd={fromJd} lookaheadDays={1100} />);
+    fireEvent.change(screen.getByLabelText('Natal point'), { target: { value: 'degree' } });
+    fireEvent.change(screen.getByLabelText('A zodiac degree'), { target: { value: '0' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add alert' }));
+    first.unmount();
+    wrap(<AlertsPanel chart={tropical} fromJd={fromJd} lookaheadDays={1100} />);
+    expect(screen.getAllByText(/\(Sidereal · Lahiri\)/).length).toBeGreaterThan(0);
+    await waitFor(() => expect(screen.getByText(/upcoming/)).toBeTruthy(), { timeout: 20_000 });
+    // Tropical 0° Aries would be 2025–26; the stored sidereal degree is reached in 2027.
+    const items = screen.getAllByRole('listitem').map((li) => li.textContent ?? '').filter((x) => / UTC/.test(x));
+    expect(items.length).toBeGreaterThan(0);
+    for (const item of items) expect(item).toMatch(/2027|2028/);
+  }, 30_000);
+
+  it('says "near a station" instead of extrapolating a pause', () => {
+    const hit: TransitHit = {
+      transitBody: 'mars', target: { kind: 'natalBody', id: 'sun', longitude: 140 }, aspect: 'conjunction',
+      exactJd: 2461400, exactUtcIso: '2027-01-10T12:00:00Z', direction: 'retrograde', passIndex: 1, totalPasses: 3, speed: -0.0004, nearStation: true,
+    };
+    wrap(<TransitTable hits={[hit]} />);
+    expect(screen.getByText('near a station')).toBeTruthy();
+    expect(screen.getByRole('columnheader', { name: 'Natal point' })).toBeTruthy();
+  });
+
+  it('lists a node aspect once in the progressed list', async () => {
+    wrap(<ReturnsPanel chart={tropical} />);
+    fireEvent.change(screen.getByLabelText('Technique'), { target: { value: 'progressed' } });
+    fireEvent.change(screen.getByLabelText('For date'), { target: { value: '2026-12-23' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Calculate' }));
+    const section = await waitFor(() => {
+      const found = document.querySelector('[data-part="progressed-hits"]');
+      expect(found).toBeTruthy();
+      return found as HTMLElement;
+    }, { timeout: 20_000 });
+    const rows = within(section).getAllByRole('row').slice(1).map((r) => r.textContent ?? '');
+    const dates = rows.filter((r) => /Rahu|Ketu/.test(r)).map((r) => r.slice(0, 22));
+    expect(new Set(dates).size).toBe(dates.length);
+  }, 30_000);
+
+  it('offers only stars near the ecliptic and says why', async () => {
+    transitCalls.length = 0;
+    wrap(<TransitsPanel chart={tropical} />);
+    fireEvent.click(screen.getByLabelText('Fixed stars near the ecliptic'));
+    expect(screen.getByText(/Only stars within 10° of the ecliptic/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Find transits' }));
+    await waitFor(() => expect(transitCalls).toHaveLength(1));
+    const stars = transitCalls[0]!.targets.filter((x) => x.kind === 'star').map((x) => x.id);
+    expect(stars).toContain('Regulus');
+    expect(stars).not.toContain('Vega');
+    expect(stars).not.toContain('Sirius');
   });
 });

@@ -571,18 +571,35 @@ lacked were implemented independently, each held to published facts by a test
 - **Progressed-to-natal aspects** (`findProgressedHits`). Secondary progression
   maps real time t to ephemeris time natal + (t − natal)/year, which is linear,
   so the ordinary transit search runs on the ephemeris timeline and each root is
-  scaled back. Speeds are degrees per year of life. Tested against the
+  scaled back. Speeds are degrees per year of life. Only the birth moment's
+  self-conjunction is dropped (0.99.0 dropped every one, hiding the progressed
+  lunar return near 27), and an aspect to one node is listed once, not again
+  as its mirror to the other (`dropMirroredNodeHits`).
+- **Pass numbers** (0.99.1) count per side of an aspect: a sextile 60° ahead and
+  one 60° behind are two aspects, each "only", not "1 of 2" and "2 of 2". This
+  applies to transits and the aspectarian too. Tested against the
   progressed chart of each hit's date (error < 0.0001°).
 - **Speed and time per degree.** Each transit hit shows its speed and 1/|speed|
-  (hours, days or years); near a station the figure is a dash.
-- **Targets.** A chosen zodiac degree (`degreeTarget`) and thirteen fixed stars
-  (`FIXED_STARS`, from the bundled `sefstars.txt` via `swe_fixstar2_ut`). A star
+  (hours, days or years). Under a tenth of the body's mean geocentric speed
+  (`isNearStation`) it says "near a station" instead of extrapolating a pause.
+- **Targets.** A chosen zodiac degree (`degreeTarget`) and fifteen fixed stars
+  (`FIXED_STARS`, from the bundled `sefstars.txt` via `swe_fixstar2_ut`), only
+  those within 10° of the ecliptic (`STAR_LATITUDE_LIMIT`, 0.99.1): a conjunction
+  is judged by longitude, which means nothing for Vega 62° north or Sirius 40°
+  south, both offered in 0.99.0. A degree alert stores the zodiac it was chosen in. A star
   is placed once, at the middle of the search window, in the chart's zodiac:
   precession is about 50″ a year, under 1′ over two years.
 - **Sky events.** Ecliptic latitude (crossings north and south, farthest north
   and south), distance extremes (perihelion/aphelion heliocentrically,
   perigee/apogee geocentrically) as zeros of the provider's latitude and
-  distance speeds solved with Brent's method, and eclipses anywhere on Earth
+  distance speeds solved with Brent's method. A latitude turning point is a
+  maximum when the latitude falls after it, whatever its sign: a slow planet's
+  geocentric latitude wobbles yearly, so it turns while still on one side
+  (0.99.0 named the type by the sign, wrongly for half of Saturn's turns).
+  Uranus, Neptune and Pluto are measured from the solar system's barycentre
+  (`frame: 'barycentric'`, SEFLG_BARYCTR): from the Sun's centre the Sun's own
+  wobble (about 0.01 AU, Jupiter's 12 years) gave Neptune false perihelia and
+  aphelia in 1965, 1968, 2049 and 2050. Eclipses are found anywhere on Earth
   (`swe_sol_eclipse_when_glob`, `swe_lun_eclipse_when`). Tested on the four
   eclipses of 2024 (8 April total at 18:17 UT within 3 minutes) and Mars's
   687-day perihelion cycle at 1.381 AU.

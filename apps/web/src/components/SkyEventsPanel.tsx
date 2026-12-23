@@ -212,7 +212,9 @@ export function SkyEventsPanel(): JSX.Element {
       const e = event as LatitudeEvent;
       return t(`skyEvents.latitude.${e.type}`, {
         body: t(`body.${e.body}`), position: position(e.longitude),
-        latitude: n(Math.abs(e.latitude), { maximumFractionDigits: 2 }),
+        latitude: t(e.latitude >= 0 ? 'skyEvents.latitude.north' : 'skyEvents.latitude.south', {
+          value: n(Math.abs(e.latitude), { maximumFractionDigits: 2 }),
+        }),
       });
     }
     if (event.kind === 'distance') {
