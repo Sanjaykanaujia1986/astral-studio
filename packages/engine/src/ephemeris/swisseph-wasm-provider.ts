@@ -18,7 +18,10 @@ import {
   sourceForJd,
   type CalcOptions,
   FrameError,
+  type Eclipse,
+  type EclipseKind,
   type EphemerisProvider,
+  type StarPosition,
   type HouseOptions,
   type RiseEvent,
   type RisePlace,
@@ -43,9 +46,14 @@ const SEFLG_SIDEREAL = 65536;
 const SEFLG_HELCTR = 8;
 /** No heliocentric position exists for these. See `#applyFrame`. */
 const NO_HELIOCENTRIC: ReadonlySet<Body> = new Set([
-  'sun', 'moon', 'trueNode', 'meanNode', 'southNode', 'meanSouthNode', 'lilith',
+  'sun', 'moon', 'trueNode', 'meanNode', 'southNode', 'meanSouthNode', 'lilith', 'trueLilith',
 ]);
 const SEFLG_TOPOCTR = 32768;
+/** Eclipse type bits returned by the eclipse searches. */
+const ECL_TOTAL = 4;
+const ECL_ANNULAR = 8;
+const ECL_PARTIAL = 16;
+const ECL_ANNULAR_TOTAL = 32;
 
 /**
  * Body -> Swiss Ephemeris planet number.
@@ -68,7 +76,13 @@ const BODY_NUMBERS: Readonly<Record<Exclude<Body, 'southNode' | 'meanSouthNode'>
   meanNode: 10,
   trueNode: 11,
   lilith: 12,
+  trueLilith: 13,
   chiron: 15,
+  pholus: 16,
+  ceres: 17,
+  pallas: 18,
+  juno: 19,
+  vesta: 20,
 };
 
 /** `ascmc` indices returned by swe_houses. */
@@ -125,6 +139,10 @@ interface WasmModule {
     atpress: number,
     attemp: number,
   ): ArrayLike<number> | null;
+  /** swe_fixstar2_ut through the wrapper, which sizes the in/out name buffer. Null on error. */
+  fixstar2_ut?(star: string, jd: number, flags: number): ArrayLike<number> | null;
+  sol_eclipse_when_glob?(jd: number, flags: number, type: number, backward: number): { retFlag: number; tret: ArrayLike<number> } | null;
+  lun_eclipse_when?(jd: number, flags: number, type: number, backward: number): { retFlag: number; tret: ArrayLike<number> } | null;
   close(): void;
 }
 
@@ -186,6 +204,50 @@ export class SwissEphWasmProvider implements EphemerisProvider {
       m._free(out);
       m._free(err);
     }
+  }
+
+  /**
+   * A fixed star's place (0.99). The name is looked up in the bundled
+   * sefstars.txt; traditional names ("Regulus") and Bayer forms (",alLeo") both work.
+   */
+  fixedStar(jdUT: number, name: string, options: Pick<CalcOptions, 'zodiac'> = {}): StarPosition {
+    assertSupportedDate(jdUT);
+    const wasm = this.#module();
+    if (typeof wasm.fixstar2_ut !== 'function') throw new EphemerisError('This ephemeris build has no fixed stars');
+    const flags = SEFLG_SWIEPH | SEFLG_SPEED | this.#applyZodiac(options.zodiac);
+    const raw = wasm.fixstar2_ut(name, jdUT, flags);
+    if (!raw) throw new EphemerisError(`Unknown fixed star: ${name}`);
+    const [longitude, latitude, , longitudeSpeed] = readArray(raw, 6, `fixedStar(${name})`) as [number, number, number, number];
+    return { catalogueName: name, longitude: norm360(longitude), latitude, longitudeSpeed };
+  }
+
+  /**
+   * The first eclipse of a kind after `jdUT` (0.99), found anywhere on Earth
+   * (swe_sol_eclipse_when_glob, swe_lun_eclipse_when). Undefined if the build
+   * lacks the call or nothing is found.
+   */
+  nextEclipse(jdUT: number, kind: EclipseKind): Eclipse | undefined {
+    assertSupportedDate(jdUT);
+    const wasm = this.#module();
+    const call = kind === 'solar' ? wasm.sol_eclipse_when_glob : wasm.lun_eclipse_when;
+    if (typeof call !== 'function') return undefined;
+    const found = call.call(wasm, jdUT, SEFLG_SWIEPH, 0, 0);
+    if (!found || !(found.tret[0]! > jdUT)) return undefined;
+    const t = found.tret;
+    const flag = found.retFlag;
+    const type: Eclipse['type'] = flag & ECL_ANNULAR_TOTAL ? 'hybrid'
+      : flag & ECL_TOTAL ? 'total'
+        : flag & ECL_ANNULAR ? 'annular'
+          : flag & ECL_PARTIAL ? 'partial'
+            : 'penumbral';
+    // Solar: 2/3 are first and last contact anywhere. Lunar: 6/7 the penumbral phase.
+    const begin = kind === 'solar' ? t[2] : t[6];
+    const end = kind === 'solar' ? t[3] : t[7];
+    return {
+      kind, type, maximumJd: t[0]!,
+      ...(begin && begin > 0 ? { beginJd: begin } : {}),
+      ...(end && end > 0 ? { endJd: end } : {}),
+    };
   }
 
   #module(): WasmModule {

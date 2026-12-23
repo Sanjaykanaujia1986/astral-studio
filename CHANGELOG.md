@@ -2,6 +2,17 @@
 
 Newest first.
 
+## 0.99.0 — 2026-12-23
+- NEW: **Methods from SE_Cycles**, implemented independently (its installer was read, never run; nothing of its code, text or data copied). See docs/ASTRONOMY_NOTES.md § 14.
+- NEW: **Ceres, Pallas, Juno, Vesta, Pholus and the true Black Moon** as searchable bodies (Transits, Aspectarian, Aspect windows, Sky events). Charts are unchanged.
+- NEW: **Harmonic aspects**: decile 36°, novile 40°, septile 51.43°, tridecile 108°, quindecile 165°, in Transits, Aspectarian, Aspect windows and Alerts. Chart aspect grids are unchanged.
+- NEW: **Progressed-to-natal aspects**: Returns › Secondary progression now lists every exact aspect of the progressed Sun, Moon, Mercury, Venus and Mars to the natal chart within five years either side of the date.
+- NEW: **Speed and "1° takes"** for every transit and progressed hit.
+- NEW: **Transits to fixed stars and to a chosen zodiac degree**; Alerts can watch a degree too.
+- NEW: **Sky events: ecliptic latitude, perihelion/aphelion (or perigee/apogee) and eclipses.**
+- NEW: **Aspectarian seen from the Sun** (heliocentric).
+- NEW: **Download CSV** for transits, progressed aspects, the aspectarian and sky events.
+
 ## 0.98.0 — 2026-12-16
 - FIX: **Everything that measures the sky against an open chart now uses that chart's zodiac.** With a sidereal chart open, Returns, Solar arc, Transits, the dashboard's coming transits and Alerts compared sidereal natal longitudes with tropical sky positions, so every answer was out by the ayanāṁśa (about 24°). A sidereal solar return came out about 24 days after the birthday, and a Saturn transit could be off by years. Progressed charts were cast tropical too.
 - FIX: **Relationships casts the second person in the open chart's zodiac**, and the Davison chart uses the open chart's settings. A tropical partner beside a sidereal chart put every inter-aspect, composite midpoint and house overlay about 24° out. The partner form no longer offers a zodiac choice that would be overridden, and the page says which zodiac is used.

@@ -13,7 +13,8 @@ import type { Body } from '../ephemeris/types.js';
  * filtering, not for the mathematics.
  */
 export interface TransitTarget {
-  readonly kind: 'natalBody' | 'angle' | 'cusp' | 'point';
+  /** 'star' and 'degree' (0.99): a fixed star, or a chosen zodiac degree. */
+  readonly kind: 'natalBody' | 'angle' | 'cusp' | 'point' | 'star' | 'degree';
   /** Stable identifier: a body name, `asc`/`mc`/`dsc`/`ic`, `cusp7`, … */
   readonly id: string;
   readonly longitude: Degrees;
@@ -91,6 +92,12 @@ export const DEFAULT_STEP_DAYS: Readonly<Record<Body, number>> = {
   meanSouthNode: 1,
   chiron: 2,
   lilith: 1,
+  trueLilith: 0.2,
+  ceres: 1,
+  pallas: 1,
+  juno: 1,
+  vesta: 1,
+  pholus: 2,
 };
 
 export interface TransitSearchOptions {

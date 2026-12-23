@@ -17,12 +17,18 @@ import {
   julianDayToIsoUtc,
   TROPICAL_YEAR_DAYS,
   JULIAN_YEAR_DAYS,
+  MAJOR_ASPECTS,
+  findProgressedHits,
+  targetsFromChart,
+  type Body,
+  type ProgressedHit,
   type InstantChart,
   type NatalChart,
   type SolarArcChart,
 } from '@astro/engine';
 import { useTranslator } from '@astro/i18n';
-import { ChartWheel, PlanetTable, formatAngle, SignPosition, BodyGlyph } from '@astro/ui';
+import { ChartWheel, PlanetTable, TransitTable, formatAngle, SignPosition, BodyGlyph, perDegreeLabel } from '@astro/ui';
+import { CsvButton } from './CsvButton.js';
 import { getProvider } from '../lib/engine.js';
 import { useSettings } from '../lib/settings.js';
 
@@ -40,7 +46,14 @@ interface Outcome {
   readonly ageYears: number;
   readonly chart?: InstantChart;
   readonly directed?: SolarArcChart;
+  /** Progressed-to-natal aspects within five years either side of the date (0.99). */
+  readonly progressedHits?: readonly ProgressedHit[];
 }
+
+/** The progressed bodies that move enough to matter; the outer planets barely shift in a lifetime. */
+const PROGRESSED_BODIES: readonly Body[] = ['sun', 'moon', 'mercury', 'venus', 'mars'];
+/** Half the span searched for progressed aspects, in years. */
+const PROGRESSED_SPAN_YEARS = 5;
 
 const FIELD =
   'rounded-md border as-border-strong px-3 py-1.5 text-sm focus:as-border-strong focus:outline-none focus:ring-1 focus:ring-slate-500';
@@ -80,11 +93,26 @@ export function ReturnsPanel({ chart }: ReturnsPanelProps): JSX.Element {
         const progressed = secondaryProgression(provider, {
           natalJd: chart.jdUT, targetJd, place, yearLengthDays, settings: chart.settings,
         });
+        // Progressed-to-natal aspects, as SE_Cycles lists them: every exact
+        // aspect a progressed body makes to a natal body, the Ascendant or the
+        // Midheaven within five years either side of the chosen date.
+        const span = PROGRESSED_SPAN_YEARS * yearLengthDays;
+        const progressedHits = findProgressedHits(provider, {
+          natalJd: chart.jdUT,
+          fromJd: Math.max(chart.jdUT + 1, targetJd - span),
+          toJd: targetJd + span,
+          bodies: PROGRESSED_BODIES,
+          targets: targetsFromChart(chart).filter((x) => x.kind !== 'angle' || x.id === 'asc' || x.id === 'mc'),
+          aspects: MAJOR_ASPECTS,
+          yearLengthDays,
+          zodiac: chart.settings.zodiac,
+        });
         setOutcome({
           technique,
           exactUtcIso: progressed.progressedUtcIso,
           ageYears: progressed.elapsedYears,
           chart: progressed.chart,
+          progressedHits,
         });
       } else if (technique === 'solarArc') {
         const directed = solarArcDirections(provider, {
@@ -234,6 +262,29 @@ export function ReturnsPanel({ chart }: ReturnsPanelProps): JSX.Element {
               </div>
               <PlanetTable chart={outcome.chart} precision={settings.precision} />
             </>
+          ) : null}
+
+          {outcome.progressedHits ? (
+            <section className="space-y-2" data-part="progressed-hits">
+              <div className="flex flex-wrap items-center gap-3 px-3">
+                <h3 className="text-sm font-semibold as-text">{t('progression.hits.heading', { years: n(PROGRESSED_SPAN_YEARS) })}</h3>
+                <CsvButton
+                  fileName={`progressed-aspects-${dateText}.csv`}
+                  columns={[
+                    { key: 'utc', label: t('transit.column.date') }, { key: 'body', label: t('transit.column.transiting') },
+                    { key: 'aspect', label: t('table.column.aspect') }, { key: 'target', label: t('transit.column.target') },
+                    { key: 'speed', label: t('transit.column.speed') }, { key: 'perDegree', label: t('transit.column.perDegree') },
+                  ]}
+                  rows={outcome.progressedHits.map((h) => ({
+                    utc: h.exactUtcIso, body: t(`body.${h.transitBody}`), aspect: t(`aspect.${h.aspect}`),
+                    target: h.target.kind === 'natalBody' ? t(`body.${h.target.id as Body}`) : t(`angle.${h.target.id as 'asc' | 'mc'}`),
+                    speed: h.speedPerYear, perDegree: perDegreeLabel(h.speedPerYear, 'year', t),
+                  }))}
+                />
+              </div>
+              <p className="px-3 text-xs as-text-muted">{t('progression.hits.note')}</p>
+              <TransitTable hits={outcome.progressedHits} speedPer="year" />
+            </section>
           ) : null}
 
           {outcome.directed ? (

@@ -12,7 +12,7 @@ import type { Body } from '../ephemeris/types.js';
 import type { Degrees } from '../math/angles.js';
 import type { SignName } from '../zodiac/signs.js';
 
-export type EventKind = 'ingress' | 'station' | 'declination';
+export type EventKind = 'ingress' | 'station' | 'declination' | 'latitude' | 'distance' | 'eclipse';
 
 export interface EventBase {
   readonly kind: EventKind;
@@ -68,7 +68,40 @@ export interface DeclinationEvent extends EventBase {
   readonly declination: Degrees;
 }
 
-export type SkyEvent = IngressEvent | StationEvent | DeclinationEvent;
+/**
+ * Ecliptic latitude events (0.99): crossing the ecliptic northward or
+ * southward (the body's own nodes) and its farthest north and south.
+ */
+export interface LatitudeEvent extends EventBase {
+  readonly kind: 'latitude';
+  readonly type: 'northward' | 'southward' | 'maximum' | 'minimum';
+  readonly body: Body;
+  readonly latitude: Degrees;
+  /** Geocentric longitude at the moment, so a node crossing can be placed. */
+  readonly longitude: Degrees;
+}
+
+/**
+ * Distance extremes (0.99): perihelion and aphelion from the Sun, or perigee
+ * and apogee from the Earth.
+ */
+export interface DistanceEvent extends EventBase {
+  readonly kind: 'distance';
+  readonly type: 'perihelion' | 'aphelion' | 'perigee' | 'apogee';
+  readonly body: Body;
+  readonly distanceAu: number;
+}
+
+/** An eclipse somewhere on Earth (0.99). */
+export interface EclipseEvent extends EventBase {
+  readonly kind: 'eclipse';
+  readonly eclipse: 'solar' | 'lunar';
+  readonly type: 'total' | 'annular' | 'hybrid' | 'partial' | 'penumbral';
+  /** The Sun's (solar) or Moon's (lunar) geocentric longitude at greatest eclipse. */
+  readonly longitude: Degrees;
+}
+
+export type SkyEvent = IngressEvent | StationEvent | DeclinationEvent | LatitudeEvent | DistanceEvent | EclipseEvent;
 
 export interface EventSearchOptions {
   readonly fromJd: number;

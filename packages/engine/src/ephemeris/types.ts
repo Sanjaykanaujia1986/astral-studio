@@ -23,7 +23,15 @@ export type Body =
   | 'southNode'
   | 'meanSouthNode'
   | 'chiron'
-  | 'lilith';
+  | 'lilith'
+  // 0.99: the four main asteroids, Pholus and the osculating (true) apogee.
+  // All come from seas_18.se1, which is already bundled for Chiron.
+  | 'ceres'
+  | 'pallas'
+  | 'juno'
+  | 'vesta'
+  | 'pholus'
+  | 'trueLilith';
 
 export const ALL_BODIES: readonly Body[] = [
   'sun', 'moon', 'mercury', 'venus', 'mars', 'jupiter', 'saturn',
@@ -58,6 +66,15 @@ export const NODE_BODIES: Readonly<Record<NodeType, readonly [north: Body, south
  * The classical seven plus the modern outers — the default chart set.
  * Nodes and Chiron are opt-in because not every tradition uses them.
  */
+/**
+ * Extra points a search can include: the four main asteroids, Pholus and the
+ * true (osculating) Black Moon. Not in ALL_BODIES, so no chart, wheel or
+ * Vedic table changes; searches and lists offer them by choice.
+ */
+export const EXTRA_BODIES: readonly Body[] = [
+  'ceres', 'pallas', 'juno', 'vesta', 'pholus', 'trueLilith',
+];
+
 export const DEFAULT_BODIES: readonly Body[] = [
   'sun', 'moon', 'mercury', 'venus', 'mars', 'jupiter', 'saturn',
   'uranus', 'neptune', 'pluto', 'trueNode', 'southNode',

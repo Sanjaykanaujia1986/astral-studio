@@ -232,6 +232,7 @@ if (bundle) {
     ['signals: bars judged over their span, earlier tests kept in the family (0.96)', 'judge-by'],
     ['backtest: costs shown, calendar annualising, parts, slid-signal rank (0.97)', 'backtest-rotation'],
     ['full-system review: one zodiac per chart, sign-in fixes (0.98)', 'ingress-zodiac'],
+    ['SE_Cycles methods: asteroids, harmonics, progressed hits, eclipses (0.99)', 'progressed-hits'],
     // AGPL §13: the source offer must reach the served bundle, not just the repo.
     ['licence notice', 'Affero'],
   ]) {

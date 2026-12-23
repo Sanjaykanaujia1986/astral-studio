@@ -18,13 +18,19 @@ export type AspectName =
   | 'semisquare'
   | 'sesquiquadrate'
   | 'quintile'
-  | 'biquintile';
+  | 'biquintile'
+  // 0.99: harmonic aspects used in cycle work (10th, 9th, 7th, 10th and 24th harmonics).
+  | 'decile'
+  | 'novile'
+  | 'septile'
+  | 'tridecile'
+  | 'quindecile';
 
 export interface AspectDefinition {
   readonly name: AspectName;
   /** Exact separation the aspect represents, in [0, 180]. */
   readonly angle: Degrees;
-  readonly family: 'major' | 'minor';
+  readonly family: 'major' | 'minor' | 'harmonic';
   /**
    * True when the aspect is its own mirror image, so it can only form one way.
    * Conjunction (0) and opposition (180) are symmetric; every other aspect can
@@ -45,15 +51,34 @@ export const ASPECT_DEFINITIONS: Readonly<Record<AspectName, AspectDefinition>> 
   sesquiquadrate: { name: 'sesquiquadrate', angle: 135, family: 'minor', symmetric: false },
   quintile:       { name: 'quintile',       angle: 72,  family: 'minor', symmetric: false },
   biquintile:     { name: 'biquintile',     angle: 144, family: 'minor', symmetric: false },
+  decile:         { name: 'decile',         angle: 36,  family: 'harmonic', symmetric: false },
+  novile:         { name: 'novile',         angle: 40,  family: 'harmonic', symmetric: false },
+  // 360/7, not the 51.43 a table rounds it to: 0.0029° is about 4 minutes of a Moon aspect.
+  septile:        { name: 'septile',        angle: 360 / 7, family: 'harmonic', symmetric: false },
+  tridecile:      { name: 'tridecile',      angle: 108, family: 'harmonic', symmetric: false },
+  quindecile:     { name: 'quindecile',     angle: 165, family: 'harmonic', symmetric: false },
 };
 
 export const MAJOR_ASPECTS: readonly AspectName[] = [
   'conjunction', 'opposition', 'trine', 'square', 'sextile',
 ];
 
-export const ALL_ASPECTS: readonly AspectName[] = Object.keys(
-  ASPECT_DEFINITIONS,
-) as AspectName[];
+/**
+ * The eleven classical aspects. Charts are cast with these, so the harmonic
+ * aspects added in 0.99 change no chart's aspect grid.
+ */
+export const ALL_ASPECTS: readonly AspectName[] = [
+  'conjunction', 'opposition', 'trine', 'square', 'sextile',
+  'quincunx', 'semisextile', 'semisquare', 'sesquiquadrate', 'quintile', 'biquintile',
+];
+
+/** Harmonic aspects, which searches offer as a choice (0.99). */
+export const HARMONIC_ASPECTS: readonly AspectName[] = [
+  'decile', 'novile', 'septile', 'tridecile', 'quindecile',
+];
+
+/** Every aspect the engine knows. */
+export const EVERY_ASPECT: readonly AspectName[] = [...ALL_ASPECTS, ...HARMONIC_ASPECTS];
 
 /**
  * An orb profile.
@@ -81,6 +106,7 @@ export const STANDARD_ORBS: OrbProfile = {
     conjunction: 8, opposition: 8, trine: 7, square: 7, sextile: 5,
     quincunx: 3, semisextile: 2, semisquare: 2, sesquiquadrate: 2,
     quintile: 1.5, biquintile: 1.5,
+    decile: 1, novile: 1, septile: 1, tridecile: 1, quindecile: 1.5,
   },
   bodyMultipliers: { sun: 1.25, moon: 1.25 },
 };
@@ -93,6 +119,7 @@ export const TIGHT_ORBS: OrbProfile = {
     conjunction: 5, opposition: 5, trine: 4, square: 4, sextile: 3,
     quincunx: 2, semisextile: 1, semisquare: 1, sesquiquadrate: 1,
     quintile: 1, biquintile: 1,
+    decile: 0.5, novile: 0.5, septile: 0.5, tridecile: 0.5, quindecile: 1,
   },
 };
 
@@ -104,6 +131,7 @@ export const WIDE_ORBS: OrbProfile = {
     conjunction: 10, opposition: 10, trine: 9, square: 9, sextile: 6,
     quincunx: 4, semisextile: 3, semisquare: 3, sesquiquadrate: 3,
     quintile: 2, biquintile: 2,
+    decile: 1.5, novile: 1.5, septile: 1.5, tridecile: 1.5, quindecile: 2,
   },
   bodyMultipliers: { sun: 1.3, moon: 1.3 },
 };

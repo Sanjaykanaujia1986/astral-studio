@@ -33,6 +33,7 @@ export const DIARY_ASPECTS: readonly AspectName[] = [
 export const ASPECT_DEGREES: Readonly<Record<AspectName, number>> = {
   conjunction: 0, semisextile: 30, semisquare: 45, sextile: 60, quintile: 72, square: 90, trine: 120,
   sesquiquadrate: 135, biquintile: 144, quincunx: 150, opposition: 180,
+  decile: 36, novile: 40, septile: 360 / 7, tridecile: 108, quindecile: 165,
 };
 
 const PLANETS: readonly Body[] = ['sun', 'moon', 'mercury', 'venus', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune', 'pluto'];

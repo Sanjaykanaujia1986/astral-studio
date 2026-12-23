@@ -171,4 +171,9 @@ export const ASPECT_CLASSES: Readonly<Record<AspectName, AspectClass>> = {
   sesquiquadrate: 'minor',
   quintile: 'minor',
   biquintile: 'minor',
+  decile: 'minor',
+  novile: 'minor',
+  septile: 'minor',
+  tridecile: 'minor',
+  quindecile: 'minor',
 };

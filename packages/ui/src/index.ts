@@ -22,7 +22,7 @@ export { PlanetTable, type PlanetTableProps } from './tables/PlanetTable.js';
 export { SignPosition, type SignPositionProps } from './tables/SignPosition.js';
 export { HouseTable, type HouseTableProps } from './tables/HouseTable.js';
 export { AspectTable, type AspectTableProps } from './tables/AspectTable.js';
-export { TransitTable, type TransitTableProps } from './tables/TransitTable.js';
+export { TransitTable, perDegreeLabel, type TransitTableProps } from './tables/TransitTable.js';
 export {
   splitForDisplay, formatLongitude, formatAngle, formatSignedDegrees,
   formatSpeed, formatOffset, formatHouse,

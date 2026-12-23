@@ -62,6 +62,12 @@ export const APPROXIMATE_RETURN_DAYS: Readonly<Record<Body, number>> = {
   meanSouthNode: 6798,
   chiron: 18_500,
   lilith: 3232,
+  trueLilith: 3232,
+  ceres: 1681.6,
+  pallas: 1686,
+  juno: 1594,
+  vesta: 1325.8,
+  pholus: 33_600,
 };
 
 /** Scan step per body when hunting the crossing, in days. */
@@ -82,6 +88,13 @@ const SEARCH_STEP: Readonly<Record<Body, number>> = {
   meanSouthNode: 1,
   chiron: 2,
   lilith: 1,
+  // The osculating apogee swings back and forth by up to ~30° within a month.
+  trueLilith: 0.2,
+  ceres: 1,
+  pallas: 1,
+  juno: 1,
+  vesta: 1,
+  pholus: 2,
 };
 
 export interface ReturnChart {

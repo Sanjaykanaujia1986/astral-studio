@@ -41,6 +41,12 @@ export const BODY_GLYPHS: Readonly<Record<Body, Glyph>> = {
   meanSouthNode: { symbol: '☋', abbreviation: 'mSN', label: 'Mean South Node' },
   chiron:    { symbol: '⚷', abbreviation: 'Ch', label: 'Chiron' },
   lilith:    { symbol: '⚸', abbreviation: 'Li', label: 'Lilith' },
+  trueLilith: { symbol: '⚸', abbreviation: 'tLi', label: 'True Lilith' },
+  ceres:     { symbol: '⚳', abbreviation: 'Ce', label: 'Ceres' },
+  pallas:    { symbol: '⚴', abbreviation: 'Pa', label: 'Pallas' },
+  juno:      { symbol: '⚵', abbreviation: 'Jn', label: 'Juno' },
+  vesta:     { symbol: '⚶', abbreviation: 'Vs', label: 'Vesta' },
+  pholus:    { symbol: 'Ph', abbreviation: 'Ph', label: 'Pholus' },
 };
 
 export const SIGN_GLYPHS: Readonly<Record<SignName, Glyph>> = {
@@ -70,4 +76,9 @@ export const ASPECT_GLYPHS: Readonly<Record<AspectName, Glyph>> = {
   sesquiquadrate: { symbol: '⚼', abbreviation: 'sqq', label: 'Sesquiquadrate' },
   quintile:       { symbol: 'Q',      abbreviation: 'qui', label: 'Quintile' },
   biquintile:     { symbol: 'bQ',     abbreviation: 'bqu', label: 'Bi-quintile' },
+  decile:         { symbol: 'D',      abbreviation: 'dec', label: 'Decile' },
+  novile:         { symbol: 'N',      abbreviation: 'nov', label: 'Novile' },
+  septile:        { symbol: 'S',      abbreviation: 'sep', label: 'Septile' },
+  tridecile:      { symbol: 'tD',     abbreviation: 'tdc', label: 'Tridecile' },
+  quindecile:     { symbol: 'Qd',     abbreviation: 'qdc', label: 'Quindecile' },
 };

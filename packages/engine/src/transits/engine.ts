@@ -24,7 +24,7 @@
 import { aspectError } from '../aspects/engine.js';
 import { findCrossings } from '../aspects/crossing.js';
 import { ASPECT_DEFINITIONS, type AspectName } from '../aspects/definitions.js';
-import type { EphemerisProvider } from '../ephemeris/provider.js';
+import type { CalcOptions, EphemerisProvider } from '../ephemeris/provider.js';
 import type { Body, ZodiacMode } from '../ephemeris/types.js';
 import { julianDayToIsoUtc } from '../time/julian.js';
 import {
@@ -49,7 +49,7 @@ function sampleTrack(
   fromJd: number,
   toJd: number,
   stepDays: number,
-  zodiac: ZodiacMode | undefined,
+  calcOptions: CalcOptions,
 ): BodyTrack {
   const jds: number[] = [];
   const longitudes: number[] = [];
@@ -57,7 +57,7 @@ function sampleTrack(
 
   for (let jd = fromJd; jd <= toJd + stepDays * 0.5; jd += stepDays) {
     const clamped = Math.min(jd, toJd);
-    const position = provider.calc(clamped, body, zodiac ? { zodiac } : {});
+    const position = provider.calc(clamped, body, calcOptions);
     jds.push(clamped);
     longitudes.push(position.longitude);
     speeds.push(position.longitudeSpeed);
@@ -91,7 +91,7 @@ export function findTransitHits(
 
   for (const body of transitBodies) {
     const step = options.stepDays ?? DEFAULT_STEP_DAYS[body];
-    const track = sampleTrack(provider, body, fromJd, toJd, step, options.zodiac);
+    const track = sampleTrack(provider, body, fromJd, toJd, step, options.zodiac ? { zodiac: options.zodiac } : {});
 
     for (const target of targets) {
       for (const aspect of aspects) {
@@ -138,6 +138,11 @@ export interface AspectarianOptions {
   readonly stepDays?: number;
   readonly detectTangencies?: boolean;
   readonly zodiac?: ZodiacMode;
+  /**
+   * Seen from the Sun instead of the Earth (0.99). The Sun, Moon, nodes and
+   * Black Moons have no heliocentric place and are refused by the provider.
+   */
+  readonly frame?: 'geocentric' | 'heliocentric';
   /** Pairs to skip; defaults to the node axis, which is a definition. */
   readonly excludePairs?: readonly (readonly [Body, Body])[];
 }
@@ -169,12 +174,16 @@ export function buildAspectarian(
 
   const events: AspectEvent[] = [];
   const trackCache = new Map<string, BodyTrack>();
+  const calcOptions: CalcOptions = {
+    ...(options.zodiac ? { zodiac: options.zodiac } : {}),
+    ...(options.frame === 'heliocentric' ? { frame: 'heliocentric' as const } : {}),
+  };
 
   const trackFor = (body: Body, step: number): BodyTrack => {
     const key = `${body}@${step}`;
     let track = trackCache.get(key);
     if (!track) {
-      track = sampleTrack(provider, body, fromJd, toJd, step, options.zodiac);
+      track = sampleTrack(provider, body, fromJd, toJd, step, calcOptions);
       trackCache.set(key, track);
     }
     return track;
@@ -196,7 +205,7 @@ export function buildAspectarian(
         const values = trackA.longitudes.map((lonA, index) =>
           aspectError(lonA, trackB.longitudes[index]!, angle),
         );
-        const zodiacOption = options.zodiac ? { zodiac: options.zodiac } : {};
+        const zodiacOption = calcOptions;
         const f = (jd: number) =>
           aspectError(
             provider.calc(jd, a, zodiacOption).longitude,

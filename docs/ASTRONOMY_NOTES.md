@@ -549,3 +549,48 @@ export.
 
 Since 0.43 the fallback is read from SE's returned flag, not inferred from
 the date range (§ 2).
+
+## 14. Methods from SE_Cycles (0.99)
+
+SE_Cycles 5.54 (Allen Edwall, AstroWin; a Windows aspectarian on Swiss
+Ephemeris) was examined from its installer and help text only: nothing was
+run, and none of its code, text or data was copied. Its methods that Astro
+lacked were implemented independently, each held to published facts by a test
+(`packages/engine/test/integration/extras.test.ts`, `apps/web/test/seCyclesMethods.test.tsx`).
+
+- **Bodies.** Ceres, Pallas, Juno, Vesta, Pholus and the true (osculating)
+  Black Moon (`EXTRA_BODIES`), all from the bundled `seas_18.se1`. They are not
+  in `ALL_BODIES`, so charts, wheels and Vedic tables are unchanged; searches
+  offer them by choice. Tested by each asteroid's distance from the Sun staying
+  between its perihelion and aphelion (q = a(1 − e), Q = a(1 + e)). Heliocentric
+  positions refuse the true Black Moon, as they refuse the mean one.
+- **Harmonic aspects.** Decile 36°, novile 40°, septile 360/7° (not the rounded
+  51.43°), tridecile 108°, quindecile 165° (`HARMONIC_ASPECTS`). `ALL_ASPECTS`
+  is now an explicit list of the eleven classical aspects, so chart aspect grids
+  are unchanged.
+- **Progressed-to-natal aspects** (`findProgressedHits`). Secondary progression
+  maps real time t to ephemeris time natal + (t − natal)/year, which is linear,
+  so the ordinary transit search runs on the ephemeris timeline and each root is
+  scaled back. Speeds are degrees per year of life. Tested against the
+  progressed chart of each hit's date (error < 0.0001°).
+- **Speed and time per degree.** Each transit hit shows its speed and 1/|speed|
+  (hours, days or years); near a station the figure is a dash.
+- **Targets.** A chosen zodiac degree (`degreeTarget`) and thirteen fixed stars
+  (`FIXED_STARS`, from the bundled `sefstars.txt` via `swe_fixstar2_ut`). A star
+  is placed once, at the middle of the search window, in the chart's zodiac:
+  precession is about 50″ a year, under 1′ over two years.
+- **Sky events.** Ecliptic latitude (crossings north and south, farthest north
+  and south), distance extremes (perihelion/aphelion heliocentrically,
+  perigee/apogee geocentrically) as zeros of the provider's latitude and
+  distance speeds solved with Brent's method, and eclipses anywhere on Earth
+  (`swe_sol_eclipse_when_glob`, `swe_lun_eclipse_when`). Tested on the four
+  eclipses of 2024 (8 April total at 18:17 UT within 3 minutes) and Mars's
+  687-day perihelion cycle at 1.381 AU.
+- **Heliocentric aspectarian.** `buildAspectarian` takes `frame: 'heliocentric'`;
+  the Sun, Moon, nodes and Black Moons are left out. Tested on the 2020 great
+  conjunction, which from the Sun happens once.
+- **CSV.** Transits, progressed aspects, the aspectarian and sky events download
+  as UTF-8 CSV with a byte-order mark; times are UTC ISO.
+
+Not taken: the named trans-Neptunian objects, which need separate Astrodienst
+files, and SE_Cycles' Earth as a heliocentric body.

@@ -15,23 +15,34 @@ import {
   findIngresses,
   findStations,
   findDeclinationEvents,
+  findLatitudeEvents,
+  findDistanceEvents,
+  findEclipses,
+  EXTRA_BODIES,
   julianDay,
   NoStationsError,
   type Body,
   type DeclinationEvent,
+  type DistanceEvent,
+  type EclipseEvent,
   type IngressEvent,
+  type LatitudeEvent,
   type SkyEvent,
   type StationEvent,
   type ZodiacMode,
 } from '@astro/engine';
-import { BodyGlyph } from '@astro/ui';
+import { BodyGlyph, formatLongitude, splitForDisplay } from '@astro/ui';
 import { useTranslator } from '@astro/i18n';
 import { getProvider } from '../lib/engine.js';
 import { useChartStore } from '../state/chart.js';
+import { CsvButton } from './CsvButton.js';
 
-type Kind = 'ingress' | 'station' | 'declination';
+type Kind = 'ingress' | 'station' | 'declination' | 'latitude' | 'distance' | 'eclipse';
 
-const KINDS: readonly Kind[] = ['ingress', 'station', 'declination'];
+const KINDS: readonly Kind[] = ['ingress', 'station', 'declination', 'latitude', 'distance', 'eclipse'];
+
+/** Searches whose result names a zodiac position, so the zodiac select applies. */
+const ZODIAC_KINDS: ReadonlySet<Kind> = new Set(['ingress', 'latitude', 'eclipse']);
 
 /**
  * Zodiacs a sign ingress can be read in. A sidereal sign starts about 24°
@@ -58,12 +69,23 @@ function choiceOf(zodiac: ZodiacMode | undefined): ZodiacChoice {
  * a half days, so a year of lunar ingresses is 160 rows that bury everything
  * else. It is absent from stations because it never stations.
  */
+// 0.99: Chiron, the asteroids and Pholus ingress, station and change latitude too.
+const MINOR_BODIES: readonly Body[] = ['chiron', ...EXTRA_BODIES.filter((b) => b !== 'trueLilith')];
 const INGRESS_BODIES: readonly Body[] = [
-  'sun', 'mercury', 'venus', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune', 'pluto',
+  'sun', 'mercury', 'venus', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune', 'pluto', ...MINOR_BODIES,
 ];
 const STATION_BODIES: readonly Body[] = [
-  'mercury', 'venus', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune', 'pluto',
+  'mercury', 'venus', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune', 'pluto', ...MINOR_BODIES,
 ];
+const LATITUDE_BODIES: readonly Body[] = [
+  'moon', 'mercury', 'venus', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune', 'pluto', ...MINOR_BODIES,
+];
+/** Perihelion and aphelion: bodies that orbit the Sun. */
+const SUN_DISTANCE_BODIES: readonly Body[] = [
+  'mercury', 'venus', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune', 'pluto', ...MINOR_BODIES,
+];
+/** Perigee and apogee: the Moon, and the Sun (the Earth's own perihelion and aphelion). */
+const EARTH_DISTANCE_BODIES: readonly Body[] = ['moon', 'sun', 'mercury', 'venus', 'mars', 'jupiter', 'saturn'];
 const DECLINATION_BODIES: readonly Body[] = [
   'sun', 'moon', 'mercury', 'venus', 'mars', 'jupiter', 'saturn',
 ];
@@ -99,6 +121,7 @@ export function SkyEventsPanel(): JSX.Element {
   const { t, n, d } = useTranslator();
 
   const [kind, setKind] = useState<Kind>('ingress');
+  const [distanceFrom, setDistanceFrom] = useState<'sun' | 'earth'>('sun');
   const chartZodiac = useChartStore((state) => state.chart?.settings.zodiac);
   const [picked, setPicked] = useState<ZodiacChoice | null>(null);
   // The stored chart is recast a moment after the page opens, so follow it
@@ -111,9 +134,11 @@ export function SkyEventsPanel(): JSX.Element {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const available = kind === 'ingress'
-    ? INGRESS_BODIES
-    : kind === 'station' ? STATION_BODIES : DECLINATION_BODIES;
+  const available = kind === 'ingress' ? INGRESS_BODIES
+    : kind === 'station' ? STATION_BODIES
+      : kind === 'latitude' ? LATITUDE_BODIES
+        : kind === 'distance' ? (distanceFrom === 'sun' ? SUN_DISTANCE_BODIES : EARTH_DISTANCE_BODIES)
+          : kind === 'eclipse' ? [] : DECLINATION_BODIES;
 
   // A body offered for one search may not exist in another: switching from
   // ingresses to stations must not leave the Sun selected and then fail.
@@ -124,7 +149,7 @@ export function SkyEventsPanel(): JSX.Element {
 
   const run = useCallback(async () => {
     const fromJd = jdFromIso(fromDate);
-    if (fromJd === null || chosen.length === 0) return;
+    if (fromJd === null || (chosen.length === 0 && kind !== 'eclipse')) return;
     const toJd = fromJd + months * 30.436875;
 
     setBusy(true);
@@ -139,6 +164,12 @@ export function SkyEventsPanel(): JSX.Element {
 
       if (kind === 'ingress') {
         setEvents(findIngresses(provider, { ...common, zodiac: zodiacOf(zodiac) }));
+      } else if (kind === 'latitude') {
+        setEvents(findLatitudeEvents(provider, { ...common, zodiac: zodiacOf(zodiac) }));
+      } else if (kind === 'distance') {
+        setEvents(findDistanceEvents(provider, { ...common, from: distanceFrom }));
+      } else if (kind === 'eclipse') {
+        setEvents(findEclipses(provider, { fromJd, toJd, zodiac: zodiacOf(zodiac) }));
       } else if (kind === 'station') {
         // Non-strict: the picker already excludes bodies that never station,
         // and a mixed list should not fail because of one of them.
@@ -160,7 +191,7 @@ export function SkyEventsPanel(): JSX.Element {
     } finally {
       setBusy(false);
     }
-  }, [kind, fromDate, months, chosen, zodiac, t]);
+  }, [kind, fromDate, months, chosen, zodiac, distanceFrom, t]);
 
   const toggle = (body: Body) => {
     setSelected((current) => (current.includes(body)
@@ -168,7 +199,30 @@ export function SkyEventsPanel(): JSX.Element {
       : [...current, body]));
   };
 
+  const position = (longitude: number): string => formatLongitude(longitude, {
+    precision: 'minute', signLabel: t(`sign.${splitForDisplay(longitude, 'minute').sign}`),
+  });
+  // The Moon is a quarter of a million miles away, not 0.0027 AU.
+  const distanceText = (au: number): string => (au < 0.01
+    ? t('skyEvents.distance.km', { value: n(Math.round(au * 149_597_870.7)) })
+    : t('skyEvents.distance.au', { value: n(au, { maximumFractionDigits: 4 }) }));
+
   const describe = (event: SkyEvent): string => {
+    if (event.kind === 'latitude') {
+      const e = event as LatitudeEvent;
+      return t(`skyEvents.latitude.${e.type}`, {
+        body: t(`body.${e.body}`), position: position(e.longitude),
+        latitude: n(Math.abs(e.latitude), { maximumFractionDigits: 2 }),
+      });
+    }
+    if (event.kind === 'distance') {
+      const e = event as DistanceEvent;
+      return t(`skyEvents.distance.${e.type}`, { body: t(`body.${e.body}`), distance: distanceText(e.distanceAu) });
+    }
+    if (event.kind === 'eclipse') {
+      const e = event as EclipseEvent;
+      return t(`skyEvents.eclipse.${e.eclipse}`, { type: t(`skyEvents.eclipseType.${e.type}`), position: position(e.longitude) });
+    }
     if (event.kind === 'ingress') {
       const e = event as IngressEvent;
       return t(e.retrograde ? 'skyEvents.ingress.back' : 'skyEvents.ingress.into', {
@@ -212,7 +266,23 @@ export function SkyEventsPanel(): JSX.Element {
           </select>
         </label>
 
-        {kind === 'ingress' ? (
+        {kind === 'distance' ? (
+          <label className={LABEL}>
+            <span className="block font-medium">{t('skyEvents.distance.from')}</span>
+            <select
+              data-part="distance-from"
+              className={`mt-1 ${FIELD}`}
+              style={fieldStyle}
+              value={distanceFrom}
+              onChange={(event) => { setDistanceFrom(event.target.value as 'sun' | 'earth'); setEvents(null); }}
+            >
+              <option value="sun">{t('skyEvents.distance.fromSun')}</option>
+              <option value="earth">{t('skyEvents.distance.fromEarth')}</option>
+            </select>
+          </label>
+        ) : null}
+
+        {ZODIAC_KINDS.has(kind) ? (
           <label className={LABEL}>
             <span className="block font-medium">{t('form.zodiac')}</span>
             <select
@@ -259,6 +329,7 @@ export function SkyEventsPanel(): JSX.Element {
         </label>
       </div>
 
+      {kind === 'eclipse' ? <p className="as-fineprint">{t('skyEvents.eclipse.note')}</p> : (
       <fieldset>
         <legend className="text-sm font-medium">{t('skyEvents.bodies')}</legend>
         <div className="mt-2 flex flex-wrap gap-x-4 gap-y-2">
@@ -276,13 +347,14 @@ export function SkyEventsPanel(): JSX.Element {
           ))}
         </div>
       </fieldset>
+      )}
 
       <div>
         <button
           type="button"
           className="as-button-primary"
           onClick={() => void run()}
-          disabled={busy || chosen.length === 0}
+          disabled={busy || (chosen.length === 0 && kind !== 'eclipse')}
         >
           {busy ? t('skyEvents.searching') : t('skyEvents.search')}
         </button>
@@ -319,7 +391,14 @@ export function SkyEventsPanel(): JSX.Element {
               </tbody>
             </table>
           </div>
-          <p className="as-fineprint">{t('skyEvents.count', { count: n(events.length) })}</p>
+          <div className="flex flex-wrap items-center gap-3">
+            <p className="as-fineprint">{t('skyEvents.count', { count: n(events.length) })}</p>
+            <CsvButton
+              fileName={`sky-events-${kind}-${fromDate}.csv`}
+              columns={[{ key: 'utc', label: t('transit.column.date') }, { key: 'event', label: t('skyEvents.column.event') }]}
+              rows={events.map((event) => ({ utc: event.utcIso, event: describe(event) }))}
+            />
+          </div>
         </>
       )}
 

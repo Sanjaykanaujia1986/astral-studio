@@ -15,7 +15,7 @@
  */
 import { useMemo, useRef, useState, type JSX } from 'react';
 import {
-  julianDay, ALL_ASPECTS, ASPECT_DEFINITIONS, ORB_PROFILES, NODE_BODIES, maxOrbFor, orbStrength, separation, aspectStateAt,
+  julianDay, EVERY_ASPECT, EXTRA_BODIES, ASPECT_DEFINITIONS, ORB_PROFILES, NODE_BODIES, maxOrbFor, orbStrength, separation, aspectStateAt,
   type AspectName, type Body, type AspectWindow, type WindowSide, type WindowSearchOptions, type NodeType, type AspectState,
 } from '@astro/engine';
 import { useTranslator, type MessageKey } from '@astro/i18n';
@@ -54,8 +54,11 @@ export function AspectWindowsPanel(): JSX.Element {
   const generation = useRef(0);
   const profile = ORB_PROFILES.find((p) => p.id === profileId)!;
   const [rahu, ketu] = NODE_BODIES[nodeType];
-  const choices: readonly Body[] = [...PLANETS, rahu, ketu];
+  // Chiron, the asteroids, Pholus and the true Black Moon too (0.99).
+  const choices: readonly Body[] = [...PLANETS, rahu, ketu, 'chiron', ...EXTRA_BODIES];
   const natalOf = (b: Body): number | undefined => chart?.bodies.find((x) => x.position.body === b)?.position.longitude;
+  // A natal side offers only what the chart has: a chart is cast without the asteroids.
+  const choicesB: readonly Body[] = mode === 'transit-transit' ? choices : choices.filter((b) => natalOf(b) !== undefined);
   const sideName = (s: WindowSide): string => (s.role === 'transit' ? t(`body.${s.body}` as MessageKey) : `${t('aw.natal')} ${t(`body.${s.id}` as MessageKey)}`);
 
   const jobs = useMemo<WindowSearchOptions[]>(() => {
@@ -168,11 +171,11 @@ export function AspectWindowsPanel(): JSX.Element {
       </fieldset>
       {mode !== 'natal-natal' ? (
         <fieldset className="text-sm"><legend className="text-xs as-text-muted">{mode === 'transit-natal' ? t('aw.natalPoints') : t('aw.bodiesB')}</legend>
-          <div className="flex flex-wrap gap-x-3 gap-y-1">{choices.map((b) => <label key={b} className="flex items-center gap-1 min-h-[32px]"><input type="checkbox" checked={bodiesB.includes(b)} onChange={() => toggle(bodiesB, b, setBodiesB)} />{t(`body.${b}` as MessageKey)}</label>)}</div>
+          <div className="flex flex-wrap gap-x-3 gap-y-1">{choicesB.map((b) => <label key={b} className="flex items-center gap-1 min-h-[32px]"><input type="checkbox" checked={bodiesB.includes(b)} onChange={() => toggle(bodiesB, b, setBodiesB)} />{t(`body.${b}` as MessageKey)}</label>)}</div>
         </fieldset>
       ) : null}
       <fieldset className="text-sm"><legend className="text-xs as-text-muted">{t('aw.aspects')}</legend>
-        <div className="flex flex-wrap gap-x-3 gap-y-1">{ALL_ASPECTS.map((a) => <label key={a} className="flex items-center gap-1 min-h-[32px]"><input type="checkbox" checked={aspects.includes(a)} onChange={() => toggle(aspects, a, setAspects)} />{t(`aspect.${a}` as MessageKey)} ({ASPECT_DEFINITIONS[a].angle}°)</label>)}</div>
+        <div className="flex flex-wrap gap-x-3 gap-y-1">{EVERY_ASPECT.map((a) => <label key={a} className="flex items-center gap-1 min-h-[32px]"><input type="checkbox" checked={aspects.includes(a)} onChange={() => toggle(aspects, a, setAspects)} />{t(`aspect.${a}` as MessageKey)} ({Number(ASPECT_DEFINITIONS[a].angle.toFixed(2))}°)</label>)}</div>
       </fieldset>
       <div className="flex flex-wrap items-center gap-2">
         <button type="button" className={PRIMARY} disabled={status === 'running' || aspects.length === 0 || (mode !== 'transit-transit' && !chart) || from > to} onClick={() => void calculate()}>{t('fa.calculate')}</button>

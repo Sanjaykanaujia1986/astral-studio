@@ -23,6 +23,8 @@ import {
   fromJulianDay,
   MAJOR_ASPECTS,
   ALL_ASPECTS,
+  HARMONIC_ASPECTS,
+  EXTRA_BODIES,
   type AspectEvent,
   type Body,
 } from '@astro/engine';
@@ -37,11 +39,15 @@ import {
   type PeriodKind,
 } from '@astro/ui';
 import { searchAspectarian } from '../lib/search.js';
+import { CsvButton } from './CsvButton.js';
 import { useChartTheme } from '../lib/chart-theme.js';
 
 const CORE_BODIES: readonly Body[] = [
   'sun', 'mercury', 'venus', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune', 'pluto',
 ];
+
+/** No heliocentric place: the Sun is the origin, the Moon and nodes belong to the Earth. */
+const NOT_HELIOCENTRIC: ReadonlySet<Body> = new Set(['sun', 'moon', 'trueNode', 'meanNode', 'southNode', 'meanSouthNode', 'lilith', 'trueLilith']);
 
 const PERIODS: readonly PeriodKind[] = ['day', 'week', 'month', 'year'];
 
@@ -66,6 +72,10 @@ export function AspectarianPanel(): JSX.Element {
   const [anchor, setAnchor] = useState(() => new Date());
   const [includeMoon, setIncludeMoon] = useState(false);
   const [majorsOnly, setMajorsOnly] = useState(true);
+  // 0.99: harmonic aspects, Chiron and the asteroids, and the view from the Sun.
+  const [harmonics, setHarmonics] = useState(false);
+  const [extras, setExtras] = useState(false);
+  const [helio, setHelio] = useState(false);
   const [events, setEvents] = useState<readonly AspectEvent[]>([]);
   const [busy, setBusy] = useState(false);
   const [selectedDay, setSelectedDay] = useState<string | undefined>(undefined);
@@ -82,10 +92,10 @@ export function AspectarianPanel(): JSX.Element {
     setIncludeMoon(period === 'day' || period === 'week');
   }, [period]);
 
-  const bodies = useMemo<readonly Body[]>(
-    () => (includeMoon ? (['moon', ...CORE_BODIES] as Body[]) : CORE_BODIES),
-    [includeMoon],
-  );
+  const bodies = useMemo<readonly Body[]>(() => {
+    const list: Body[] = [...(includeMoon ? (['moon'] as Body[]) : []), ...CORE_BODIES, ...(extras ? (['chiron', ...EXTRA_BODIES] as Body[]) : [])];
+    return helio ? list.filter((b) => !NOT_HELIOCENTRIC.has(b)) : list;
+  }, [includeMoon, extras, helio]);
 
   useEffect(() => {
     let cancelled = false;
@@ -106,7 +116,8 @@ export function AspectarianPanel(): JSX.Element {
             fromJd: jdFromMs(range.fromMs),
             toJd: jdFromMs(range.toMs),
             bodies,
-            aspects: majorsOnly ? MAJOR_ASPECTS : ALL_ASPECTS,
+            aspects: [...(majorsOnly ? MAJOR_ASPECTS : ALL_ASPECTS), ...(harmonics ? HARMONIC_ASPECTS : [])],
+            ...(helio ? { frame: 'heliocentric' as const } : {}),
           });
           if (!cancelled) setEvents(found);
         } catch (cause) {
@@ -122,7 +133,7 @@ export function AspectarianPanel(): JSX.Element {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [range.fromMs, range.toMs, bodies, majorsOnly]);
+  }, [range.fromMs, range.toMs, bodies, majorsOnly, harmonics, helio]);
 
   const visibleEvents = useMemo(
     () =>
@@ -201,7 +212,30 @@ export function AspectarianPanel(): JSX.Element {
           />
           {t('aspectarian.filter.majorsOnly')}
         </label>
+        <label className="flex items-center gap-2">
+          <input type="checkbox" checked={harmonics} onChange={(e) => setHarmonics(e.target.checked)} data-part="aspectarian-harmonics" />
+          {t('transit.aspects.harmonicShort')}
+        </label>
+        <label className="flex items-center gap-2">
+          <input type="checkbox" checked={extras} onChange={(e) => setExtras(e.target.checked)} />
+          {t('transit.extraBodies')}
+        </label>
+        <label className="flex items-center gap-2">
+          <input type="checkbox" checked={helio} onChange={(e) => setHelio(e.target.checked)} data-part="aspectarian-helio" />
+          {t('aspectarian.heliocentric')}
+        </label>
+        <CsvButton
+          fileName={`aspectarian-${new Date(range.fromMs).toISOString().slice(0, 10)}${helio ? '-helio' : ''}.csv`}
+          columns={[
+            { key: 'utc', label: t('transit.column.date') }, { key: 'a', label: 'A' }, { key: 'aspect', label: t('table.column.aspect') },
+            { key: 'b', label: 'B' }, { key: 'relativeSpeed', label: t('transit.column.speed') },
+          ]}
+          rows={visibleEvents.map((e) => ({
+            utc: e.exactUtcIso, a: t(`body.${e.bodyA}`), aspect: t(`aspect.${e.aspect}`), b: t(`body.${e.bodyB}`), relativeSpeed: e.relativeSpeed,
+          }))}
+        />
       </div>
+      {helio ? <p className="px-3 text-xs as-text-muted">{t('aspectarian.heliocentric.note')}</p> : null}
 
       {period === 'month' ? (
         <EventCalendar

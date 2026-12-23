@@ -37,7 +37,7 @@ export {
 
 // Ephemeris
 export {
-  ALL_BODIES, DEFAULT_BODIES, NODE_BODIES, HOUSE_SYSTEMS, POLAR_UNSAFE_SYSTEMS, AYANAMSHAS, TROPICAL,
+  ALL_BODIES, DEFAULT_BODIES, EXTRA_BODIES, NODE_BODIES, HOUSE_SYSTEMS, POLAR_UNSAFE_SYSTEMS, AYANAMSHAS, TROPICAL,
   type Ayanamsha, type Body, type BodyPosition, type EphemerisSource, type NodeType,
   type EquatorialPosition, type HouseCusps, type HouseSystem, type ZodiacMode,
 } from './ephemeris/types.js';
@@ -49,6 +49,7 @@ export {
   type CalcOptions, type EphemerisProvider, type HouseOptions,
   type ReferenceFrame, type Observer,
   type RiseEvent, type RisePlace,
+  type Eclipse, type EclipseKind, type StarPosition,
 } from './ephemeris/provider.js';
 export { SwissEphWasmProvider } from './ephemeris/swisseph-wasm-provider.js';
 
@@ -60,7 +61,7 @@ export {
 
 // Aspects
 export {
-  ASPECT_DEFINITIONS, ALL_ASPECTS, MAJOR_ASPECTS, ORB_PROFILES,
+  ASPECT_DEFINITIONS, ALL_ASPECTS, HARMONIC_ASPECTS, EVERY_ASPECT, MAJOR_ASPECTS, ORB_PROFILES,
   STANDARD_ORBS, TIGHT_ORBS, WIDE_ORBS, maxOrbFor,
   type AspectDefinition, type AspectName, type OrbProfile,
 } from './aspects/definitions.js';
@@ -97,6 +98,12 @@ export {
   type AspectarianOptions, type TransitOptions,
 } from './transits/engine.js';
 export {
+  findProgressedHits, type ProgressedHit, type ProgressedSearchOptions,
+} from './transits/progressed.js';
+export {
+  FIXED_STARS, fixedStarTargets, degreeTarget, type FixedStarName,
+} from './transits/stars.js';
+export {
   DEFAULT_STEP_DAYS,
   type AspectEvent, type CrossingDirection, type TransitHit,
   type TransitSearchOptions, type TransitTarget,
@@ -129,12 +136,14 @@ export {
 // Sky events: things the sky does on its own, not aspects to a fixed target.
 export { findIngresses, signIndexOf, type IngressOptions } from './events/ingress.js';
 export { findStations, NoStationsError, type StationOptions } from './events/station.js';
+export { findLatitudeEvents, findDistanceEvents, findEclipses } from './events/orbit.js';
 export {
   findDeclinationEvents, NoDeclinationError, type DeclinationOptions,
 } from './events/declination.js';
 export type {
   DeclinationEvent, DeclinationEventType, EventKind, EventSearchOptions,
   IngressEvent, SkyEvent, StationDirection, StationEvent,
+  LatitudeEvent, DistanceEvent, EclipseEvent,
 } from './events/types.js';
 
 // Synastry

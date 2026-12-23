@@ -113,6 +113,30 @@ export interface CalcOptions {
   readonly observer?: Observer;
 }
 
+/** A fixed star's ecliptic place (0.99). */
+export interface StarPosition {
+  /** The catalogue's own name for the star, e.g. "Regulus,alLeo". */
+  readonly catalogueName: string;
+  readonly longitude: Degrees;
+  readonly latitude: Degrees;
+  /** Degrees per day: precession, about 0.000038 (50" a year). */
+  readonly longitudeSpeed: number;
+}
+
+export type EclipseKind = 'solar' | 'lunar';
+
+/** One eclipse, as Swiss Ephemeris finds it anywhere on Earth (0.99). */
+export interface Eclipse {
+  readonly kind: EclipseKind;
+  /** total, annular, hybrid (annular-total), partial or penumbral. */
+  readonly type: 'total' | 'annular' | 'hybrid' | 'partial' | 'penumbral';
+  /** Moment of greatest eclipse, JD UT. */
+  readonly maximumJd: number;
+  /** First and last contact anywhere (solar) or of the partial/penumbral phase (lunar), when known. */
+  readonly beginJd?: number;
+  readonly endJd?: number;
+}
+
 export type RiseEvent = 'rise' | 'set';
 
 export interface RisePlace {
@@ -162,6 +186,10 @@ export interface EphemerisProvider {
   close(): void;
   /** Library version, for calculation records; optional so test doubles need not invent one. */
   ephemerisVersion?(): string;
+  /** A fixed star from the bundled catalogue; optional so test doubles need not carry one. */
+  fixedStar?(jdUT: number, name: string, options?: Pick<CalcOptions, 'zodiac'>): StarPosition;
+  /** The first eclipse of a kind after `jdUT`; optional for the same reason. */
+  nextEclipse?(jdUT: number, kind: EclipseKind): Eclipse | undefined;
 }
 
 /**

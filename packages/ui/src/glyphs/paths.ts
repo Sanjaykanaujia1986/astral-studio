@@ -141,6 +141,21 @@ export const BODY_PATHS: Readonly<Record<Body, GlyphPath>> = {
   lilith: {
     d: 'M14.4 2.8a5.6 5.6 0 1 0 0 10.8 6.6 6.6 0 0 1 0-10.8zM11.4 13.8v7.8M8.2 18.4h6.4',
   },
+  // The same Black Moon with its crescent filled: the osculating point, not the mean.
+  trueLilith: {
+    d: 'M11.4 13.8v7.8M8.2 18.4h6.4',
+    fill: 'M14.4 2.8a5.6 5.6 0 1 0 0 10.8 6.6 6.6 0 0 1 0-10.8z',
+  },
+  // A sickle on a cross.
+  ceres: { d: 'M7.8 4.2c2.6-1.8 7-.8 7.6 2.8.5 3-1.8 5.6-4.6 5.6H12v9.4M8.6 18.4h6.8' },
+  // A lozenge, the spearhead, on a cross.
+  pallas: { d: 'M12 2.8l4.2 5.2-4.2 5.2-4.2-5.2zM12 13.2V22M8.6 18.4h6.8' },
+  // A star on a cross.
+  juno: { d: 'M12 2.8v8.8M8.2 5l7.6 4.4M8.2 9.4 15.8 5M12 11.6V22M8.6 18.4h6.8' },
+  // The hearth with its flame.
+  vesta: { d: 'M4.8 10.4h14.4l-3.4 9.8H8.2z', fill: 'M12 2.6c-2.2 2.4-2.2 4.4 0 6 2.2-1.6 2.2-3.6 0-6z' },
+  // A small vessel: a ring, a stem and an open mouth above.
+  pholus: { d: `M8.6 3.4 12 7.6l3.4-4.2M12 7.6v6.2${circle(12, 17.6, 3.6)}` },
 };
 
 /**

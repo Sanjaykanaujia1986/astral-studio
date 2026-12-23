@@ -14,6 +14,7 @@ import { useEffect, useMemo, useState, type JSX } from 'react';
 import {
   findTransitHits,
   targetsFromChart,
+  degreeTarget,
   ALL_ASPECTS,
   type AspectName,
   type Body,
@@ -34,10 +35,12 @@ export interface AlertsPanelProps {
 }
 
 const TRANSIT_BODIES: readonly Body[] = [
-  'jupiter', 'saturn', 'uranus', 'neptune', 'pluto', 'mars',
+  'jupiter', 'saturn', 'uranus', 'neptune', 'pluto', 'mars', 'chiron',
 ];
 const ASPECTS: readonly AspectName[] = [
   'conjunction', 'opposition', 'square', 'trine', 'sextile',
+  // 0.99: the harmonic aspects too.
+  'decile', 'novile', 'septile', 'tridecile', 'quindecile',
 ];
 const TARGET_BODIES: readonly Body[] = [
   'sun', 'moon', 'mercury', 'venus', 'mars', 'jupiter', 'saturn',
@@ -68,6 +71,10 @@ export function AlertsPanel({
   const [aspect, setAspect] = useState<AspectName>('conjunction');
   const [targetBody, setTargetBody] = useState<string>('sun');
   const [orb, setOrb] = useState(1);
+  // 0.99: a chosen zodiac degree, in the chart's zodiac, as the target.
+  const [degree, setDegree] = useState('0');
+  const degreeValue = Number(degree);
+  const degreeValid = degree.trim() !== '' && Number.isFinite(degreeValue) && degreeValue >= 0 && degreeValue < 360;
 
   const [matches, setMatches] = useState<readonly Match[] | null>(null);
   const [failed, setFailed] = useState(false);
@@ -85,7 +92,9 @@ export function AlertsPanel({
 
         for (const alert of enabled) {
           const wanted = targetId(alert.target);
-          const target = targets.find((candidate) => candidate.id === wanted);
+          const target = alert.target.kind === 'degree'
+            ? degreeTarget(alert.target.longitude)
+            : targets.find((candidate) => candidate.id === wanted);
           if (!target) continue;   // a target this chart does not carry
 
           const hits = findTransitHits(provider, {
@@ -122,7 +131,9 @@ export function AlertsPanel({
 
   const chosenTarget = (): AlertTarget => (targetBody === 'asc' || targetBody === 'mc'
     ? { kind: 'angle', id: targetBody }
-    : { kind: 'natalBody', body: targetBody as Body });
+    : targetBody === 'degree'
+      ? { kind: 'degree', longitude: degreeValue }
+      : { kind: 'natalBody', body: targetBody as Body });
 
   return (
     <div className="flex flex-col gap-4">
@@ -173,7 +184,21 @@ export function AlertsPanel({
             ))}
             <option value="asc">{t('angle.asc')}</option>
             <option value="mc">{t('angle.mc')}</option>
+            <option value="degree">{t('alerts.target.degree')}</option>
           </select>
+          {targetBody === 'degree' ? (
+            <input
+              type="number" step={0.5} min={0} max={359.99}
+              data-part="alert-degree"
+              aria-label={t('alerts.target.degree')}
+              className={`mt-1 ${FIELD}`} style={fieldStyle}
+              value={degree}
+              onChange={(e) => setDegree(e.target.value)}
+            />
+          ) : null}
+          {targetBody === 'degree' ? (
+            <span className="mt-1 block text-xs" style={mutedStyle}>{t('transit.degree.hint')}</span>
+          ) : null}
         </label>
 
         <label className="text-sm">
@@ -193,6 +218,7 @@ export function AlertsPanel({
           <button
             type="button"
             className="as-button-primary"
+            disabled={targetBody === 'degree' && !degreeValid}
             onClick={() => add({
               transitBody, aspect, target: chosenTarget(), orb: Math.max(0.1, orb),
             })}

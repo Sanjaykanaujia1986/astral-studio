@@ -50,6 +50,12 @@ const SIDEREAL_PERIOD_DAYS: Readonly<Record<Body, number>> = {
   meanSouthNode: 6798.38,
   chiron: 18_500,
   lilith: 3232,
+  trueLilith: 3232,
+  ceres: 1681.6,
+  pallas: 1686,
+  juno: 1594,
+  vesta: 1325.8,
+  pholus: 33_600,
 };
 
 /**
