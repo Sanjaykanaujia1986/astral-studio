@@ -586,7 +586,15 @@ lacked were implemented independently, each held to published facts by a test
   whole: the full retrograde shadow measured 1900–2100 is at most Mercury 58
   days, Venus 112, Mars 215, Jupiter 301, Saturn 337, Uranus 370, Neptune 385,
   Pluto 412, Chiron 387, Pholus 423 (spans used carry a margin). Pairs with
-  the Moon, and heliocentric pairs, never reverse. Tested against the
+  the Moon or the Sun, and heliocentric pairs, never loop; nor do two of the
+  Sun, Mercury and Venus (0.100.2), whose separation only swings to and fro, so
+  that every conjunction reverses the last (superior and inferior
+  conjunctions are separate events). A pair's span is the faster body's, plus
+  a fifth. Edge windows are searched only when the rate of separation changes
+  sign between the window and the nearest hit (checked on a fixed 4-day grid;
+  the shortest reversal, Mercury's retrograde, lasts about three weeks), and
+  their samples are shared by every aspect and target. Progressions count no
+  pass before birth (`passesFromJd`). Tested against the
   progressed chart of each hit's date (error < 0.0001°).
 - **Cycles desk** (0.100, `desk/desk.ts`, `runDesk`). P1 × P2 pairs, each
   point geocentric or heliocentric (the heliocentric Earth is the geocentric

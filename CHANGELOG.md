@@ -2,6 +2,13 @@
 
 Newest first.
 
+## 0.100.2 — 2026-12-23
+- FIX: **Sun, Mercury and Venus conjunctions were chained into one "loop"** by 0.100.1 (a year of Sun–Mercury conjunctions read "2 of 9" … "8 of 9"; Mercury–Venus the same), in the Cycles desk and the aspectarian. Their separation only swings to and fro, so each conjunction is its own event; pairs with the Sun never loop at all.
+- FIX: **Progressed passes before birth no longer count**: a progressed Mercury's only pass in life, at age 8, read "3 of 3".
+- FIX: **Counting whole loops made a month's aspectarian 3.5 times slower.** The search past the period now runs only where the motion actually reversed, is shared by every aspect and target, and uses the faster body's loop length: about 1.5 times (aspectarian month) and 1.1 times (a year of transits) the time without it.
+- FIX: **"Aspects with orb start and end" dates an orb entered before or left after the period** (up to 10 years away) instead of "outside the period".
+- FIX: Parallels say where they meet ("Sun at 20.53° S"); the zodiac degree shows which zodiac it is in; the CSV's orb columns are "In orb from" and "In orb until".
+
 ## 0.100.1 — 2026-12-23
 - FIX: **Pass numbers count the passes of one retrograde loop**, everywhere (Cycles desk, Transits, aspectarian, alerts). Every repeat in the period was numbered as one series, so the 13 new moons of 2027 read "1 of 13" and nine Mars–Jupiter conjunctions two years apart "1 of 9" to "9 of 9". Two crossings now belong to one loop only when the motion reversed between them.
 - FIX: **A loop cut by the period is counted whole.** Mars on 0° Virgo in November 2026 read "1 of 1" in a search ending in January; it now reads "1 of 3", as passes 2 and 3 follow in February and May.

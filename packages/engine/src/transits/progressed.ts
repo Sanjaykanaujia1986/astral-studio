@@ -60,6 +60,7 @@ export function findProgressedHits(
     aspects: options.aspects,
     // One ephemeris day is a year of life; a fine grid costs little here.
     stepDays: 0.05,
+    passesFromJd: options.natalJd,
     ...(options.zodiac ? { zodiac: options.zodiac } : {}),
   });
 

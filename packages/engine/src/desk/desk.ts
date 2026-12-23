@@ -29,7 +29,7 @@ import { norm180, norm360, signedDelta } from '../math/angles.js';
 import { julianDayToIsoUtc } from '../time/julian.js';
 import { DEFAULT_STEP_DAYS } from '../transits/types.js';
 import { isNearStation } from '../transits/engine.js';
-import { loopSpanDays, passesWithEdges, type PassInput } from '../transits/passes.js';
+import { memo, passesWithEdges, windowCache, type LoopContext, type PassInput } from '../transits/passes.js';
 
 /** A body, or the Earth, which has a place only as seen from the Sun. */
 export type DeskBody = Body | 'earth';
@@ -107,7 +107,10 @@ export interface DeskEvent {
   readonly speed: number;
   readonly passIndex?: number;
   readonly totalPasses?: number;
-  /** Orb entered and left; null when that happens outside the searched range. */
+  /**
+   * Orb entered and left, searched past the period's ends too (0.100.2);
+   * null only when the pair stays in orb for more than `ORB_SEARCH_DAYS`.
+   */
   readonly startJd?: number | null;
   readonly endJd?: number | null;
   /** Ingress: the sign entered (0 = Aries). Station: longitude. Declination events: the value. */
@@ -246,39 +249,39 @@ function pairsOf(request: DeskRequest): [DeskMover, DeskPoint][] {
   return out;
 }
 
+/** How far past a hit the orb's start and end are looked for: ten years. */
+export const ORB_SEARCH_DAYS = 3653;
+
 /**
  * Where the orb is entered before a root and left after it: the zeros of
- * |error| − orb on either side, or null if the range ends first.
+ * |error| − orb on either side, stepping out from the root at the pair's
+ * sampling step, past the period's ends if need be (0.100.2; before, an orb
+ * entered before the period read "outside the period" though it is a plain
+ * date). Null only beyond `ORB_SEARCH_DAYS`.
  */
 function orbEdges(
-  jds: readonly number[],
   error: (jd: number) => number,
   root: number,
   orb: number,
+  step: number,
 ): { startJd: number | null; endJd: number | null } {
   const g = (jd: number) => Math.abs(error(jd)) - orb;
-  let startJd: number | null = null;
-  let hi = root;
-  let last = -1;
-  for (let k = 0; k < jds.length; k += 1) if (jds[k]! <= root) last = k;
-  for (let k = last; k >= 0; k -= 1) {
-    const jd = jds[k]!;
-    if (jd < root && g(jd) >= 0) { startJd = brentRoot(g, jd, hi, { tolerance: 1e-7 }); break; }
-    if (jd < root) hi = jd;
-  }
-  let endJd: number | null = null;
-  let lo = root;
-  const first = jds.findIndex((jd) => jd >= root);
-  for (let k = first < 0 ? jds.length : first; k < jds.length; k += 1) {
-    const jd = jds[k]!;
-    if (jd > root && g(jd) >= 0) { endJd = brentRoot(g, lo, jd, { tolerance: 1e-7 }); break; }
-    if (jd > root) lo = jd;
-  }
-  return { startJd, endJd };
+  const edge = (direction: 1 | -1): number | null => {
+    let inside = root;
+    for (let travelled = step; travelled <= ORB_SEARCH_DAYS + step; travelled += step) {
+      const jd = root + direction * Math.min(travelled, ORB_SEARCH_DAYS);
+      if (g(jd) >= 0) return brentRoot(g, Math.min(inside, jd), Math.max(inside, jd), { tolerance: 1e-7 });
+      inside = jd;
+      if (travelled >= ORB_SEARCH_DAYS) break;
+    }
+    return null;
+  };
+  return { startJd: edge(-1), endJd: edge(1) };
 }
 
 function aspectEvents(provider: EphemerisProvider, request: DeskRequest, tracks: Tracks, influence: boolean): DeskEvent[] {
   const events: DeskEvent[] = [];
+  const edgeSamples = windowCache<Sample[]>();
   for (const [a, b] of pairsOf(request)) {
     const step = Math.min(stepOf(a), stepOf(b));
     const jds = grid(request.fromJd, request.toJd, step);
@@ -286,6 +289,7 @@ function aspectEvents(provider: EphemerisProvider, request: DeskRequest, tracks:
     const sb = tracks.on(b, jds, step);
     const fa = tracks.fn(a);
     const fb = tracks.fn(b);
+    const pairSpeed = memo((jd) => fa(jd).speed - fb(jd).speed);
     for (const aspect of request.aspects) {
       const values = sa.map((s, i) => aspectError(s.lon, sb[i]!.lon, aspect.angle));
       const error = (jd: number) => aspectError(fa(jd).lon, fb(jd).lon, aspect.angle);
@@ -297,13 +301,14 @@ function aspectEvents(provider: EphemerisProvider, request: DeskRequest, tracks:
         jd, side: symmetric ? 0 : signedDelta(x.lon, y.lon) >= 0 ? 1 : -1, speed: x.speed - y.speed,
       });
       // One loop's passes, counted whole even where the period cuts it (0.100.1).
-      const passes = passesWithEdges(roots.map((jd, i) => input(jd, at[i]![0], at[i]![1])), request.fromJd, request.toJd, spanOf(a, b), (lo, hi) => {
+      const passes = passesWithEdges(roots.map((jd, i) => input(jd, at[i]![0], at[i]![1])), request.fromJd, request.toJd, loopContext(a, b), (lo, hi) => {
         const edge = grid(lo, hi, step);
-        const ea = edge.map((jd) => fa(jd));
-        const eb = edge.map((jd) => fb(jd));
+        // Shared by every aspect of the pair.
+        const ea = edgeSamples(`${pointKey(a)}|${lo}|${hi}|${step}`, () => edge.map((jd) => fa(jd)));
+        const eb = edgeSamples(`${pointKey(b)}|${lo}|${hi}|${step}`, () => edge.map((jd) => fb(jd)));
         return findCrossings(edge, ea.map((x, i) => aspectError(x.lon, eb[i]!.lon, aspect.angle)), error)
           .map((jd) => input(jd, fa(jd), fb(jd)));
-      });
+      }, pairSpeed);
       roots.forEach((jd, i) => {
         const [x, y] = at[i]!;
         const nearStation = [[a, x], [b, y]].some(([point, sample]) => {
@@ -316,7 +321,7 @@ function aspectEvents(provider: EphemerisProvider, request: DeskRequest, tracks:
           speed: x.speed - y.speed,
           ...passes[i]!,
           ...(nearStation ? { nearStation } : {}),
-          ...(influence ? orbEdges(jds, error, jd, aspect.orb) : {}),
+          ...(influence ? orbEdges(error, jd, aspect.orb, step) : {}),
         });
       });
     }
@@ -324,10 +329,11 @@ function aspectEvents(provider: EphemerisProvider, request: DeskRequest, tracks:
   return events;
 }
 
-/** How far a pair's loops can reach past the period: none from the Sun, none with the Moon. */
-function spanOf(a: DeskPoint, b: DeskPoint): number {
-  const bodies = [a, b].filter((p): p is DeskMover => p.kind === 'moving' && p.frame === 'geocentric').map((p) => p.body);
-  return bodies.length === 0 || bodies.includes('earth') ? 0 : loopSpanDays(bodies as Body[]);
+/** A pair's loop rule: its geocentric movers; nothing loops seen from the Sun. */
+function loopContext(a: DeskPoint, b: DeskPoint): LoopContext {
+  const movers = [a, b].filter((p): p is DeskMover => p.kind === 'moving');
+  const helio = movers.some((p) => p.frame === 'heliocentric' || p.body === 'earth');
+  return { bodies: movers.map((p) => p.body as Body), heliocentric: helio };
 }
 
 function coordinateOf(s: Sample, coordinate: DeskCoordinate): number {
@@ -359,7 +365,7 @@ function parallelEvents(request: DeskRequest, tracks: Tracks, influence: boolean
           kind: 'parallel', jd, utcIso: julianDayToIsoUtc(jd), a, b, code: kind.code,
           speed: (error(jd + h) - error(jd - h)) / (2 * h),
           value: coordinateOf(fa(jd), coordinate),
-          ...(influence ? orbEdges(jds, error, jd, kind.orb) : {}),
+          ...(influence ? orbEdges(error, jd, kind.orb, step) : {}),
         });
       });
     }

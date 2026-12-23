@@ -2838,7 +2838,7 @@ export const hi: Catalog = {
   'desk.cycle.months': '{value} महीने',
   'desk.cycle.years': '{value} वर्ष',
   'desk.pass': '{total} में से {index}',
-  'desk.outside': 'अवधि से बाहर',
+  'desk.outside': '10 वर्ष से अधिक दूर',
   'desk.helioMark': '{body} (सूर्यकेंद्रित)',
   'desk.natalMark': 'जन्म {body}',
   'desk.ingress': '{body} का {sign} में प्रवेश',
@@ -2862,5 +2862,8 @@ export const hi: Catalog = {
   'desk.noParallels': 'समानांतर के लिए par या c.p चुनें।',
   'desk.zodiacFromChart': 'खुली कुंडली से: {zodiac}',
   'desk.stop': 'रोकें',
+  'desk.parallelAt': '{body} {value} पर',
+  'desk.column.orbFrom': 'दीप्तांश में से',
+  'desk.column.orbTo': 'दीप्तांश में तक',
   'body.earth': 'पृथ्वी',
 };

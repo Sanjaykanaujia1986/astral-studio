@@ -116,4 +116,9 @@ export interface TransitSearchOptions {
    * refinement pass; on by default because those are real hits.
    */
   readonly detectTangencies?: boolean;
+  /**
+   * Crossings before this moment are not counted as passes (0.100.2): set to
+   * the birth moment for progressions, whose prenatal passes are no part of a life.
+   */
+  readonly passesFromJd?: number;
 }

@@ -338,9 +338,17 @@ export function CyclesDeskPanel(): JSX.Element {
     }
   };
 
-  const note = (e: DeskEvent): string => (e.eclipse
-    ? t('desk.eclipse', { type: t(`skyEvents.eclipseType.${e.eclipse}` as MessageKey) })
-    : '');
+  const note = (e: DeskEvent): string => {
+    if (e.eclipse) return t('desk.eclipse', { type: t(`skyEvents.eclipseType.${e.eclipse}` as MessageKey) });
+    // Where a parallel meets (0.100.2): the first body's declination or latitude.
+    if (e.kind === 'parallel' && e.value !== undefined) {
+      return t('desk.parallelAt', {
+        body: pointName(e.a),
+        value: t(e.value >= 0 ? 'skyEvents.latitude.north' : 'skyEvents.latitude.south', { value: n(Math.abs(e.value), { maximumFractionDigits: 2, minimumFractionDigits: 2 }) }),
+      });
+    }
+    return '';
+  };
 
   const anyInfluence = events?.some((e) => e.startJd !== undefined) ?? false;
   const anyPass = events?.some((e) => e.totalPasses !== undefined) ?? false;
@@ -476,7 +484,7 @@ export function CyclesDeskPanel(): JSX.Element {
             <button type="button" className="as-button-secondary" disabled={busy} data-action="degree" onClick={() => void run('aspects', true)}>
               {t('desk.degreeRun')}
             </button>
-            <span className="as-fineprint">{position(((s.degree % 360) + 360) % 360)}</span>
+            <span className="as-fineprint" data-part="desk-degree">{position(((s.degree % 360) + 360) % 360)} · {zodiacName(zodiacInUse)}</span>
           </div>
           <p className="as-fineprint">{t('desk.kept')}</p>
         </section>
@@ -524,7 +532,7 @@ export function CyclesDeskPanel(): JSX.Element {
                     { key: 'time', label: t('desk.column.time', { zone }) }, { key: 'utc', label: 'UTC' },
                     { key: 'event', label: t('desk.column.event') }, { key: 'speed', label: t('desk.column.speed') },
                     { key: 'cycle', label: t('desk.column.cycle') }, { key: 'pass', label: t('desk.column.pass') },
-                    { key: 'start', label: `${t('desk.column.orb')} (1)` }, { key: 'end', label: `${t('desk.column.orb')} (2)` },
+                    { key: 'start', label: t('desk.column.orbFrom') }, { key: 'end', label: t('desk.column.orbTo') },
                     { key: 'note', label: t('desk.column.note') },
                   ]}
                   rows={csvRows}

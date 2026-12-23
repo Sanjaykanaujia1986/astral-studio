@@ -181,3 +181,44 @@ describe('review fixes (0.100.1)', () => {
     expect(aspPairs).toContain('lilith-meanNode'); // a node and Lilith are different points
   });
 });
+
+import { findProgressedHits } from '../../src/transits/progressed.js';
+
+describe('review fixes (0.100.2)', () => {
+  it('never chains Sun, Mercury and Venus conjunctions into one loop', () => {
+    for (const [x, y] of [['sun', 'mercury'], ['mercury', 'venus'], ['sun', 'venus']] as const) {
+      const hits = runDesk(provider, { action: 'aspects', fromJd: jd(2027, 1, 1), toJd: jd(2029, 1, 1), p1: [geo(x)], p2: [geo(y)], aspects: [conj] });
+      expect(hits.length, `${x}-${y}`).toBeGreaterThan(0);
+      expect(hits.every((e) => e.totalPasses === 1), `${x}-${y}`).toBe(true);
+    }
+    const asp = buildAspectarian(provider, { fromJd: jd(2027, 1, 1), toJd: jd(2028, 1, 1), bodies: ['sun', 'mercury', 'venus'], aspects: ['conjunction'] });
+    expect(asp.every((e) => e.totalPasses === 1)).toBe(true);
+    // Mercury still loops over a fixed point: three passes over its retrograde arc.
+    const station = runDesk(provider, { action: 'stations', fromJd: jd(2027, 1, 1), toJd: jd(2027, 6, 1), p1: [geo('mercury')], p2: [], aspects: [] });
+    const [r, d] = [station.find((e) => e.direction === 'retrograde')!, station.find((e) => e.direction === 'direct')!];
+    const mid = { kind: 'fixed' as const, id: 'degree', longitude: (r.value! + d.value! + (d.value! > r.value! ? 360 : 0)) / 2 % 360, declination: 0, latitude: 0 };
+    const loop = runDesk(provider, { action: 'aspects', fromJd: r.jd - 60, toJd: d.jd + 60, p1: [geo('mercury')], p2: [mid], aspects: [conj] });
+    expect(loop.map((e) => `${e.passIndex}/${e.totalPasses}`)).toEqual(['1/3', '2/3', '3/3']);
+  });
+
+  it('does not count a progressed planet\'s passes from before birth', () => {
+    const stations = runDesk(provider, { action: 'stations', fromJd: jd(1990, 1, 1), toJd: jd(1991, 1, 1), p1: [geo('mercury')], p2: [], aspects: [] });
+    const retro = stations.find((e) => e.direction === 'retrograde')!;
+    const direct = stations.find((e) => e.direction === 'direct' && e.jd > retro.jd)!;
+    const natalJd = direct.jd + 3;
+    const hits = findProgressedHits(provider, {
+      natalJd, fromJd: natalJd + 1, toJd: natalJd + 80 * 365.25, bodies: ['mercury'],
+      targets: [{ kind: 'natalBody', id: 'venus', longitude: (retro.value! + direct.value!) / 2 }], aspects: ['conjunction'],
+    });
+    expect(hits.map((h) => `${h.passIndex}/${h.totalPasses}`)).toEqual(['1/1']);
+  });
+
+  it('finds the orb\'s start and end past the period', () => {
+    const e = runDesk(provider, {
+      action: 'influence', fromJd: jd(2027, 6, 1), toJd: jd(2027, 7, 1),
+      p1: [geo('uranus')], p2: [geo('pluto')], aspects: [{ code: '120', angle: 120, orb: 3, name: 'trine' }],
+    })[0]!;
+    expect(day(e.startJd!)).toBe('2027-04-29');
+    expect(day(e.endJd!)).toBe('2027-07-28');
+  });
+});

@@ -225,3 +225,32 @@ describe('cycles desk review fixes (0.100.1)', () => {
     expect(new Set(found.map((r) => r.slice(0, 20))).size).toBe(found.length);
   }, 60_000);
 });
+
+describe('cycles desk review fixes (0.100.2)', () => {
+  it('says where a parallel meets, names the degree\'s zodiac, and dates an orb entered before the period', async () => {
+    wrap();
+    expect(document.querySelector('[data-part="desk-degree"]')!.textContent).toMatch(/00°00' Aries · Tropical/);
+    setDates('2027-01-01', '2027-03-01');
+    fireEvent.change(screen.getByLabelText('Date format'), { target: { value: 'ymd' } });
+    only('P1', ['Sun']);
+    only('P2', ['Venus']);
+    fireEvent.click(screen.getByRole('button', { name: '4 · Parallels in declination' }));
+    const par = await rows();
+    expect(par.some((r) => /Sun par Venus/.test(r) && /Sun at \d+\.\d\d° S/.test(r))).toBe(true);
+    cleanup();
+    wrap();
+    setDates('2027-06-01', '2027-07-01');
+    fireEvent.change(screen.getByLabelText('Date format'), { target: { value: 'ymd' } });
+    for (const code of ['000', '060', '090', '180']) {
+      const box = screen.getByRole('checkbox', { name: code }) as HTMLInputElement;
+      if (box.checked) fireEvent.click(box);
+    }
+    fireEvent.change(screen.getByRole('spinbutton', { name: 'Orb for 120' }), { target: { value: '3' } });
+    only('P1', ['Uranus']);
+    only('P2', ['Pluto']);
+    fireEvent.click(screen.getByRole('button', { name: '7 · Aspects with orb start and end' }));
+    const found = await rows();
+    // Orb of 3° entered on 29 April, before the period starts.
+    expect(found.find((r) => /Uranus 120 Pluto/.test(r))).toMatch(/2027-04-29 \d\d:\d\d – 2027-07-28/);
+  }, 60_000);
+});

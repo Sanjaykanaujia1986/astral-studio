@@ -2872,7 +2872,7 @@ export const en = {
   'desk.cycle.months': '{value} months',
   'desk.cycle.years': '{value} years',
   'desk.pass': '{index} of {total}',
-  'desk.outside': 'outside the period',
+  'desk.outside': 'more than 10 years away',
   'desk.helioMark': '{body} (helio)',
   'desk.natalMark': 'natal {body}',
   'desk.ingress': '{body} enters {sign}',
@@ -2896,6 +2896,9 @@ export const en = {
   'desk.noParallels': 'Tick par or c.p for parallels.',
   'desk.zodiacFromChart': 'From the open chart: {zodiac}',
   'desk.stop': 'Stop',
+  'desk.parallelAt': '{body} at {value}',
+  'desk.column.orbFrom': 'In orb from',
+  'desk.column.orbTo': 'In orb until',
   'body.earth': 'Earth',
 } as const;
 
