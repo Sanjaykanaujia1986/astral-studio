@@ -2,6 +2,14 @@
 
 Newest first.
 
+## 0.100.0 — 2026-12-23
+- NEW: **Cycles desk**, a separate page (admins) laid out the way SE_Cycles is, computed independently:
+  - P1 and P2 planet lists, each seen from the Earth or from the Sun (the Earth itself is offered from the Sun), plus Chiron, Pholus and the four asteroids.
+  - Sixteen angles with an orb each (000 to 180 and 051.43), a custom angle, and parallel / contra-parallel with their own orbs.
+  - Eight numbered calculations: 1 longitude aspects, 2 sign ingresses, 3 direction changes, 4 parallels, 5 zero crossings and 6 highest/lowest of declination (or ecliptic latitude), 7 aspects with the moment the orb is entered and left, 8 aspects and parallels together; plus transits to a chosen zodiac degree.
+  - Transit to transit planets or to the open chart's natal planets; each pair once; tropical or sidereal; eclipses marked on Sun–Moon conjunctions and oppositions.
+  - Every row shows the pair's speed and its full cycle (360° ÷ speed), the pass per aspect side, in the time zone and date format chosen; CSV of everything. The choices are kept on the device.
+
 ## 0.99.1 — 2026-12-23
 - FIX: **Neptune showed false perihelia and aphelia** (1965, 1968, 2049, 2050). Uranus, Neptune and Pluto are now measured from the solar system's centre of mass, because the Sun's own wobble outweighed Neptune's real change in distance.
 - FIX: **Latitude turning points were mislabelled for slow planets** (half of Saturn's and Pluto's): a turn was called "farthest north" whenever the planet was north of the ecliptic. They are now named by the way they turn ("turns back south, latitude 2.23° S").

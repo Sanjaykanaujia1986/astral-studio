@@ -579,6 +579,22 @@ lacked were implemented independently, each held to published facts by a test
   one 60° behind are two aspects, each "only", not "1 of 2" and "2 of 2". This
   applies to transits and the aspectarian too. Tested against the
   progressed chart of each hit's date (error < 0.0001°).
+- **Cycles desk** (0.100, `desk/desk.ts`, `runDesk`). P1 × P2 pairs, each
+  point geocentric or heliocentric (the heliocentric Earth is the geocentric
+  Sun turned through 180°, latitude and declination negated), or fixed (a
+  natal place in that point's frame, or a chosen degree). Aspect and parallel
+  moments are roots of the aspect error or of dec(A) ∓ dec(B), bracketed on
+  the faster body's sampling step and solved with Brent's method; orb entry
+  and exit are roots of |error| − orb on either side. Ingresses solve for the
+  sign boundary crossed (either direction), stations for zero longitude
+  speed, zero crossings for zero declination (or latitude), turning points
+  for zero rate. "Full cycle" is 360° over the pair's relative speed at that
+  moment, so from the Earth it swings with retrograde motion and from the Sun
+  it follows the orbits' eccentricity (the 2020 great conjunction gives 17.8
+  years from the Sun, against a mean of 19.86). Checked on the 2020 great
+  conjunction (21 Dec geocentric, 2 Nov heliocentric), the 13 new moons of
+  2027 and its 2 Aug total eclipse, Mars's 10 Jan 2027 station, the 2027
+  equinoxes and solstices.
 - **Speed and time per degree.** Each transit hit shows its speed and 1/|speed|
   (hours, days or years). Under a tenth of the body's mean geocentric speed
   (`isNearStation`) it says "near a station" instead of extrapolating a pause.

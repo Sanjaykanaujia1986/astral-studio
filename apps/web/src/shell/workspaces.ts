@@ -114,6 +114,16 @@ export const WORKSPACES: readonly Workspace[] = [
     icon: 'M3 20h18v2H3v-2Zm2-7h3v6H5v-6Zm5-5h3v11h-3V8Zm5-4h3v15h-3V4Z',
   },
   {
+    // 0.100: SE_Cycles-style P1 x P2 searches, on a page of their own.
+    id: 'desk',
+    path: '/desk',
+    labelKey: 'nav.cyclesDesk',
+    status: 'ready',
+    primary: false,
+    roles: ['admin'],
+    icon: 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm0 2a8 8 0 1 1 0 16 8 8 0 0 1 0-16Zm-1 2v6.4l4.3 4.3 1.4-1.4-3.7-3.7V6h-2Z',
+  },
+  {
     id: 'clients',
     path: '/clients',
     labelKey: 'nav.clients',

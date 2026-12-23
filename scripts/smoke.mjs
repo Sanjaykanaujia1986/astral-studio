@@ -234,6 +234,7 @@ if (bundle) {
     ['full-system review: one zodiac per chart, sign-in fixes (0.98)', 'ingress-zodiac'],
     ['SE_Cycles methods: asteroids, harmonics, progressed hits, eclipses (0.99)', 'progressed-hits'],
     ['SE_Cycles review fixes: stars near the ecliptic, barycentric extremes (0.99.1)', 'star-hint'],
+    ['Cycles desk page (0.100)', 'desk-results'],
     // AGPL §13: the source offer must reach the served bundle, not just the repo.
     ['licence notice', 'Affero'],
   ]) {

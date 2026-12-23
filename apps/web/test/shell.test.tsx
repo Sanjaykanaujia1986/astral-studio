@@ -69,21 +69,21 @@ afterEach(cleanup);
 
 describe('the workspace list', () => {
   it('has the workspaces the brief specifies, plus the Vedic module and My details', () => {
-    expect(WORKSPACES).toHaveLength(12);
+    expect(WORKSPACES).toHaveLength(13);
     expect(WORKSPACES.map((w) => w.id)).toEqual([
       'dashboard', 'chart', 'relationships', 'events', 'calendar',
-      'vedic', 'gann', 'research', 'clients', 'reports', 'profile', 'settings',
+      'vedic', 'gann', 'research', 'desk', 'clients', 'reports', 'profile', 'settings',
     ]);
   });
 
   it('gives each role its own set', () => {
     // The admin has everything except a customer's own "My details".
     expect(workspacesFor('admin').map((w) => w.id)).not.toContain('profile');
-    expect(workspacesFor('admin')).toHaveLength(11);
+    expect(workspacesFor('admin')).toHaveLength(12);
     // A customer sees their own chart's workspaces, never other people's.
     const customer = workspacesFor('customer').map((w) => w.id);
     expect(customer).toContain('profile');
-    for (const id of ['relationships', 'gann', 'research', 'clients']) expect(customer, id).not.toContain(id);
+    for (const id of ['relationships', 'gann', 'research', 'desk', 'clients']) expect(customer, id).not.toContain(id);
     for (const role of ['admin', 'customer'] as const) {
       expect(primaryFor(role).length, role).toBeLessThanOrEqual(5);
     }

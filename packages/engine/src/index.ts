@@ -133,6 +133,13 @@ export {
   type AspectBranch, type WindowSearchOptions,
 } from './aspects/windows.js';
 
+// Cycles desk (0.100): P1 x P2 searches in either frame, as SE_Cycles lays them out.
+export {
+  runDesk, natalDeskPoints, degreeDeskPoint, assertDeskPoint, pointKey, cycleDays, DESK_ANGLES,
+  type DeskAction, type DeskAspect, type DeskBody, type DeskCoordinate, type DeskEvent, type DeskEventKind,
+  type DeskFixed, type DeskFrame, type DeskMover, type DeskPoint, type DeskRequest,
+} from './desk/desk.js';
+
 // Sky events: things the sky does on its own, not aspects to a fixed target.
 export { findIngresses, signIndexOf, type IngressOptions } from './events/ingress.js';
 export { findStations, NoStationsError, type StationOptions } from './events/station.js';

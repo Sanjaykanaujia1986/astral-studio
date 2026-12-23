@@ -6,7 +6,7 @@ import { themeCss } from '@astro/ui';
 import { AppShell } from './shell/AppShell.js';
 import {
   DashboardRoute, ChartStudioRoute, RelationshipsRoute, EventExplorerRoute,
-  CalendarRoute, VedicRoute, GannLabRoute, ResearchRoute, ClientsRoute, ReportsRoute,
+  CalendarRoute, VedicRoute, GannLabRoute, ResearchRoute, CyclesDeskRoute, ClientsRoute, ReportsRoute,
   SettingsRoute, ProfileRoute,
 } from './shell/routes.js';
 import { AuthScreen } from './components/AuthScreen.js';
@@ -90,7 +90,7 @@ function SignInGate({ children }: { readonly children: (role: 'admin' | 'custome
 
 const ROUTES: Readonly<Record<string, () => JSX.Element>> = {
   dashboard: DashboardRoute, chart: ChartStudioRoute, relationships: RelationshipsRoute, events: EventExplorerRoute,
-  calendar: CalendarRoute, vedic: VedicRoute, gann: GannLabRoute, research: ResearchRoute, clients: ClientsRoute,
+  calendar: CalendarRoute, vedic: VedicRoute, gann: GannLabRoute, research: ResearchRoute, desk: CyclesDeskRoute, clients: ClientsRoute,
   reports: ReportsRoute, profile: ProfileRoute, settings: SettingsRoute,
 };
 

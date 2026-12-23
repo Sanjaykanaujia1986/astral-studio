@@ -45,6 +45,8 @@ const FinancialAstrologyPanel = lazy(() =>
   import('../components/finastro/FinancialAstrologyPanel.js').then((m) => ({ default: m.FinancialAstrologyPanel })));
 const AspectWindowsPanel = lazy(() =>
   import('../components/AspectWindowsPanel.js').then((m) => ({ default: m.AspectWindowsPanel })));
+const CyclesDeskPanel = lazy(() =>
+  import('../components/CyclesDeskPanel.js').then((m) => ({ default: m.CyclesDeskPanel })));
 const ReportPanel = lazy(() =>
   import('../components/ReportPanel.js').then((m) => ({ default: m.ReportPanel })));
 
@@ -399,6 +401,16 @@ export function ResearchRoute(): JSX.Element {
     <Page titleKey="nav.research" ledeKey="research.lede">
       <Suspense fallback={<PanelFallback />}>
         <FinancialAstrologyPanel />
+      </Suspense>
+    </Page>
+  );
+}
+
+export function CyclesDeskRoute(): JSX.Element {
+  return (
+    <Page titleKey="nav.cyclesDesk" ledeKey="desk.lede">
+      <Suspense fallback={<PanelFallback />}>
+        <CyclesDeskPanel />
       </Suspense>
     </Page>
   );
