@@ -2,6 +2,15 @@
 
 Newest first.
 
+## 0.100.1 — 2026-12-23
+- FIX: **Pass numbers count the passes of one retrograde loop**, everywhere (Cycles desk, Transits, aspectarian, alerts). Every repeat in the period was numbered as one series, so the 13 new moons of 2027 read "1 of 13" and nine Mars–Jupiter conjunctions two years apart "1 of 9" to "9 of 9". Two crossings now belong to one loop only when the motion reversed between them.
+- FIX: **A loop cut by the period is counted whole.** Mars on 0° Virgo in November 2026 read "1 of 1" in a search ending in January; it now reads "1 of 3", as passes 2 and 3 follow in February and May.
+- FIX: **Natal searches on the Cycles desk use the open chart's zodiac.** It started in tropical even for a sidereal chart, putting the solar return 12 hours out.
+- FIX: **"Full cycle" says "near a station"** when a planet is almost stationary, instead of figures like 27.9 years; and is left blank for parallels, where 360° over a declination rate means nothing (parallels have no pass numbers either).
+- FIX: **Long Cycles desk searches no longer freeze the page**: they run in the background, with a Stop button.
+- FIX: **Pairs that are one point measured twice are skipped**: the Sun from the Earth against the Earth from the Sun (always opposite: 114 false oppositions in two months), mean against true node, mean against true Lilith (also in the aspectarian).
+- FIX: The Cycles desk says what is missing (no aspect ticked, neither par nor c.p) instead of "no events"; the time zone can be a place (Asia/Kolkata, America/New_York), which follows summer time, or a fixed UTC offset; a custom angle equal to a ticked one no longer lists every hit twice.
+
 ## 0.100.0 — 2026-12-23
 - NEW: **Cycles desk**, a separate page (admins) laid out the way SE_Cycles is, computed independently:
   - P1 and P2 planet lists, each seen from the Earth or from the Sun (the Earth itself is offered from the Sun), plus Chiron, Pholus and the four asteroids.

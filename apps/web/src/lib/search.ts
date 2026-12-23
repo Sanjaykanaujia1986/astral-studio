@@ -14,6 +14,9 @@ import {
   buildAspectarian,
   findTransitHits,
   analyseCycle,
+  runDesk,
+  type DeskEvent,
+  type DeskRequest,
   type AspectarianOptions,
   type AspectEvent,
   type CycleAnalysis,
@@ -132,6 +135,11 @@ export async function searchAspectWindows(jobs: readonly WindowSearchOptions[]):
 
 export async function searchVedha(job: VedhaJob): Promise<VedhaJobResult> {
   return (await post<VedhaJobResult>({ kind: 'vedha', options: job })) ?? runVedhaJob(await getProvider(), job);
+}
+
+/** Cycles desk searches run for minutes with the Moon over years (0.100.1), so they run here too. */
+export async function searchDesk(request: DeskRequest): Promise<readonly DeskEvent[]> {
+  return (await post<readonly DeskEvent[]>({ kind: 'desk', options: request })) ?? runDesk(await getProvider(), request);
 }
 
 /**

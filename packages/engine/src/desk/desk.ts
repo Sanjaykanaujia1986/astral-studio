@@ -28,6 +28,8 @@ import { brentRoot } from '../math/roots.js';
 import { norm180, norm360, signedDelta } from '../math/angles.js';
 import { julianDayToIsoUtc } from '../time/julian.js';
 import { DEFAULT_STEP_DAYS } from '../transits/types.js';
+import { isNearStation } from '../transits/engine.js';
+import { loopSpanDays, passesWithEdges, type PassInput } from '../transits/passes.js';
 
 /** A body, or the Earth, which has a place only as seen from the Sun. */
 export type DeskBody = Body | 'earth';
@@ -112,6 +114,11 @@ export interface DeskEvent {
   readonly value?: number;
   readonly direction?: 'direct' | 'retrograde' | 'north' | 'south' | 'maximum' | 'minimum';
   readonly eclipse?: 'total' | 'annular' | 'hybrid' | 'partial' | 'penumbral';
+  /**
+   * A geocentric body of the pair moves under a tenth of its mean speed: the
+   * speed is a pause, and a "full cycle" divided by it would mean nothing.
+   */
+  readonly nearStation?: boolean;
 }
 
 interface Sample {
@@ -206,13 +213,29 @@ function samePoint(a: DeskPoint, b: DeskPoint): boolean {
   return pointKey(a) === pointKey(b);
 }
 
+/** Two variants of one point, whose separation is a measuring difference, not an aspect. */
+const TWINS: readonly (readonly [DeskBody, DeskBody])[] = [['meanNode', 'trueNode'], ['lilith', 'trueLilith']];
+
+/**
+ * Pairs that are one point measured two ways (0.100.1): the Sun from the Earth
+ * and the Earth from the Sun are always exactly opposite (114 false
+ * "oppositions" in two months), and the mean and true node, or mean and true
+ * Lilith, differ only by how the point is defined.
+ */
+export function isSamePointTwice(a: DeskPoint, b: DeskPoint): boolean {
+  if (a.kind !== 'moving' || b.kind !== 'moving') return false;
+  const is = (p: DeskMover, body: DeskBody, frame: DeskFrame) => p.body === body && p.frame === frame;
+  if ((is(a, 'sun', 'geocentric') && is(b, 'earth', 'heliocentric')) || (is(b, 'sun', 'geocentric') && is(a, 'earth', 'heliocentric'))) return true;
+  return a.frame === b.frame && TWINS.some(([x, y]) => (a.body === x && b.body === y) || (a.body === y && b.body === x));
+}
+
 /** The pairs to search, A from P1 against B from P2, each once if asked. */
 function pairsOf(request: DeskRequest): [DeskMover, DeskPoint][] {
   const out: [DeskMover, DeskPoint][] = [];
   const seen = new Set<string>();
   for (const a of request.p1) {
     for (const b of request.p2) {
-      if (samePoint(a, b)) continue;
+      if (samePoint(a, b) || isSamePointTwice(a, b)) continue;
       const forward = `${pointKey(a)}|${pointKey(b)}`;
       const backward = `${pointKey(b)}|${pointKey(a)}`;
       if (request.ignoreDuplicates && seen.has(backward)) continue;
@@ -221,13 +244,6 @@ function pairsOf(request: DeskRequest): [DeskMover, DeskPoint][] {
     }
   }
   return out;
-}
-
-function passesBySide(sides: readonly number[]): { passIndex: number; totalPasses: number }[] {
-  return sides.map((side, i) => ({
-    passIndex: sides.slice(0, i + 1).filter((s) => s === side).length,
-    totalPasses: sides.filter((s) => s === side).length,
-  }));
 }
 
 /**
@@ -277,20 +293,41 @@ function aspectEvents(provider: EphemerisProvider, request: DeskRequest, tracks:
       if (roots.length === 0) continue;
       const symmetric = aspect.angle === 0 || aspect.angle === 180;
       const at = roots.map((jd) => [fa(jd), fb(jd)] as const);
-      const passes = passesBySide(at.map(([x, y]) => (symmetric ? 0 : signedDelta(x.lon, y.lon) >= 0 ? 1 : -1)));
+      const input = (jd: number, x: Sample, y: Sample): PassInput => ({
+        jd, side: symmetric ? 0 : signedDelta(x.lon, y.lon) >= 0 ? 1 : -1, speed: x.speed - y.speed,
+      });
+      // One loop's passes, counted whole even where the period cuts it (0.100.1).
+      const passes = passesWithEdges(roots.map((jd, i) => input(jd, at[i]![0], at[i]![1])), request.fromJd, request.toJd, spanOf(a, b), (lo, hi) => {
+        const edge = grid(lo, hi, step);
+        const ea = edge.map((jd) => fa(jd));
+        const eb = edge.map((jd) => fb(jd));
+        return findCrossings(edge, ea.map((x, i) => aspectError(x.lon, eb[i]!.lon, aspect.angle)), error)
+          .map((jd) => input(jd, fa(jd), fb(jd)));
+      });
       roots.forEach((jd, i) => {
         const [x, y] = at[i]!;
+        const nearStation = [[a, x], [b, y]].some(([point, sample]) => {
+          const p = point as DeskPoint;
+          return p.kind === 'moving' && p.frame === 'geocentric' && p.body !== 'earth' && isNearStation(p.body, (sample as Sample).speed);
+        });
         events.push({
           kind: 'aspect', jd, utcIso: julianDayToIsoUtc(jd), a, b,
           code: aspect.code, angle: aspect.angle, ...(aspect.name ? { aspect: aspect.name } : {}),
           speed: x.speed - y.speed,
           ...passes[i]!,
+          ...(nearStation ? { nearStation } : {}),
           ...(influence ? orbEdges(jds, error, jd, aspect.orb) : {}),
         });
       });
     }
   }
   return events;
+}
+
+/** How far a pair's loops can reach past the period: none from the Sun, none with the Moon. */
+function spanOf(a: DeskPoint, b: DeskPoint): number {
+  const bodies = [a, b].filter((p): p is DeskMover => p.kind === 'moving' && p.frame === 'geocentric').map((p) => p.body);
+  return bodies.length === 0 || bodies.includes('earth') ? 0 : loopSpanDays(bodies as Body[]);
 }
 
 function coordinateOf(s: Sample, coordinate: DeskCoordinate): number {
@@ -315,14 +352,13 @@ function parallelEvents(request: DeskRequest, tracks: Tracks, influence: boolean
       const error = (jd: number) => coordinateOf(fa(jd), coordinate) + kind.sign * coordinateOf(fb(jd), coordinate);
       const values = sa.map((s, i) => coordinateOf(s, coordinate) + kind.sign * coordinateOf(sb[i]!, coordinate));
       const roots = findCrossings(jds, values, error);
-      const passes = passesBySide(roots.map(() => 0));
-      roots.forEach((jd, i) => {
+      // No pass numbers: successive parallels are separate events, not one loop.
+      roots.forEach((jd) => {
         const h = 0.01;
         events.push({
           kind: 'parallel', jd, utcIso: julianDayToIsoUtc(jd), a, b, code: kind.code,
           speed: (error(jd + h) - error(jd - h)) / (2 * h),
           value: coordinateOf(fa(jd), coordinate),
-          ...passes[i]!,
           ...(influence ? orbEdges(jds, error, jd, kind.orb) : {}),
         });
       });

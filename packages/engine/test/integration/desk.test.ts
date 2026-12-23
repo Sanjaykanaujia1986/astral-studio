@@ -107,3 +107,77 @@ describe('cycles desk', () => {
     expect(DESK_ANGLES.map((a) => a.code)).toEqual(['000', '030', '036', '040', '045', '060', '072', '090', '108', '120', '135', '144', '150', '165', '180', '051.43']);
   });
 });
+
+import { findTransitHits, buildAspectarian } from '../../src/transits/engine.js';
+import { numberLoops } from '../../src/transits/passes.js';
+
+describe('review fixes (0.100.1)', () => {
+  const mars150 = { kind: 'fixed' as const, id: 'degree', longitude: 150, declination: 0, latitude: 0 };
+
+  it('numbers passes by retrograde loop, not by every repeat in the period', () => {
+    const moons = runDesk(provider, { action: 'aspects', fromJd: jd(2027, 1, 1), toJd: jd(2028, 1, 1), p1: [geo('sun')], p2: [geo('moon')], aspects: [conj] });
+    expect(moons.every((e) => e.passIndex === 1 && e.totalPasses === 1)).toBe(true);
+    const mj = runDesk(provider, { action: 'aspects', fromJd: jd(2020, 1, 1), toJd: jd(2040, 1, 1), p1: [geo('mars')], p2: [geo('jupiter')], aspects: [conj] });
+    expect(mj.length).toBe(9);
+    expect(mj.every((e) => e.totalPasses === 1)).toBe(true);
+    const loop = runDesk(provider, { action: 'aspects', fromJd: jd(2026, 6, 1), toJd: jd(2027, 8, 1), p1: [geo('mars')], p2: [mars150], aspects: [conj] });
+    expect(loop.map((e) => `${e.passIndex}/${e.totalPasses}`)).toEqual(['1/3', '2/3', '3/3']);
+  });
+
+  it('counts a loop whole when the period cuts it', () => {
+    const cut = runDesk(provider, { action: 'aspects', fromJd: jd(2026, 6, 1), toJd: jd(2027, 1, 20), p1: [geo('mars')], p2: [mars150], aspects: [conj] });
+    expect(cut.map((e) => `${e.passIndex}/${e.totalPasses}`)).toEqual(['1/3']);
+    const late = runDesk(provider, { action: 'aspects', fromJd: jd(2027, 3, 1), toJd: jd(2027, 8, 1), p1: [geo('mars')], p2: [mars150], aspects: [conj] });
+    expect(late.map((e) => `${e.passIndex}/${e.totalPasses}`)).toEqual(['3/3']);
+    // The Transits search uses the same rule.
+    const hits = findTransitHits(provider, {
+      fromJd: jd(2027, 3, 1), toJd: jd(2027, 8, 1), transitBodies: ['mars'],
+      targets: [{ kind: 'natalBody', id: 'sun', longitude: 150 }], aspects: ['conjunction'],
+    });
+    expect(hits.map((h) => `${h.passIndex}/${h.totalPasses}`)).toEqual(['3/3']);
+    const moon = findTransitHits(provider, {
+      fromJd: jd(2027, 1, 1), toJd: jd(2028, 1, 1), transitBodies: ['moon'],
+      targets: [{ kind: 'natalBody', id: 'sun', longitude: 150 }], aspects: ['conjunction'],
+    });
+    expect(moon.length).toBe(13);
+    expect(moon.every((h) => h.totalPasses === 1)).toBe(true);
+  });
+
+  it('groups by reversal of motion', () => {
+    expect(numberLoops([
+      { jd: 1, side: 0, speed: 1 }, { jd: 2, side: 0, speed: -1 }, { jd: 3, side: 0, speed: 1 }, { jd: 9, side: 0, speed: 1 },
+    ]).map((p) => `${p.passIndex}/${p.totalPasses}`)).toEqual(['1/3', '2/3', '3/3', '1/1']);
+  });
+
+  it('flags a hit near a station instead of a cycle', () => {
+    const station = runDesk(provider, { action: 'stations', fromJd: jd(2027, 1, 1), toJd: jd(2027, 2, 1), p1: [geo('mars')], p2: [], aspects: [] })[0]!;
+    const hits = runDesk(provider, {
+      action: 'aspects', fromJd: jd(2026, 10, 1), toJd: jd(2027, 6, 1), p1: [geo('mars')],
+      p2: [{ ...mars150, longitude: station.value! - 0.05 }], aspects: [conj],
+    });
+    expect(hits.length).toBe(2);
+    expect(hits.every((e) => e.nearStation)).toBe(true);
+    const far = runDesk(provider, { action: 'aspects', fromJd: jd(2026, 6, 1), toJd: jd(2027, 8, 1), p1: [geo('mars')], p2: [mars150], aspects: [conj] });
+    expect(far.some((e) => e.nearStation)).toBe(false);
+  });
+
+  it('gives parallels no pass numbers, and skips one point measured two ways', () => {
+    const par = runDesk(provider, { action: 'parallels', fromJd: jd(2027, 1, 1), toJd: jd(2028, 1, 1), p1: [geo('sun')], p2: [geo('venus')], aspects: [], parallel: 1, contraParallel: 1 });
+    expect(par.length).toBeGreaterThan(0);
+    expect(par.every((e) => e.totalPasses === undefined)).toBe(true);
+    const twice = runDesk(provider, {
+      action: 'aspects', fromJd: jd(2027, 1, 1), toJd: jd(2027, 3, 1),
+      p1: [geo('sun'), geo('meanNode'), geo('lilith')], p2: [helio('earth'), geo('trueNode'), geo('trueLilith')],
+      aspects: [conj, { code: '180', angle: 180, orb: 2, name: 'opposition' }],
+    });
+    const pairs = twice.map((e) => `${(e.a as DeskMover).body}-${(e.b as DeskMover).body}`);
+    expect(pairs).not.toContain('sun-earth');
+    expect(pairs).not.toContain('meanNode-trueNode');
+    expect(pairs).not.toContain('lilith-trueLilith');
+    const asp = buildAspectarian(provider, { fromJd: jd(2027, 1, 1), toJd: jd(2028, 1, 1), bodies: ['meanNode', 'trueNode', 'lilith', 'trueLilith'], aspects: ['conjunction'] });
+    const aspPairs = asp.map((e) => [e.bodyA, e.bodyB].sort().join('-'));
+    expect(aspPairs).not.toContain('meanNode-trueNode');
+    expect(aspPairs).not.toContain('lilith-trueLilith');
+    expect(aspPairs).toContain('lilith-meanNode'); // a node and Lilith are different points
+  });
+});

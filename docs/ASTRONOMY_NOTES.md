@@ -577,7 +577,16 @@ lacked were implemented independently, each held to published facts by a test
   as its mirror to the other (`dropMirroredNodeHits`).
 - **Pass numbers** (0.99.1) count per side of an aspect: a sextile 60° ahead and
   one 60° behind are two aspects, each "only", not "1 of 2" and "2 of 2". This
-  applies to transits and the aspectarian too. Tested against the
+  applies to transits and the aspectarian too.
+  Since 0.100.1 they also count per retrograde loop (`transits/passes.ts`):
+  successive crossings of one side belong to one loop exactly when the
+  relative speed changed sign between them (within a loop the error re-crosses
+  zero; between loops the separation goes all the way round). Crossings up to
+  `LOOP_SPAN_DAYS` outside the period are found too, so a cut loop is counted
+  whole: the full retrograde shadow measured 1900–2100 is at most Mercury 58
+  days, Venus 112, Mars 215, Jupiter 301, Saturn 337, Uranus 370, Neptune 385,
+  Pluto 412, Chiron 387, Pholus 423 (spans used carry a margin). Pairs with
+  the Moon, and heliocentric pairs, never reverse. Tested against the
   progressed chart of each hit's date (error < 0.0001°).
 - **Cycles desk** (0.100, `desk/desk.ts`, `runDesk`). P1 × P2 pairs, each
   point geocentric or heliocentric (the heliocentric Earth is the geocentric
@@ -595,6 +604,12 @@ lacked were implemented independently, each held to published facts by a test
   conjunction (21 Dec geocentric, 2 Nov heliocentric), the 13 new moons of
   2027 and its 2 Aug total eclipse, Mars's 10 Jan 2027 station, the 2027
   equinoxes and solstices.
+  0.100.1: natal searches use the chart's zodiac; a pair with a body under a
+  tenth of its mean speed is flagged near a station instead of given a cycle;
+  parallels carry no cycle or pass; one point measured twice (geocentric Sun
+  and heliocentric Earth, mean and true node, mean and true Lilith) is not
+  paired; times use a place's zone (summer time) or a fixed offset; searches
+  run in the search worker and can be stopped.
 - **Speed and time per degree.** Each transit hit shows its speed and 1/|speed|
   (hours, days or years). Under a tenth of the body's mean geocentric speed
   (`isNearStation`) it says "near a station" instead of extrapolating a pause.

@@ -8,9 +8,8 @@
  * The choices are kept on this device, so the page opens the way it was left.
  * Natal planets come from the open chart, never typed in here.
  */
-import { useEffect, useMemo, useState, type JSX } from 'react';
+import { useEffect, useMemo, useRef, useState, type JSX } from 'react';
 import {
-  runDesk,
   natalDeskPoints,
   degreeDeskPoint,
   cycleDays,
@@ -27,6 +26,7 @@ import {
 import { BodyGlyph, formatLongitude, splitForDisplay } from '@astro/ui';
 import { useTranslator, type MessageKey } from '@astro/i18n';
 import { getProvider } from '../lib/engine.js';
+import { searchDesk, cancelSearches } from '../lib/search.js';
 import { useChartStore } from '../state/chart.js';
 import { CsvButton, type CsvRow } from './CsvButton.js';
 
@@ -47,7 +47,12 @@ interface AngleSetting { readonly on: boolean; readonly orb: number }
 interface Settings {
   readonly fromDate: string;
   readonly toDate: string;
-  readonly tzHours: number;
+  /**
+   * A place's time zone (Asia/Kolkata, America/New_York), which follows its
+   * summer time, or a fixed offset such as "UTC+5:30" (0.100.1; it was a fixed
+   * number of hours, an hour wrong for half the year where clocks change).
+   */
+  readonly zone: string;
   readonly dateFormat: DateFormat;
   readonly angles: Readonly<Record<string, AngleSetting>>;
   readonly custom: { readonly on: boolean; readonly angle: number; readonly orb: number };
@@ -73,7 +78,7 @@ function defaults(): Settings {
   return {
     fromDate: isoDay(now),
     toDate: isoDay(now + 365 * 86_400_000),
-    tzHours: -new Date().getTimezoneOffset() / 60,
+    zone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
     dateFormat: 'locale',
     angles: Object.fromEntries(DESK_ANGLES.map((a) => [a.code, { on: on.has(a.code), orb: a.angle === 0 ? 3 : 2 }])),
     custom: { on: false, angle: 20, orb: 2 },
@@ -85,7 +90,8 @@ function defaults(): Settings {
     p2Helio: false,
     mode: 'transit',
     ignoreDuplicates: true,
-    zodiac: 'tropical',
+    // A fresh desk starts in the open chart's zodiac.
+    zodiac: choiceOf(useChartStore.getState().chart?.settings.zodiac),
     useLatitudes: false,
     checkEclipses: false,
     degree: 0,
@@ -97,11 +103,19 @@ function load(): Settings {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return base;
-    const saved = JSON.parse(raw) as Partial<Settings>;
-    return { ...base, ...saved, angles: { ...base.angles, ...(saved.angles ?? {}) } };
+    const saved = JSON.parse(raw) as Partial<Settings> & { tzHours?: number };
+    // Kept before 0.100.1 as hours from UTC: keep it as that fixed offset.
+    const zone = saved.zone ?? (typeof saved.tzHours === 'number' ? zoneLabel(saved.tzHours) : base.zone);
+    const { tzHours: _old, ...rest } = saved;
+    return { ...base, ...rest, zone, angles: { ...base.angles, ...(saved.angles ?? {}) } };
   } catch {
     return base;
   }
+}
+
+function choiceOf(zodiac: ZodiacMode | undefined): ZodiacChoice {
+  if (!zodiac || zodiac.kind !== 'sidereal') return 'tropical';
+  return (ZODIAC_CHOICES as readonly string[]).includes(zodiac.ayanamsha) ? zodiac.ayanamsha as ZodiacChoice : 'lahiri';
 }
 
 const zodiacOf = (choice: ZodiacChoice): ZodiacMode => (choice === 'tropical'
@@ -121,6 +135,53 @@ export function zoneLabel(hours: number): string {
   return `UTC${sign}${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, '0')}`;
 }
 
+const FIXED = /^UTC\s*([+\-−])\s*(\d{1,2})(?::(\d{2}))?$/i;
+const formatters = new Map<string, Intl.DateTimeFormat>();
+
+/**
+ * Minutes a zone is ahead of UTC at an instant, or null for an unknown zone.
+ * A place's zone gives the offset in force then, summer time included.
+ */
+export function zoneOffsetMinutes(zone: string, ms: number): number | null {
+  const fixed = FIXED.exec(zone.trim());
+  if (fixed) {
+    const minutes = Number(fixed[2]) * 60 + Number(fixed[3] ?? 0);
+    return minutes > 14 * 60 ? null : (fixed[1] === '+' ? minutes : -minutes);
+  }
+  if (zone.trim().toUpperCase() === 'UTC') return 0;
+  let format = formatters.get(zone);
+  if (!format) {
+    try {
+      format = new Intl.DateTimeFormat('en-US', {
+        timeZone: zone, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric',
+      });
+    } catch {
+      return null;
+    }
+    formatters.set(zone, format);
+  }
+  const parts = Object.fromEntries(format.formatToParts(new Date(ms)).map((part) => [part.type, part.value]));
+  const wall = Date.UTC(Number(parts.year), Number(parts.month) - 1, Number(parts.day), Number(parts.hour) % 24, Number(parts.minute), Number(parts.second));
+  return Math.round((wall - Math.floor(ms / 1000) * 1000) / 60_000);
+}
+
+/** The UTC instant of local midnight starting a calendar day in a zone. */
+export function zoneMidnightMs(zone: string, year: number, month: number, day: number): number | null {
+  const guess = Date.UTC(year, month - 1, day);
+  const first = zoneOffsetMinutes(zone, guess);
+  if (first === null) return null;
+  const second = zoneOffsetMinutes(zone, guess - first * 60_000)!;
+  return guess - second * 60_000;
+}
+
+const ZONE_NAMES: readonly string[] = (() => {
+  try {
+    return (Intl as unknown as { supportedValuesOf?: (key: string) => string[] }).supportedValuesOf?.('timeZone') ?? [];
+  } catch {
+    return [];
+  }
+})();
+
 export function CyclesDeskPanel(): JSX.Element {
   const { t, n, d } = useTranslator();
   const chart = useChartStore((state) => state.chart);
@@ -128,6 +189,7 @@ export function CyclesDeskPanel(): JSX.Element {
   const [events, setEvents] = useState<readonly DeskEvent[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const generation = useRef(0);
 
   useEffect(() => {
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(s)); } catch { /* private mode: not kept */ }
@@ -137,6 +199,16 @@ export function CyclesDeskPanel(): JSX.Element {
   const toggleBody = (list: 'p1' | 'p2', body: DeskBody) => setS((prev) => ({
     ...prev, [list]: prev[list].includes(body) ? prev[list].filter((b) => b !== body) : [...prev[list], body],
   }));
+  /**
+   * Natal searches use the open chart's zodiac (0.100.1): a sidereal chart's
+   * solar return differs from the tropical one by about 12 hours, because the
+   * ayanamsha has grown since birth.
+   */
+  const natalZodiac: ZodiacMode | null = s.mode === 'natal' && chart ? chart.settings.zodiac : null;
+  const zodiacInUse: ZodiacMode = natalZodiac ?? zodiacOf(s.zodiac);
+  const zodiacName = (zodiac: ZodiacMode): string => (zodiac.kind === 'tropical'
+    ? t('zodiac.tropical')
+    : `${t('zodiac.sidereal')} · ${t(`ayanamsha.${zodiac.ayanamsha}` as MessageKey)}`);
   const coordinate = t(s.useLatitudes ? 'desk.coordinate.latitude' : 'desk.coordinate.declination');
   const bodyName = (body: DeskBody) => t(`body.${body}` as MessageKey);
 
@@ -149,7 +221,8 @@ export function CyclesDeskPanel(): JSX.Element {
     const out: DeskAspect[] = DESK_ANGLES.filter((a) => s.angles[a.code]?.on).map((a) => ({
       code: a.code, angle: a.angle, orb: s.angles[a.code]!.orb, ...(a.name ? { name: a.name } : {}),
     }));
-    if (s.custom.on && s.custom.angle >= 0 && s.custom.angle <= 180) {
+    // A custom angle equal to a ticked one would list every hit twice (0.100.1).
+    if (s.custom.on && s.custom.angle >= 0 && s.custom.angle <= 180 && !out.some((a) => Math.abs(a.angle - s.custom.angle) < 1e-6)) {
       out.push({ code: n(s.custom.angle, { maximumFractionDigits: 2 }), angle: s.custom.angle, orb: s.custom.orb });
     }
     return out;
@@ -159,50 +232,63 @@ export function CyclesDeskPanel(): JSX.Element {
     setError(null);
     const [fy, fm, fd] = s.fromDate.split('-').map(Number);
     const [ty, tm, td] = s.toDate.split('-').map(Number);
-    const fromJd = julianDay({ year: fy!, month: fm!, day: fd! }, 0) - s.tzHours / 24;
-    const toJd = julianDay({ year: ty!, month: tm!, day: td! }, 0) - s.tzHours / 24 + 1;
+    const startMs = zoneMidnightMs(s.zone, fy!, fm!, fd!);
+    const endMs = zoneMidnightMs(s.zone, ty!, tm!, td! + 1);
+    if (startMs === null || endMs === null) { setError(t('desk.badZone', { zone: s.zone })); return; }
+    const fromJd = julianDay({ year: 1970, month: 1, day: 1 }, 0) + startMs / 86_400_000;
+    const toJd = julianDay({ year: 1970, month: 1, day: 1 }, 0) + endMs / 86_400_000;
     if (!(toJd > fromJd)) { setError(t('desk.badRange')); return; }
     if (toJd - fromJd > 50 * 365.25) { setError(t('desk.tooLong')); return; }
     const p1 = movers(s.p1, s.p1Helio);
-    const zodiac = zodiacOf(s.zodiac);
+    const zodiac = zodiacInUse;
     const provider = await getProvider();
     let p2: DeskPoint[];
     if (toDegree) p2 = [degreeDeskPoint(((s.degree % 360) + 360) % 360)];
     else if (s.mode === 'natal' && chart) p2 = natalDeskPoints(provider, chart.jdUT, movers(s.p2, s.p2Helio), zodiac);
     else p2 = movers(s.p2, s.p2Helio);
     const pairs = action === 'aspects' || action === 'influence' || action === 'parallels' || action === 'aspectsAndParallels';
-    const list = toDegree ? aspects().filter((a) => a.angle === 0).concat(aspects().filter((a) => a.angle !== 0)) : aspects();
-    if (p1.length === 0 || (pairs && (p2.length === 0 || (action !== 'parallels' && list.length === 0 && !s.parallel.on)))) {
-      setError(t('desk.nothingChosen'));
-      return;
-    }
+    const list = aspects();
+    const anyParallel = s.parallel.on || s.contraParallel.on;
+    if (p1.length === 0 || (pairs && p2.length === 0)) { setError(t('desk.nothingChosen')); return; }
+    // Say what is missing rather than search for nothing and report "no events" (0.100.1).
+    if ((action === 'aspects' || action === 'influence') && list.length === 0) { setError(t('desk.noAngles')); return; }
+    if (action === 'parallels' && !anyParallel) { setError(t('desk.noParallels')); return; }
+    if (action === 'aspectsAndParallels' && list.length === 0 && !anyParallel) { setError(t('desk.noAngles')); return; }
+    const withParallels = action === 'parallels' || action === 'aspectsAndParallels';
+    const mine = ++generation.current;
     setBusy(true);
     setEvents(null);
-    // Let the busy state paint before a long search.
-    setTimeout(() => {
-      try {
-        setEvents(runDesk(provider, {
-          action, fromJd, toJd, p1, p2,
-          aspects: action === 'parallels' ? [] : list,
-          ...(s.parallel.on && action !== 'aspects' && action !== 'influence' ? { parallel: s.parallel.orb } : {}),
-          ...(s.contraParallel.on && action !== 'aspects' && action !== 'influence' ? { contraParallel: s.contraParallel.orb } : {}),
-          zodiac,
-          coordinate: s.useLatitudes ? 'latitude' : 'declination',
-          ignoreDuplicates: s.ignoreDuplicates,
-          checkEclipses: s.checkEclipses,
-        }));
-      } catch (caught) {
-        setError(caught instanceof Error ? caught.message : String(caught));
-      } finally {
-        setBusy(false);
-      }
-    }, 20);
+    try {
+      // Off the page's thread: a long search no longer freezes the page, and Stop ends it.
+      const found = await searchDesk({
+        action, fromJd, toJd, p1, p2,
+        aspects: action === 'parallels' ? [] : list,
+        ...(withParallels && s.parallel.on ? { parallel: s.parallel.orb } : {}),
+        ...(withParallels && s.contraParallel.on ? { contraParallel: s.contraParallel.orb } : {}),
+        zodiac,
+        coordinate: s.useLatitudes ? 'latitude' : 'declination',
+        ignoreDuplicates: s.ignoreDuplicates,
+        checkEclipses: s.checkEclipses,
+      });
+      if (mine === generation.current) setEvents(found);
+    } catch (caught) {
+      const code = (caught as { code?: string }).code;
+      if (mine === generation.current && code !== 'CANCELLED') setError(caught instanceof Error ? caught.message : String(caught));
+    } finally {
+      if (mine === generation.current) setBusy(false);
+    }
+  };
+
+  const stop = () => {
+    generation.current += 1;
+    cancelSearches();
+    setBusy(false);
   };
 
   const when = (jd: number | null | undefined): string => {
     if (jd === null || jd === undefined) return t('desk.outside');
-    const ms = (jd - 2440587.5) * 86_400_000 + s.tzHours * 3_600_000;
-    const local = new Date(ms);
+    const utcMs = (jd - 2440587.5) * 86_400_000;
+    const local = new Date(utcMs + (zoneOffsetMinutes(s.zone, utcMs) ?? 0) * 60_000);
     const p = (v: number) => String(v).padStart(2, '0');
     const time = `${p(local.getUTCHours())}:${p(local.getUTCMinutes())}`;
     if (s.dateFormat === 'ymd') return `${local.getUTCFullYear()}-${p(local.getUTCMonth() + 1)}-${p(local.getUTCDate())} ${time}`;
@@ -225,7 +311,8 @@ export function CyclesDeskPanel(): JSX.Element {
     return formatLongitude(longitude, { precision: 'minute', signLabel: t(`sign.${splitForDisplay(longitude, 'minute').sign}` as MessageKey) });
   }
 
-  const cycleText = (speed: number): string => {
+  const cycleText = (speed: number, nearStation = false): string => {
+    if (nearStation) return t('transit.nearStation');
     const days = cycleDays(speed);
     if (!Number.isFinite(days)) return '—';
     const f = (v: number) => n(v, { maximumFractionDigits: 2, minimumFractionDigits: 2 });
@@ -257,16 +344,16 @@ export function CyclesDeskPanel(): JSX.Element {
 
   const anyInfluence = events?.some((e) => e.startJd !== undefined) ?? false;
   const anyPass = events?.some((e) => e.totalPasses !== undefined) ?? false;
-  const zone = zoneLabel(s.tzHours);
+  const zone = s.zone;
 
   const csvRows = useMemo<CsvRow[]>(() => (events ?? []).map((e) => ({
     time: when(e.jd), utc: e.utcIso, event: describe(e), speed: Number(e.speed.toFixed(6)),
-    cycle: e.kind === 'aspect' || e.kind === 'parallel' ? cycleText(e.speed) : '',
+    cycle: e.kind === 'aspect' ? cycleText(e.speed, e.nearStation) : '',
     pass: e.totalPasses ? `${e.passIndex}/${e.totalPasses}` : '',
     start: e.startJd !== undefined ? when(e.startJd) : '', end: e.endJd !== undefined ? when(e.endJd) : '',
     note: note(e),
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  })), [events, s.tzHours, s.dateFormat, s.useLatitudes]);
+  })), [events, s.zone, s.dateFormat, s.useLatitudes, t]);
 
   const actions: { action: DeskAction; label: string }[] = [
     { action: 'aspects', label: t('desk.action.aspects') },
@@ -317,8 +404,12 @@ export function CyclesDeskPanel(): JSX.Element {
               <input type="date" className={`mt-1 ${FIELD}`} style={fieldStyle} value={s.toDate} onChange={(ev) => set('toDate', ev.target.value)} />
             </label>
             <label className="text-sm"><span className="block font-medium">{t('desk.timeZone')}</span>
-              <input type="number" step={0.25} min={-12} max={14} className={`mt-1 w-24 ${FIELD}`} style={fieldStyle}
-                value={s.tzHours} onChange={(ev) => { const v = Number(ev.target.value); if (Number.isFinite(v) && v >= -12 && v <= 14) set('tzHours', v); }} />
+              <input type="text" list="desk-zones" spellCheck={false} className={`mt-1 w-48 ${FIELD}`} style={fieldStyle}
+                aria-describedby="desk-zone-hint" aria-invalid={zoneOffsetMinutes(s.zone, Date.now()) === null}
+                value={s.zone} onChange={(ev) => set('zone', ev.target.value)} />
+              <datalist id="desk-zones">
+                {['UTC+5:30', 'UTC', ...ZONE_NAMES].map((z) => <option key={z} value={z} />)}
+              </datalist>
             </label>
             <label className="text-sm"><span className="block font-medium">{t('desk.dateFormat')}</span>
               <select className={`mt-1 ${FIELD}`} style={fieldStyle} value={s.dateFormat} onChange={(ev) => set('dateFormat', ev.target.value as DateFormat)}>
@@ -328,13 +419,17 @@ export function CyclesDeskPanel(): JSX.Element {
               </select>
             </label>
             <label className="text-sm"><span className="block font-medium">{t('desk.zodiac')}</span>
-              <select className={`mt-1 ${FIELD}`} style={fieldStyle} value={s.zodiac} onChange={(ev) => set('zodiac', ev.target.value as ZodiacChoice)}>
+              <select className={`mt-1 ${FIELD}`} style={fieldStyle} value={natalZodiac ? 'chart' : s.zodiac} disabled={natalZodiac !== null}
+                onChange={(ev) => set('zodiac', ev.target.value as ZodiacChoice)}>
+                {natalZodiac ? <option value="chart">{t('desk.zodiacFromChart', { zodiac: zodiacName(natalZodiac) })}</option> : null}
                 {ZODIAC_CHOICES.map((c) => (
                   <option key={c} value={c}>{c === 'tropical' ? t('zodiac.tropical') : `${t('zodiac.sidereal')} · ${t(`ayanamsha.${c}` as MessageKey)}`}</option>
                 ))}
               </select>
             </label>
           </div>
+
+          <p id="desk-zone-hint" className="as-fineprint">{t('desk.timeZone.hint')}</p>
 
           <fieldset className="flex flex-wrap gap-x-5 gap-y-2 text-sm">
             <legend className="sr-only">{t('desk.mode')}</legend>
@@ -363,6 +458,9 @@ export function CyclesDeskPanel(): JSX.Element {
           ) : null}
 
           <div className="flex flex-wrap gap-2" role="group" aria-label={t('desk.actions')}>
+            {busy ? (
+              <button type="button" className="as-button-primary" onClick={stop} data-action="stop">{t('desk.stop')}</button>
+            ) : null}
             {actions.map((a) => (
               <button key={a.action} type="button" className="as-button-secondary" disabled={busy || (s.mode === 'natal' && !chart)}
                 data-action={a.action} onClick={() => void run(a.action)}>
@@ -407,7 +505,8 @@ export function CyclesDeskPanel(): JSX.Element {
                         <td className={TD}>{when(e.jd)}</td>
                         <td className="px-2 py-1.5">{describe(e)}</td>
                         <td className={`${TD} text-right`}>{e.kind === 'station' || e.kind === 'extreme' ? '0' : n(e.speed, { maximumFractionDigits: 4, minimumFractionDigits: 4 })}</td>
-                        <td className={TD}>{e.kind === 'aspect' || e.kind === 'parallel' ? cycleText(e.speed) : ''}</td>
+                        {/* A parallel has no cycle: 360° over a declination rate means nothing (0.100.1). */}
+                        <td className={TD}>{e.kind === 'aspect' ? cycleText(e.speed, e.nearStation) : ''}</td>
                         {anyPass ? <td className={TD}>{e.totalPasses ? t('desk.pass', { index: n(e.passIndex!), total: n(e.totalPasses) }) : ''}</td> : null}
                         {anyInfluence ? <td className={TD}>{e.startJd !== undefined ? `${when(e.startJd)} – ${when(e.endJd)}` : ''}</td> : null}
                         <td className="px-2 py-1.5">{note(e)}</td>

@@ -235,6 +235,7 @@ if (bundle) {
     ['SE_Cycles methods: asteroids, harmonics, progressed hits, eclipses (0.99)', 'progressed-hits'],
     ['SE_Cycles review fixes: stars near the ecliptic, barycentric extremes (0.99.1)', 'star-hint'],
     ['Cycles desk page (0.100)', 'desk-results'],
+    ['Cycles desk review fixes: zones, stop, passes by loop (0.100.1)', 'desk-zone-hint'],
     // AGPL §13: the source offer must reach the served bundle, not just the repo.
     ['licence notice', 'Affero'],
   ]) {

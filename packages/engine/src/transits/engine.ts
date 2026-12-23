@@ -29,19 +29,7 @@ import type { Body, ZodiacMode } from '../ephemeris/types.js';
 import { julianDayToIsoUtc } from '../time/julian.js';
 import { signedDelta } from '../math/angles.js';
 import { meanGeocentricSpeed } from '../cycles/engine.js';
-
-/**
- * Pass numbers counted per side of an aspect (0.99.1). A sextile 60° ahead and
- * one 60° behind are two different aspects, not two passes of one; numbering
- * them "1 of 2", "2 of 2" read as a retrograde loop that never happened.
- * Conjunction and opposition have one side.
- */
-function passesBySide(sides: readonly number[]): { passIndex: number; totalPasses: number }[] {
-  return sides.map((side, i) => ({
-    passIndex: sides.slice(0, i + 1).filter((s) => s === side).length,
-    totalPasses: sides.filter((s) => s === side).length,
-  }));
-}
+import { loopSpanDays, passesWithEdges, type PassInput } from './passes.js';
 
 function sideOf(lonA: number, lonB: number, aspect: AspectName): number {
   return ASPECT_DEFINITIONS[aspect].symmetric ? 0 : signedDelta(lonA, lonB) >= 0 ? 1 : -1;
@@ -134,8 +122,20 @@ export function findTransitHits(
 
         const roots = findCrossings(track.jds, values, f, { detectTangencies });
 
-        const positions = roots.map((jd) => provider.calc(jd, body, options.zodiac ? { zodiac: options.zodiac } : {}));
-        const passes = passesBySide(positions.map((position) => sideOf(position.longitude, target.longitude, aspect)));
+        const zodiacOption = options.zodiac ? { zodiac: options.zodiac } : {};
+        const positions = roots.map((jd) => provider.calc(jd, body, zodiacOption));
+        const input = (jd: number, position: { longitude: number; longitudeSpeed: number }): PassInput => ({
+          jd, side: sideOf(position.longitude, target.longitude, aspect), speed: position.longitudeSpeed,
+        });
+        // Passes of one loop, counted whole even where the period cuts the loop (0.100.1).
+        const passes = passesWithEdges(
+          roots.map((jd, k) => input(jd, positions[k]!)), fromJd, toJd, loopSpanDays([body]),
+          (a, b) => {
+            const edge = sampleTrack(provider, body, a, b, Math.max(step, DEFAULT_STEP_DAYS[body]), zodiacOption);
+            return findCrossings(edge.jds, edge.longitudes.map((lon) => aspectError(lon, target.longitude, angle)), f, { detectTangencies })
+              .map((jd) => input(jd, provider.calc(jd, body, zodiacOption)));
+          },
+        );
         roots.forEach((jd, index) => {
           const position = positions[index]!;
           const direction: CrossingDirection =
@@ -179,6 +179,12 @@ export interface AspectarianOptions {
 const DEFAULT_EXCLUDED_PAIRS: readonly (readonly [Body, Body])[] = [
   ['trueNode', 'southNode'],
   ['meanNode', 'southNode'],
+  // The same point measured two ways (0.100.1): their "aspects" are noise.
+  ['meanNode', 'trueNode'],
+  ['meanSouthNode', 'southNode'],
+  ['meanNode', 'meanSouthNode'],
+  ['trueNode', 'meanSouthNode'],
+  ['lilith', 'trueLilith'],
 ];
 
 /**
@@ -247,7 +253,21 @@ export function buildAspectarian(
         });
 
         const pairs = roots.map((jd) => [provider.calc(jd, a, zodiacOption), provider.calc(jd, b, zodiacOption)] as const);
-        const passes = passesBySide(pairs.map(([pa, pb]) => sideOf(pa.longitude, pb.longitude, aspect)));
+        const input = (jd: number, pa: { longitude: number; longitudeSpeed: number }, pb: { longitude: number; longitudeSpeed: number }): PassInput => ({
+          jd, side: sideOf(pa.longitude, pb.longitude, aspect), speed: pa.longitudeSpeed - pb.longitudeSpeed,
+        });
+        const passes = passesWithEdges(
+          roots.map((jd, k) => input(jd, pairs[k]![0], pairs[k]![1])), fromJd, toJd,
+          loopSpanDays([a, b], options.frame === 'heliocentric'),
+          (lo, hi) => {
+            const edgeStep = Math.max(step, Math.min(DEFAULT_STEP_DAYS[a], DEFAULT_STEP_DAYS[b]));
+            const ta = sampleTrack(provider, a, lo, hi, edgeStep, zodiacOption);
+            const tb = sampleTrack(provider, b, lo, hi, edgeStep, zodiacOption);
+            return findCrossings(ta.jds, ta.longitudes.map((lon, k) => aspectError(lon, tb.longitudes[k]!, angle)), f, {
+              detectTangencies: options.detectTangencies ?? true,
+            }).map((jd) => input(jd, provider.calc(jd, a, zodiacOption), provider.calc(jd, b, zodiacOption)));
+          },
+        );
         roots.forEach((jd, index) => {
           const [posA, posB] = pairs[index]!;
           events.push({

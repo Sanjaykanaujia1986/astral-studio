@@ -133,9 +133,12 @@ export {
   type AspectBranch, type WindowSearchOptions,
 } from './aspects/windows.js';
 
+// Pass numbers by retrograde loop (0.100.1).
+export { numberLoops, passesWithEdges, loopSpanDays, LOOP_SPAN_DAYS, type PassInput, type PassNumber } from './transits/passes.js';
+
 // Cycles desk (0.100): P1 x P2 searches in either frame, as SE_Cycles lays them out.
 export {
-  runDesk, natalDeskPoints, degreeDeskPoint, assertDeskPoint, pointKey, cycleDays, DESK_ANGLES,
+  runDesk, natalDeskPoints, degreeDeskPoint, assertDeskPoint, pointKey, cycleDays, isSamePointTwice, DESK_ANGLES,
   type DeskAction, type DeskAspect, type DeskBody, type DeskCoordinate, type DeskEvent, type DeskEventKind,
   type DeskFixed, type DeskFrame, type DeskMover, type DeskPoint, type DeskRequest,
 } from './desk/desk.js';

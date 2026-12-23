@@ -13,7 +13,8 @@ vi.mock('../src/lib/engine.js', () => ({
   getLocations: () => new Promise(() => {}),
 }));
 
-const { CyclesDeskPanel, zoneLabel } = await import('../src/components/CyclesDeskPanel.js');
+const { CyclesDeskPanel, zoneLabel, zoneOffsetMinutes } = await import('../src/components/CyclesDeskPanel.js');
+const { runDesk } = await import('@astro/engine');
 const { useChartStore } = await import('../src/state/chart.js');
 
 const SAMPLE: BirthData = {
@@ -33,10 +34,10 @@ afterEach(() => {
 });
 
 const wrap = () => render(<I18nProvider initialLocale="en"><CyclesDeskPanel /></I18nProvider>);
-const setDates = (from: string, to: string, tz = '0') => {
+const setDates = (from: string, to: string, zone = 'UTC') => {
   fireEvent.change(screen.getByLabelText('Start date'), { target: { value: from } });
   fireEvent.change(screen.getByLabelText('End date'), { target: { value: to } });
-  fireEvent.change(screen.getByLabelText('Time zone (hours from UTC)'), { target: { value: tz } });
+  fireEvent.change(screen.getByLabelText('Time zone'), { target: { value: zone } });
 };
 const only = (list: 'P1' | 'P2', bodies: string[]) => {
   for (const box of screen.getAllByRole('checkbox', { name: new RegExp(`^${list} planets: `) })) {
@@ -76,7 +77,7 @@ describe('cycles desk page', () => {
 
   it('shows times in the chosen zone and format', async () => {
     wrap();
-    setDates('2027-03-01', '2027-04-01', '5.5');
+    setDates('2027-03-01', '2027-04-01', 'UTC+5:30');
     fireEvent.change(screen.getByLabelText('Date format'), { target: { value: 'dmy' } });
     only('P1', ['Sun']);
     fireEvent.click(screen.getByRole('button', { name: '5 · Zero crossings in declination' }));
@@ -125,4 +126,102 @@ describe('cycles desk page', () => {
     expect((screen.getByRole('checkbox', { name: 'P1 planets: Mars' }) as HTMLInputElement).checked).toBe(true);
     expect((screen.getByRole('checkbox', { name: 'P1 planets: Venus' }) as HTMLInputElement).checked).toBe(false);
   });
+});
+
+describe('cycles desk review fixes (0.100.1)', () => {
+  it('follows summer time in a place\'s zone, and keeps a fixed offset fixed', async () => {
+    wrap();
+    setDates('2027-01-01', '2027-12-31', 'America/New_York');
+    fireEvent.change(screen.getByLabelText('Date format'), { target: { value: 'ymd' } });
+    only('P1', ['Sun']);
+    fireEvent.click(screen.getByRole('button', { name: '5 · Zero crossings in declination' }));
+    const found = await rows();
+    // Equinoxes 20 Mar 20:24 UT and 23 Sep 06:01 UT: both in New York summer time (UTC−4).
+    expect(found[0]).toMatch(/^2027-03-20 16:2\d/);
+    expect(found[1]).toMatch(/^2027-09-23 02:0\d/);
+    expect(zoneOffsetMinutes('America/New_York', Date.UTC(2027, 0, 15))).toBe(-300);
+    expect(zoneOffsetMinutes('America/New_York', Date.UTC(2027, 6, 15))).toBe(-240);
+    expect(zoneOffsetMinutes('UTC+5:30', Date.UTC(2027, 6, 15))).toBe(330);
+    expect(zoneOffsetMinutes('Mars/Olympus', 0)).toBeNull();
+  }, 60_000);
+
+  it('refuses an unknown zone in words', () => {
+    wrap();
+    setDates('2027-01-01', '2027-02-01', 'Nowhere/Atlantis');
+    fireEvent.click(screen.getByRole('button', { name: '2 · Sign ingresses' }));
+    expect(screen.getByRole('alert').textContent).toMatch(/Unknown time zone: Nowhere\/Atlantis/);
+  });
+
+  it('keeps an offset saved before 0.100.1', () => {
+    localStorage.setItem('astro.desk.settings', JSON.stringify({ tzHours: 5.5 }));
+    wrap();
+    expect((screen.getByLabelText('Time zone') as HTMLInputElement).value).toBe('UTC+5:30');
+  });
+
+  it('searches to natal planets in the chart\'s zodiac', async () => {
+    useChartStore.setState({ chart: calculateNatalChart(provider, SAMPLE, {
+      settings: { zodiac: { kind: 'sidereal', ayanamsha: 'lahiri' }, nodeType: 'mean' },
+    }) });
+    wrap();
+    fireEvent.click(screen.getByLabelText('Transit to natal planets'));
+    setDates('2027-01-01', '2028-01-01');
+    fireEvent.change(screen.getByLabelText('Date format'), { target: { value: 'ymd' } });
+    expect(screen.getByDisplayValue('From the open chart: Sidereal · Lahiri')).toBeTruthy();
+    only('P1', ['Sun']);
+    only('P2', ['Sun']);
+    fireEvent.click(screen.getByRole('button', { name: '1 · Longitude aspects' }));
+    const found = await rows();
+    // Sidereal solar return 20:38 UT; the tropical one would be 08:28.
+    expect(found.find((r) => /Sun 000 natal Sun/.test(r))).toMatch(/^2027-01-15 20:3\d/);
+  }, 60_000);
+
+  it('says "near a station" instead of a cycle, and gives parallels none', async () => {
+    const station = runDesk(provider, {
+      action: 'stations', fromJd: 2461406.5, toJd: 2461437.5,
+      p1: [{ kind: 'moving', body: 'mars', frame: 'geocentric' }], p2: [], aspects: [],
+    })[0]!;
+    wrap();
+    setDates('2026-10-01', '2027-06-01');
+    fireEvent.change(screen.getByLabelText('Zodiac degree'), { target: { value: (Math.round((station.value! - 0.05) * 100) / 100).toFixed(2) } });
+    only('P1', ['Mars']);
+    fireEvent.click(screen.getByRole('button', { name: 'Transits to this degree (longitude only)' }));
+    const found = await rows();
+    const conj = found.filter((r) => / 000 /.test(r));
+    expect(conj.length).toBe(2);
+    for (const r of conj) expect(r).toMatch(/near a station/);
+    cleanup();
+    wrap();
+    setDates('2027-01-01', '2028-01-01');
+    only('P1', ['Sun']);
+    only('P2', ['Venus']);
+    fireEvent.click(screen.getByRole('button', { name: '4 · Parallels in declination' }));
+    const par = await rows();
+    for (const r of par) expect(r).not.toMatch(/days|months|years|of \d/);
+  }, 60_000);
+
+  it('says what is missing instead of "no events", and lists a custom angle equal to a ticked one once', async () => {
+    wrap();
+    for (const name of ['par', 'c.p']) {
+      const box = screen.getAllByRole('checkbox').find((c) => c.parentElement?.textContent === name) as HTMLInputElement;
+      if (box.checked) fireEvent.click(box);
+    }
+    fireEvent.click(screen.getByRole('button', { name: '4 · Parallels in declination' }));
+    expect((await screen.findByRole('alert')).textContent).toBe('Tick par or c.p for parallels.');
+    for (const code of ['000', '060', '090', '120', '180']) {
+      const box = screen.getByRole('checkbox', { name: code }) as HTMLInputElement;
+      if (box.checked) fireEvent.click(box);
+    }
+    fireEvent.click(screen.getByRole('button', { name: '1 · Longitude aspects' }));
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('Tick at least one aspect for this calculation.'));
+    fireEvent.click(screen.getByRole('checkbox', { name: '060' }));
+    fireEvent.click(screen.getAllByRole('checkbox', { name: 'Custom angle' })[0]!);
+    fireEvent.change(screen.getAllByRole('spinbutton', { name: 'Custom angle' })[0]!, { target: { value: '60' } });
+    setDates('2027-01-01', '2027-02-01');
+    only('P1', ['Sun']);
+    only('P2', ['Moon']);
+    fireEvent.click(screen.getByRole('button', { name: '1 · Longitude aspects' }));
+    const found = await rows();
+    expect(found.every((r) => / 060 /.test(r) && !/ 60 /.test(r))).toBe(true);
+    expect(new Set(found.map((r) => r.slice(0, 20))).size).toBe(found.length);
+  }, 60_000);
 });

@@ -33,6 +33,8 @@ import {
   buildAspectarian,
   findTransitHits,
   analyseCycle,
+  runDesk,
+  type DeskRequest,
   type AspectarianOptions,
   type CycleAnalysis,
   type CycleSearchOptions,
@@ -52,7 +54,8 @@ export type WorkerRequest =
   | { readonly id: number; readonly kind: 'cycle'; readonly options: CycleSearchOptions }
   | { readonly id: number; readonly kind: 'combustion'; readonly options: CombustionJob }
   | { readonly id: number; readonly kind: 'windows'; readonly options: readonly WindowSearchOptions[] }
-  | { readonly id: number; readonly kind: 'vedha'; readonly options: VedhaJob };
+  | { readonly id: number; readonly kind: 'vedha'; readonly options: VedhaJob }
+  | { readonly id: number; readonly kind: 'desk'; readonly options: DeskRequest };
 
 export type WorkerResponse =
   | { readonly id: number; readonly ok: true; readonly result: unknown }
@@ -103,6 +106,9 @@ self.addEventListener('message', (event: MessageEvent<WorkerRequest>) => {
           break;
         case 'vedha':
           result = runVedhaJob(engine, request.options);
+          break;
+        case 'desk':
+          result = runDesk(engine, request.options);
           break;
       }
       const response: WorkerResponse = { id: request.id, ok: true, result };

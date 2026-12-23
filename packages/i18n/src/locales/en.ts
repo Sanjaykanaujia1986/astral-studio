@@ -2823,7 +2823,7 @@ export const en = {
   'desk.lede': 'P1 planets against P2 planets, seen from the Earth or the Sun, in longitude and declination: aspects, parallels, ingresses, stations and declination turns over any period. Methods after SE_Cycles, computed independently. Not investment advice.',
   'desk.from': 'Start date',
   'desk.to': 'End date',
-  'desk.timeZone': 'Time zone (hours from UTC)',
+  'desk.timeZone': 'Time zone',
   'desk.dateFormat': 'Date format',
   'desk.dateFormat.locale': 'As this language writes it',
   'desk.dateFormat.dmy': 'dd/mm/yyyy',
@@ -2890,6 +2890,12 @@ export const en = {
   'desk.shown': 'Showing the first {shown}; the CSV has all of them.',
   'desk.kept': 'Your choices on this page are kept on this device.',
   'desk.method': 'Each exact moment is solved to about a second, not read off a daily table. Speed is how fast the pair\'s separation changes; the full cycle is 360° divided by it, about how long until the same aspect returns. Passes count per side of an aspect.',
+  'desk.timeZone.hint': 'A place (Asia/Kolkata, America/New_York) follows its summer time; UTC+5:30 is a fixed offset.',
+  'desk.badZone': 'Unknown time zone: {zone}. Use a place such as Asia/Kolkata, or UTC+5:30.',
+  'desk.noAngles': 'Tick at least one aspect for this calculation.',
+  'desk.noParallels': 'Tick par or c.p for parallels.',
+  'desk.zodiacFromChart': 'From the open chart: {zodiac}',
+  'desk.stop': 'Stop',
   'body.earth': 'Earth',
 } as const;
 
