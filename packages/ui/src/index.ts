@@ -32,6 +32,7 @@ export {
   ReportDocument, ALL_REPORT_SECTIONS,
   type ReportDocumentProps, type ReportSections,
 } from './report/ReportDocument.js';
+export { chartSubject, type SubjectSource } from './report/subject.js';
 export {
   paperSpec, pageCss, mmToPx, pxToMm, wheelSizeMm,
   PAPER_SIZES, DEFAULT_MARGIN_MM, CSS_DPI, MM_PER_INCH,

@@ -61,6 +61,11 @@ export function DashaSection({ vchart, chart }: { readonly vchart: VedicChart; r
           options={(Object.keys(YEAR_LENGTHS) as YearLengthName[]).map((k) => [k, t('vedic.dasha.yearOption', { name: t(`vedic.dasha.yl.${k}` as 'vedic.dasha.yl.julian'), days: YEAR_LENGTHS[k] })] as const)} />
       </div>
 
+      {/* Which clock the dates run on, said where the dates are (0.102). */}
+      <p className="as-fineprint mb-2" data-part="dasha-anchor-note">
+        {t(anchor === 'civilDate' ? 'vedic.dasha.anchorNote.civilDate' : 'vedic.dasha.anchorNote.birthMoment')}
+      </p>
+
       <p className="mb-2 text-sm">
         {t('vedic.dasha.balanceYmd', { lord: name(result.firstLord), y: bal.years, m: bal.months, d: bal.days })}
         {running.length > 0 ? (
@@ -90,7 +95,7 @@ export function DashaSection({ vchart, chart }: { readonly vchart: VedicChart; r
             <tr key={r.path.join('/') + r.startJd} style={{ ...ROW, ...(isRunning ? { background: 'var(--as-accent-soft, rgba(80,120,255,.12))' } : {}) }}>
               <th scope="row" className={`${TD} text-left font-medium`}>
                 {canOpen ? (
-                  <button type="button" className="underline decoration-dotted" onClick={() => setTrail([...trail, r])}>
+                  <button type="button" className="as-tap underline decoration-dotted" onClick={() => setTrail([...trail, r])}>
                     {name(r.lord)}
                   </button>
                 ) : name(r.lord)}

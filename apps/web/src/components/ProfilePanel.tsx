@@ -42,8 +42,6 @@ export function ProfilePanel(): JSX.Element {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [pw, setPw] = useState({ current: '', next: '' });
-  const [pwState, setPwState] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
     try {
@@ -132,7 +130,21 @@ export function ProfilePanel(): JSX.Element {
         </section>
       ) : null}
 
-      <section className="as-card">
+      <PasswordSection />
+    </div>
+  );
+}
+
+/**
+ * Change your own password (0.102). Its own component so Settings can offer it
+ * to admins, who have no "My details" page and had no way to change theirs.
+ */
+export function PasswordSection(): JSX.Element {
+  const { t } = useTranslator();
+  const [pw, setPw] = useState({ current: '', next: '' });
+  const [pwState, setPwState] = useState<string | null>(null);
+  return (
+    <section className="as-card">
         <h2 className="as-h2">{t('account.password.heading')}</h2>
         <form className="grid gap-3 sm:grid-cols-2" onSubmit={(e) => {
           e.preventDefault();
@@ -159,6 +171,5 @@ export function ProfilePanel(): JSX.Element {
           </div>
         </form>
       </section>
-    </div>
   );
 }

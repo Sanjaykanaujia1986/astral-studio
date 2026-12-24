@@ -1,10 +1,9 @@
 /**
- * Display settings.
+ * Display settings, and the defaults a new chart starts with.
  *
- * These are presentation preferences only — how the chart is shown, not how it
- * is calculated. Calculation settings (house system, zodiac, ayanamsha) belong
- * to the individual chart and are snapshotted with it, so an old chart keeps
- * reproducing correctly after the defaults change.
+ * Calculation settings (house system, zodiac, ayanamsha, nodes) belong to the
+ * individual chart and are snapshotted with it, so an old chart keeps
+ * reproducing correctly after the defaults here change.
  *
  * Persisted to localStorage behind a try/catch: a preference is not worth
  * crashing the app over in a privacy mode that blocks storage.
@@ -51,6 +50,17 @@ export interface DisplaySettings {
   readonly wheelAspects: boolean;
   readonly wheelTicks: boolean;
   readonly wheelSize: WheelSize;
+  /*
+   * What a NEW chart starts with (0.102). Each chart still snapshots its own
+   * settings, so changing these never changes a chart already cast; they only
+   * fill the form when no chart is open, and the pages that take a node type
+   * from the open chart fall back to them. Before this every page had its own
+   * default (Placidus here, Whole Sign there; true nodes here, mean there).
+   */
+  readonly defaultHouseSystem: string;
+  readonly defaultZodiac: 'tropical' | 'sidereal';
+  readonly defaultAyanamsha: string;
+  readonly defaultNodeType: 'true' | 'mean';
 }
 
 export const DEFAULT_DISPLAY_SETTINGS: DisplaySettings = {
@@ -64,6 +74,10 @@ export const DEFAULT_DISPLAY_SETTINGS: DisplaySettings = {
   wheelAspects: true,
   wheelTicks: true,
   wheelSize: 'standard',
+  defaultHouseSystem: 'placidus',
+  defaultZodiac: 'tropical',
+  defaultAyanamsha: 'lahiri',
+  defaultNodeType: 'true',
 };
 
 const STORAGE_KEY = 'astro.display';

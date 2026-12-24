@@ -19,7 +19,9 @@ const ChartTab = lazy(() => import('./ChartTab.js').then((m) => ({ default: m.Ch
 const PlanetPathsTab = lazy(() => import('./PlanetPathsTab.js').then((m) => ({ default: m.PlanetPathsTab })));
 const InstrumentsTab = lazy(() => import('./InstrumentsTab.js').then((m) => ({ default: m.InstrumentsTab })));
 
-const TABS = ['signals', 'venus', 'vedha', 'daily', 'chart', 'planets', 'instruments'] as const;
+// Instruments second (0.102): the price chart and planet paths read what is
+// loaded there, so it sat last behind tabs that depend on it.
+const TABS = ['signals', 'instruments', 'chart', 'planets', 'venus', 'vedha', 'daily'] as const;
 type Tab = (typeof TABS)[number];
 
 export function FinancialAstrologyPanel(): JSX.Element {
@@ -41,6 +43,7 @@ export function FinancialAstrologyPanel(): JSX.Element {
         <strong>{t('fa.disclaimer.heading')}</strong> {t('fa.disclaimer.body')}
       </div>
       <MomentCard {...at} />
+      <p className="as-fineprint -mt-2" data-part="moment-shared">{t('moment.shared')}</p>
       <PriceSourceBar />
       <div role="tablist" aria-label={t('fa.tabs')} className="flex flex-wrap gap-1 border-b as-border-hair">
         {TABS.map((x) => (

@@ -124,7 +124,8 @@ function knownZone(name: string): boolean {
 const civilTime = z.object({
   hour: z.number().int().min(0).max(23),
   minute: z.number().int().min(0).max(59),
-  second: z.number().int().min(0).max(59).optional(),
+  // Stored with its seconds (0.102): a birth saved without them crashed the cast.
+  second: z.number().int().min(0).max(59).default(0),
 });
 const zone = z.union([
   z.object({ kind: z.literal('iana'), zone: z.string().min(1).max(64).refine(knownZone, { message: 'UNKNOWN_ZONE' }) }),
@@ -145,8 +146,13 @@ export const birthSchema = z.object({
   }),
 });
 
-/** A person's own details must include the time: every chart here needs a lagna. */
-export const profileBirthSchema = birthSchema.extend({ time: civilTime });
+/**
+ * A person's own details. The time may be left out when it is not known
+ * (0.102): the chart is then cast without houses or a lagna and every page
+ * says so, rather than turning people away or letting them guess a time that
+ * looks as exact as a recorded one.
+ */
+export const profileBirthSchema = birthSchema;
 
 export const emailSchema = z.string().trim().toLowerCase().email().max(254);
 export const passwordSchema = z.string().min(10).max(200);

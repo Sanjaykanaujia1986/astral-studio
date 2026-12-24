@@ -37,10 +37,33 @@ export function LocationSearch({ value, onChange, error, label, dense = false }:
   const [highlighted, setHighlighted] = useState(0);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [searching, setSearching] = useState(false);
+  /*
+   * "Change" searches for a new place WITHOUT dropping the chosen one (0.102):
+   * it used to clear the place at once, so a reader who only looked lost it,
+   * and a form behind it then cast with no birthplace. The old place stays
+   * the value until a new one is picked; "Keep" goes back to it.
+   */
+  const [editing, setEditing] = useState(false);
 
   const listId = useId();
   const inputId = useId();
+  const errorId = useId();
   const containerRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  // A new error moves focus to the search box, so the reader lands where the fix is,
+  // unless an earlier field of the form is already wrong and already has it.
+  useEffect(() => {
+    if (!error) return;
+    const active = globalThis.document?.activeElement as HTMLElement | null;
+    if (active && active !== inputRef.current && active.getAttribute('aria-invalid') === 'true') return;
+    inputRef.current?.focus();
+  }, [error]);
+
+  // Opening the search from "Change" puts the cursor in it.
+  useEffect(() => {
+    if (editing) inputRef.current?.focus();
+  }, [editing]);
 
   const runSearch = useCallback(async (text: string) => {
     if (text.trim().length < MIN_QUERY_LENGTH) {
@@ -79,10 +102,19 @@ export function LocationSearch({ value, onChange, error, label, dense = false }:
     setQuery('');
     setOpen(false);
     setResults([]);
+    setEditing(false);
+  }
+
+  function keep() {
+    setQuery('');
+    setOpen(false);
+    setResults([]);
+    setEditing(false);
   }
 
   function onKeyDown(event: React.KeyboardEvent<HTMLInputElement>) {
     if (event.key === 'Escape') {
+      if (!open && editing) keep();
       setOpen(false);
       return;
     }
@@ -116,7 +148,7 @@ export function LocationSearch({ value, onChange, error, label, dense = false }:
         {label ?? t('form.birthplace')}
       </label>
 
-      {value && dense ? (
+      {value && !editing && dense ? (
         <div className="mt-1 flex min-h-[44px] items-center gap-2 rounded-md border as-border-strong pl-2 pr-1 text-sm">
           <span className="min-w-0 flex-1 truncate" title={`${value.label} · ${value.latitude.toFixed(4)}°, ${value.longitude.toFixed(4)}° · ${value.timezone}`}>
             <span className="font-medium as-text">{value.label}</span>
@@ -124,12 +156,12 @@ export function LocationSearch({ value, onChange, error, label, dense = false }:
               {value.latitude.toFixed(2)}°, {value.longitude.toFixed(2)}°
             </span>
           </span>
-          <button type="button" onClick={() => onChange(null)}
+          <button type="button" onClick={() => setEditing(true)}
             className="min-h-[32px] shrink-0 rounded px-2 text-xs as-text-accent as-hover-tint">
             {t('form.birthplace.change')}
           </button>
         </div>
-      ) : value ? (
+      ) : value && !editing ? (
         <div className="mt-1 flex items-center justify-between gap-2 rounded-md border as-border-strong as-surface-inset px-3 py-2">
           <div className="min-w-0">
             <div className="truncate text-sm font-medium as-text">{value.label}</div>
@@ -139,7 +171,7 @@ export function LocationSearch({ value, onChange, error, label, dense = false }:
           </div>
           <button
             type="button"
-            onClick={() => onChange(null)}
+            onClick={() => setEditing(true)}
             // min-h-6 rather than more padding: the target grows to the 24 px
             // WCAG 2.5.8 minimum without the label looking oversized.
             className="min-h-6 shrink-0 rounded px-3 py-1 text-xs as-text-muted as-hover-tint"
@@ -150,9 +182,12 @@ export function LocationSearch({ value, onChange, error, label, dense = false }:
       ) : (
         <>
           <input
+            ref={inputRef}
             id={inputId}
             type="text"
             role="combobox"
+            aria-invalid={error ? true : undefined}
+            aria-describedby={error ? errorId : undefined}
             aria-expanded={open}
             aria-controls={listId}
             aria-autocomplete="list"
@@ -168,6 +203,13 @@ export function LocationSearch({ value, onChange, error, label, dense = false }:
             onKeyDown={onKeyDown}
             className={`mt-1 w-full rounded-md border as-border-strong text-sm focus:outline-none focus:ring-1 focus:ring-[var(--as-focus)] ${dense ? 'min-h-[44px] bg-transparent px-2 py-1.5' : 'px-3 py-2'}`}
           />
+
+          {editing && value ? (
+            <button type="button" onClick={keep} data-part="place-keep"
+              className="mt-1 min-h-6 rounded px-2 py-1 text-xs as-text-accent as-hover-tint">
+              {t('form.birthplace.keep', { place: value.label })}
+            </button>
+          ) : null}
 
           {open && query.trim().length >= MIN_QUERY_LENGTH ? (
             <ul
@@ -211,7 +253,7 @@ export function LocationSearch({ value, onChange, error, label, dense = false }:
       )}
 
       {loadError ? <p className="mt-1 text-xs as-text-danger">{loadError}</p> : null}
-      {error ? <p className="mt-1 text-xs as-text-danger">{error}</p> : null}
+      {error ? <p id={errorId} role="alert" className="mt-1 text-xs as-text-danger">{error}</p> : null}
     </div>
   );
 }

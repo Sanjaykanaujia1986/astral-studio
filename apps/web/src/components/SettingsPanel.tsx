@@ -8,9 +8,12 @@
  * drafts. A rough translation and a reviewed one look identical on screen, so
  * saying so is the only way a user can tell.
  */
-import type { JSX } from 'react';
+import { useState, type JSX } from 'react';
 import { LOCALE_LIST, useI18n } from '@astro/i18n';
-import { type Appearance, useSettings, type ChartThemeName, type GlyphStyle, type OrbProfileId } from '../lib/settings.js';
+import { AYANAMSHAS, HOUSE_SYSTEMS } from '@astro/engine';
+import {
+  type Appearance, useSettings, type ChartThemeName, type DisplaySettings, type GlyphStyle, type OrbProfileId,
+} from '../lib/settings.js';
 import type { DegreePrecision } from '@astro/ui';
 
 const LABEL = 'block text-sm font-medium as-text';
@@ -21,6 +24,18 @@ export function SettingsPanel(): JSX.Element {
   const { translator, setLocale } = useI18n();
   const { t } = translator;
   const settings = useSettings();
+  // Reset can be undone (0.102): one tap used to wipe every choice with no way back.
+  const [undo, setUndo] = useState<DisplaySettings | null>(null);
+  const resetAll = () => {
+    const { set: _s, reset: _r, ...before } = useSettings.getState();
+    setUndo(before);
+    settings.reset();
+  };
+  const undoReset = () => {
+    if (!undo) return;
+    for (const key of Object.keys(undo) as (keyof DisplaySettings)[]) settings.set(key, undo[key] as never);
+    setUndo(null);
+  };
 
   return (
     <div className="space-y-4">
@@ -116,13 +131,64 @@ export function SettingsPanel(): JSX.Element {
         </select>
       </div>
 
-      <button
-        type="button"
-        onClick={() => settings.reset()}
-        className="text-sm as-text-muted underline hover:as-text"
-      >
-        {t('settings.reset')}
-      </button>
+      <fieldset className="space-y-4 border-t as-border-hair pt-4" data-part="settings-defaults">
+        <legend className="text-sm font-semibold as-text">{t('settings.defaults')}</legend>
+        <p className="as-fineprint">{t('settings.defaults.explain')}</p>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div>
+            <label htmlFor="defaultHouseSystem" className={LABEL}>{t('form.houseSystem')}</label>
+            <select id="defaultHouseSystem" value={settings.defaultHouseSystem}
+              onChange={(e) => settings.set('defaultHouseSystem', e.target.value)} className={FIELD}>
+              {(Object.keys(HOUSE_SYSTEMS) as (keyof typeof HOUSE_SYSTEMS)[]).map((key) => (
+                <option key={key} value={key}>{t(`houseSystem.${key}`)}</option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label htmlFor="defaultNodeType" className={LABEL}>{t('form.nodeType')}</label>
+            <select id="defaultNodeType" value={settings.defaultNodeType}
+              onChange={(e) => settings.set('defaultNodeType', e.target.value as 'true' | 'mean')} className={FIELD}>
+              <option value="true">{t('nodeType.true')}</option>
+              <option value="mean">{t('nodeType.mean')}</option>
+            </select>
+          </div>
+          <div>
+            <label htmlFor="defaultZodiac" className={LABEL}>{t('form.zodiac')}</label>
+            <select id="defaultZodiac" value={settings.defaultZodiac}
+              onChange={(e) => settings.set('defaultZodiac', e.target.value as 'tropical' | 'sidereal')} className={FIELD}>
+              <option value="tropical">{t('zodiac.tropical')}</option>
+              <option value="sidereal">{t('zodiac.sidereal')}</option>
+            </select>
+          </div>
+          {settings.defaultZodiac === 'sidereal' ? (
+            <div>
+              <label htmlFor="defaultAyanamsha" className={LABEL}>{t('form.ayanamsha')}</label>
+              <select id="defaultAyanamsha" value={settings.defaultAyanamsha}
+                onChange={(e) => settings.set('defaultAyanamsha', e.target.value)} className={FIELD}>
+                {(Object.keys(AYANAMSHAS) as (keyof typeof AYANAMSHAS)[]).filter((k) => k !== 'custom').map((key) => (
+                  <option key={key} value={key}>{t(`ayanamsha.${key}`)}</option>
+                ))}
+              </select>
+            </div>
+          ) : null}
+        </div>
+      </fieldset>
+
+      <div className="flex flex-wrap items-center gap-3 border-t as-border-hair pt-4">
+        <button type="button" onClick={resetAll} data-part="settings-reset"
+          className="as-button-secondary min-h-[44px]">
+          {t('settings.reset')}
+        </button>
+        {undo ? (
+          <p role="status" className="flex flex-wrap items-center gap-2 text-sm as-text">
+            {t('settings.reset.done')}
+            <button type="button" onClick={undoReset} data-part="settings-undo"
+              className="min-h-[44px] rounded px-3 font-medium as-text-accent as-hover-tint">
+              {t('settings.reset.undo')}
+            </button>
+          </p>
+        ) : null}
+      </div>
     </div>
   );
 }

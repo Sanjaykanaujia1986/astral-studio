@@ -6,7 +6,7 @@
  * which is the point of the engine and worth exposing rather than hiding behind
  * a menu of named cycles.
  */
-import { useCallback, useMemo, useState, type JSX } from 'react';
+import { Fragment, useCallback, useMemo, useState, type JSX } from 'react';
 import {
   currentPhase,
   expectedSynodicPeriod,
@@ -27,11 +27,40 @@ const CYCLE_BODIES: readonly Body[] = [
 ];
 
 const DIVISION_CHOICES = [1, 4, 8] as const;
+/** Rows shown at once. A Moon pair over decades runs to thousands. */
+const ROW_CAP = 200;
+/** About this many cycles fit the suggested search span (0.102). */
+const CYCLES_TO_SHOW = 10;
+
+/**
+ * Years that hold about ten cycles of the pair: one year for a lunation, two
+ * centuries for Jupiter and Saturn. A fixed 90 years gave 1,100 lunations
+ * (most never shown) or under five great conjunctions.
+ */
+export function suggestedYears(fast: Body, slow: Body): number {
+  if (fast === slow) return 1;
+  const days = expectedSynodicPeriod(...orderBySpeed(fast, slow));
+  return Math.max(1, Math.min(400, Math.ceil((days * CYCLES_TO_SHOW) / 365.2422)));
+}
+
+/**
+ * Which rows to show when there are more than the cap: a window around today,
+ * so the cycle in progress is always in view rather than cut off at the end.
+ */
+export function rowWindow(eventJds: readonly number[], todayJdValue: number, cap = ROW_CAP): { start: number; end: number; todayIndex: number } {
+  const todayIndex = eventJds.findIndex((jd) => jd >= todayJdValue);
+  const at = todayIndex === -1 ? eventJds.length : todayIndex;
+  if (eventJds.length <= cap) return { start: 0, end: eventJds.length, todayIndex: at };
+  const start = Math.max(0, Math.min(at - Math.floor(cap / 2), eventJds.length - cap));
+  return { start, end: start + cap, todayIndex: at };
+}
 
 const FIELD =
   'rounded-md border as-border-strong px-3 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-[var(--as-focus)]';
 const TH = 'px-3 py-2 text-left text-xs font-medium uppercase tracking-wide as-text-muted';
 const TD = 'px-3 py-2 whitespace-nowrap';
+
+const samePairOf = (a: Body, b: Body): boolean => a === b;
 
 function todayJd(): number {
   const now = new Date();
@@ -47,13 +76,25 @@ export function CyclesPanel(): JSX.Element {
   const [fast, setFast] = useState<Body>('jupiter');
   const [slow, setSlow] = useState<Body>('saturn');
   const [divisions, setDivisions] = useState<number>(1);
-  const [years, setYears] = useState(90);
+  const [years, setYears] = useState(() => suggestedYears('jupiter', 'saturn'));
+  // The span follows the pair until the reader types their own.
+  const [yearsTouched, setYearsTouched] = useState(false);
+  const pick = (which: 'fast' | 'slow', body: Body) => {
+    const nextFast = which === 'fast' ? body : fast;
+    const nextSlow = which === 'slow' ? body : slow;
+    if (which === 'fast') setFast(body); else setSlow(body);
+    if (!yearsTouched) setYears(suggestedYears(nextFast, nextSlow));
+    setResult(null);
+  };
+  // Read faster to slower whatever order they were picked in; say so when swapped.
+  const [orderedFast, orderedSlow] = orderBySpeed(fast, slow);
+  const swapped = !samePairOf(fast, slow) && orderedFast !== fast;
   const [result, setResult] = useState<CycleAnalysis | null>(null);
   const [phase, setPhase] = useState<CurrentPhase | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const samePair = fast === slow;
+  const samePair = samePairOf(fast, slow);
   const estimate = useMemo(
     () => (samePair ? null : expectedSynodicPeriod(fast, slow)),
     [fast, slow, samePair],
@@ -95,7 +136,7 @@ export function CyclesPanel(): JSX.Element {
       <div className="flex flex-wrap items-end gap-3 px-3">
         <label className="text-sm">
           <span className="block font-medium as-text">{t('cycles.faster')}</span>
-          <select value={fast} onChange={(e) => setFast(e.target.value as Body)} className={`mt-1 ${FIELD}`}>
+          <select value={fast} onChange={(e) => pick('fast', e.target.value as Body)} className={`mt-1 ${FIELD}`}>
             {CYCLE_BODIES.map((body) => (
               <option key={body} value={body}>{t(`body.${body}`)}</option>
             ))}
@@ -104,7 +145,7 @@ export function CyclesPanel(): JSX.Element {
 
         <label className="text-sm">
           <span className="block font-medium as-text">{t('cycles.slower')}</span>
-          <select value={slow} onChange={(e) => setSlow(e.target.value as Body)} className={`mt-1 ${FIELD}`}>
+          <select value={slow} onChange={(e) => pick('slow', e.target.value as Body)} className={`mt-1 ${FIELD}`}>
             {CYCLE_BODIES.map((body) => (
               <option key={body} value={body}>{t(`body.${body}`)}</option>
             ))}
@@ -133,7 +174,7 @@ export function CyclesPanel(): JSX.Element {
             min={1}
             max={400}
             value={years}
-            onChange={(e) => setYears(Math.max(1, Math.min(400, Number(e.target.value) || 1)))}
+            onChange={(e) => { setYearsTouched(true); setYears(Math.max(1, Math.min(400, Number(e.target.value) || 1))); }}
             className={`mt-1 w-24 ${FIELD}`}
           />
         </label>
@@ -148,10 +189,19 @@ export function CyclesPanel(): JSX.Element {
         </button>
       </div>
 
+      {samePair ? (
+        <p role="alert" className="px-3 text-sm as-text-warning" data-part="cycles-same">{t('cycles.samePair')}</p>
+      ) : null}
+      {swapped ? (
+        <p className="px-3 text-xs as-text" data-part="cycles-swapped">
+          {t('cycles.swapped', { fast: t(`body.${orderedFast}`), slow: t(`body.${orderedSlow}`) })}
+        </p>
+      ) : null}
+
       {estimate !== null ? (
         <p className="px-3 text-xs as-text-muted">
           <span className="me-1 inline-flex items-center gap-1 as-text">
-            <BodyGlyph body={fast} tinted /><BodyGlyph body={slow} tinted />
+            <BodyGlyph body={orderedFast} tinted /><BodyGlyph body={orderedSlow} tinted />
           </span>
           {t('cycles.period.expected')}: {t('unit.days', { n: n(estimate, { maximumFractionDigits: 1 }) })}
           {' · '}
@@ -203,7 +253,16 @@ export function CyclesPanel(): JSX.Element {
 
           {result.events.length === 0 ? (
             <p className="px-3 py-6 text-sm as-text-muted">{t('cycles.empty')}</p>
-          ) : (
+          ) : (() => {
+            const now = todayJd();
+            const win = rowWindow(result.events.map((e) => e.jd), now);
+            const shown = result.events.slice(win.start, win.end);
+            return (<>
+            {result.events.length > ROW_CAP ? (
+              <p className="mx-3 rounded as-note-info p-2 text-xs" data-part="cycles-capped">
+                {t('cycles.capped', { shown: n(ROW_CAP), total: n(result.events.length) })}
+              </p>
+            ) : null}
             <div className="overflow-x-auto">
               <table className="w-full border-collapse text-sm">
                 <caption className="sr-only">{t('cycles.title')}</caption>
@@ -215,10 +274,16 @@ export function CyclesPanel(): JSX.Element {
                   </tr>
                 </thead>
                 <tbody>
-                  {result.events.slice(0, 200).map((event) => (
+                  {shown.map((event, i) => (<Fragment key={`${event.phase}-${event.jd}`}>
+                    {win.start + i === win.todayIndex ? (
+                      <tr data-part="cycles-today">
+                        <td colSpan={3} className="px-3 py-1 text-xs font-semibold as-text-accent">
+                          {t('cycles.today', { date: d(new Date().toISOString(), { dateStyle: 'medium' }) })}
+                        </td>
+                      </tr>
+                    ) : null}
                     <tr
-                      key={`${event.phase}-${event.jd}`}
-                      className="border-b as-border-hair last:border-0"
+                      className={`border-b as-border-hair last:border-0 ${win.start + i === win.todayIndex ? 'as-row-selected' : ''}`}
                     >
                       <td className={`${TD} tabular-nums`}>
                         {d(event.utcIso, { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' })}
@@ -237,11 +302,12 @@ export function CyclesPanel(): JSX.Element {
                           : t('transit.pass.single')}
                       </td>
                     </tr>
-                  ))}
+                  </Fragment>))}
                 </tbody>
               </table>
             </div>
-          )}
+            </>);
+          })()}
         </div>
       ) : null}
     </div>

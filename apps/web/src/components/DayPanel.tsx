@@ -242,13 +242,27 @@ export function DayPanel({ natal }: { readonly natal: NatalChart }): JSX.Element
 }
 
 /** Shown in the same place when there is no chart yet. */
-export function DayPanelEmpty(): JSX.Element {
+/**
+ * No chart. An admin is sent to Chart Studio to cast one; a customer cannot
+ * cast charts, so telling them to was a dead end (0.102): their chart comes
+ * from their registered details, and those are where to look.
+ */
+export function DayPanelEmpty({ customer = false }: { readonly customer?: boolean }): JSX.Element {
   const { t } = useTranslator();
   return (
     <section className="as-card" data-day-panel>
       <h2 className="as-h2">{t('dashboard.day.heading')}</h2>
-      <p className="as-body">{t('dashboard.day.needsChart')}</p>
-      <Link to="/chart" className="as-button-secondary">{t('nav.chartStudio')}</Link>
+      {customer ? (
+        <>
+          <p className="as-body">{t('dashboard.customer.noChart')}</p>
+          <Link to="/profile" className="as-button-secondary">{t('nav.profile')}</Link>
+        </>
+      ) : (
+        <>
+          <p className="as-body">{t('dashboard.day.needsChart')}</p>
+          <Link to="/chart" className="as-button-secondary">{t('nav.chartStudio')}</Link>
+        </>
+      )}
     </section>
   );
 }

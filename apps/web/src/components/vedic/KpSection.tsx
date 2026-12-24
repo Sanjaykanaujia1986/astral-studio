@@ -7,6 +7,7 @@ import type { EphemerisProvider, NatalChart } from '@astro/engine';
 import { useTranslator } from '@astro/i18n';
 import { kpChart, fourStep, cuspsSubbedBy, kpEvent, KP_EVENTS, type KpChart, type KpLink, type Graha } from '@astro/vedic';
 import { ROW, Select, Table, TD, MUTED, useJy } from './shared.js';
+import { FinePrint } from '../FinePrint.js';
 
 const NINE: readonly Graha[] = ['sun', 'moon', 'mars', 'mercury', 'jupiter', 'venus', 'saturn', 'rahu', 'ketu'];
 const list = (xs: readonly number[]): string => (xs.length ? xs.join(', ') : '—');
@@ -146,8 +147,8 @@ export function KpSection({ chart, provider, print }: {
         </div>
         {eventTable(ev)}
       </>) : null}
-      {show('events') ? <p className="as-fineprint mt-3">{t('vedic.kp.evNote')}</p> : null}
-      {show('cusps') ? <p className="as-fineprint mt-3">{t('vedic.kp.note')}</p> : null}
+      {show('events') ? <FinePrint className="mt-3" text={t('vedic.kp.evNote')} /> : null}
+      {show('cusps') ? <FinePrint className="mt-3" text={t('vedic.kp.note')} /> : null}
     </section>
   );
 }

@@ -481,7 +481,18 @@ export function ResearchPanel(): JSX.Element {
               {symbolChoices.map((c) => <option key={c.symbol} value={c.symbol}>{c.name}</option>)}
             </datalist>
           </label>
-          {/* One button fetches this symbol with every other price: Fetch all market data, above (0.76). */}
+          {/*
+            Its own button again (0.102): the study is often the only thing
+            being worked on, and fetching every instrument to get one symbol
+            was slow and hid which fetch had failed. Fetch all, above, still
+            includes it.
+          */}
+          <button type="button" data-part="signals-fetch"
+            disabled={fetching || symbol.trim() === ''}
+            onClick={() => void useSeriesStore.getState().fetchSymbol(apiProvider, symbol.trim())}
+            className="min-h-[44px] rounded-md as-solid px-4 text-sm font-medium">
+            {t('research.fetchSymbol')}
+          </button>
           <p className="pb-2 text-xs as-text-muted" role="status">
             {fetching ? t('provider.fetching') : t('provider.fetchAllHint')}
           </p>

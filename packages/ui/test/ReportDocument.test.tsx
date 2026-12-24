@@ -173,7 +173,7 @@ describe('a chart with no birth time', () => {
     expect(html).not.toContain('House cusps</h2>');
   });
 
-  it('falls back to a placeholder title rather than printing "undefined"', () => {
+  it('falls back to the birth date and place rather than "undefined" (0.102)', () => {
     const html = render(
       <ReportDocument
         chart={timeless}
@@ -182,7 +182,9 @@ describe('a chart with no birth time', () => {
         generatedIso={GENERATED}
       />,
     );
-    expect(html).toContain('Untitled chart');
+    // "Untitled chart" said nothing; the date and place say whose chart it is.
+    expect(html).toContain('Chart for January 15, 1990, Mumbai');
+    expect(html).not.toContain('Untitled chart');
     expect(html).not.toContain('undefined');
   });
 });

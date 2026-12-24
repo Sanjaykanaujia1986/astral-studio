@@ -162,7 +162,9 @@ export function AspectarianPanel(): JSX.Element {
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-center gap-2 px-3 pt-2">
+      {/* The page's h2 (0.102): the day headings below are h3s, not h4s under the h1. */}
+      <h2 className="as-h2 px-3 pt-2">{t('aspectarian.title')}</h2>
+      <div className="flex flex-wrap items-center gap-2 px-3">
         <div className="flex rounded-md border as-border-strong">
           {PERIODS.map((option) => (
             <button

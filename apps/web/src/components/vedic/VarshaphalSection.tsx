@@ -7,6 +7,7 @@ import type { EphemerisProvider, NatalChart } from '@astro/engine';
 import { useTranslator } from '@astro/i18n';
 import { varshaphal, progression, type Graha } from '@astro/vedic';
 import { ROW, Select, Table, TD, MUTED, localDate, localDateTime, utcOffsetLabel, useJy } from './shared.js';
+import { FinePrint } from '../FinePrint.js';
 
 const BODIES: readonly (Graha | 'lagna')[] = ['lagna', 'sun', 'moon', 'mars', 'mercury', 'jupiter', 'venus', 'saturn', 'rahu', 'ketu'];
 
@@ -102,7 +103,7 @@ export function VarshaphalSection({ chart, provider, print }: {
           </tr>
         ))}
       </Table>
-      <p className="as-fineprint mt-3">{t('vedic.varsha.note')}</p>
+      <FinePrint className="mt-3" text={t('vedic.varsha.note')} />
     </section>
   );
 }

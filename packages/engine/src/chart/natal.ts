@@ -74,7 +74,11 @@ export function calculateNatalChart(
   const timeKnown = birth.time !== undefined;
   // Midnight is a neutral placeholder for a date-only chart. It is never used
   // for houses or angles — see the module note.
-  const time: CivilTime = birth.time ?? { hour: 0, minute: 0, second: 0 };
+  // A stored time may leave the seconds out (the API accepts it), and a missing
+  // field is NaN downstream, which crashed the cast (0.102): it means :00.
+  const time: CivilTime = birth.time
+    ? { hour: birth.time.hour, minute: birth.time.minute, second: birth.time.second ?? 0 }
+    : { hour: 0, minute: 0, second: 0 };
 
   const resolved =
     birth.zone.kind === 'iana'

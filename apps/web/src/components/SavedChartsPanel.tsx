@@ -8,10 +8,11 @@ import { useCallback, useEffect, useState, type JSX } from 'react';
 import type { BirthData, ChartSettings, NatalChart } from '@astro/engine';
 import { useTranslator } from '@astro/i18n';
 import {
-  CloudError, deleteChart, getChartSettings, getOwnerKey, listCharts, saveChart, setOwnerKey,
+  CloudError, deleteChart, getChartSettings, listCharts, saveChart,
   type SavedChartSummary,
 } from '../lib/cloud.js';
 import { KNOWN_ERRORS } from '../lib/cloudErrors.js';
+import { chartSubject } from '@astro/ui';
 
 export interface SavedChartsPanelProps {
   readonly chart: NatalChart | null;
@@ -27,8 +28,6 @@ export function SavedChartsPanel({ chart, onOpen }: SavedChartsPanelProps): JSX.
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [status, setStatus] = useState<string | null>(null);
-  const [showKey, setShowKey] = useState(false);
-  const [keyInput, setKeyInput] = useState('');
 
   const errorText = useCallback(
     (cause: unknown) => {
@@ -70,7 +69,7 @@ export function SavedChartsPanel({ chart, onOpen }: SavedChartsPanelProps): JSX.
         : undefined;
       const { orbProfile: _orbs, aspects: _aspects, bodies: _bodies, ...settings } = chart.settings;
       await saveChart({
-        name: chart.input.name?.trim() || chart.input.place.label || t('report.untitledSubject'),
+        name: chart.input.name?.trim() || chartSubject(t, d, { date: chart.input.date, place: chart.input.place }),
         birth: chart.input,
         settings,
         summary: {
@@ -119,16 +118,6 @@ export function SavedChartsPanel({ chart, onOpen }: SavedChartsPanelProps): JSX.
     },
     [errorText, refresh, t],
   );
-
-  const restoreKey = useCallback(async () => {
-    if (!setOwnerKey(keyInput)) {
-      setError(t('cloud.error.OWNER_KEY_REQUIRED'));
-      return;
-    }
-    setKeyInput('');
-    setStatus(t('cloud.keyRestored'));
-    await refresh();
-  }, [keyInput, refresh, t]);
 
   return (
     <div className="space-y-3 text-sm">
@@ -184,32 +173,6 @@ export function SavedChartsPanel({ chart, onOpen }: SavedChartsPanelProps): JSX.
 
       <p className="text-xs leading-relaxed as-text-muted">{t('cloud.privacy')}</p>
 
-      <details open={showKey} onToggle={(e) => setShowKey((e.target as HTMLDetailsElement).open)}>
-        <summary className="cursor-pointer text-xs as-text-muted">{t('cloud.key.title')}</summary>
-        <div className="mt-2 space-y-2">
-          <p className="text-xs as-text-muted">{t('cloud.key.explain')}</p>
-          {showKey ? (
-            <code className="block break-all rounded as-surface-inset p-2 text-[11px]">{getOwnerKey()}</code>
-          ) : null}
-          <label className="block text-xs">
-            <span className="as-text-muted">{t('cloud.key.restore')}</span>
-            <input
-              value={keyInput}
-              onChange={(e) => setKeyInput(e.target.value)}
-              spellCheck={false}
-              className="mt-1 w-full rounded border as-border-strong px-2 py-1 font-mono text-[11px]"
-            />
-          </label>
-          <button
-            type="button"
-            onClick={() => void restoreKey()}
-            disabled={keyInput.trim().length === 0}
-            className="min-h-6 rounded border as-border-strong px-3 py-1 text-xs as-hover-inset disabled:opacity-50"
-          >
-            {t('cloud.key.apply')}
-          </button>
-        </div>
-      </details>
     </div>
   );
 }

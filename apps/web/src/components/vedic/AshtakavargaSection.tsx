@@ -7,6 +7,7 @@ import { useMemo, useState, type JSX } from 'react';
 import { useTranslator } from '@astro/i18n';
 import { ashtakavarga, grahaLongitudes, AV_OWNERS, AV_CONTRIBUTORS, type AvOwner, type VedicChart } from '@astro/vedic';
 import { ROW, Select, Table, TD, useJy } from './shared.js';
+import { FinePrint } from '../FinePrint.js';
 
 export function AshtakavargaSection({ vchart, print }: {
   readonly vchart: VedicChart;
@@ -90,7 +91,7 @@ export function AshtakavargaSection({ vchart, print }: {
           <h3 className="as-h3 report-heading mb-1">{t('vedic.av.pindas')}</h3>
           {pindas}
         </section>
-        <p className="as-fineprint mt-3">{t('vedic.av.note')}</p>
+        <FinePrint className="mt-3" text={t('vedic.av.note')} />
       </>
     );
   }
@@ -124,7 +125,7 @@ export function AshtakavargaSection({ vchart, print }: {
         <Select label={t('vedic.av.owner')} value={owner} onChange={setOwner} options={AV_OWNERS.map((o) => [o, gn(o)] as const)} />
       </div>
       {contributors(owner)}
-      <p className="as-fineprint mt-3">{t('vedic.av.note')}</p>
+      <FinePrint className="mt-3" text={t('vedic.av.note')} />
     </section>
   );
 }

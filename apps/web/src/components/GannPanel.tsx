@@ -44,6 +44,7 @@ const PlanetPathsTab = lazy(() => import('./finastro/PlanetPathsTab.js').then((m
 import { getProvider } from '../lib/engine.js';
 import { useSettings } from '../lib/settings.js';
 import { downloadSvg } from '../lib/download-svg.js';
+import { FinePrint } from './FinePrint.js';
 
 const FIELD = 'w-full max-w-full rounded-md border px-3 py-1.5 text-sm';
 const LABEL = 'min-w-0 max-w-full text-sm';
@@ -531,6 +532,8 @@ export function GannPanel(): JSX.Element {
       </section>
 
       <MomentCard {...at} />
+      {/* Said on both pages that share it (0.102): changing it here changes Financial astrology too. */}
+      <p className="as-fineprint -mt-2" data-part="moment-shared">{t('moment.shared')}</p>
 
       {/* The same price source and Fetch all market data button as Financial astrology (0.76): the fans' series comes from it. */}
       <PriceSourceBar />
@@ -942,8 +945,8 @@ export function GannPanel(): JSX.Element {
             {projections.length ? (
               <p className="as-fineprint mt-3" data-part="fan-price-lines">{t('gann.fan.priceLines', { count: n(projections.length) })}</p>
             ) : null}
-            <p className="as-fineprint mt-3">{t('gann.fan.barsNotDays')}</p>
-            <p className="as-fineprint mt-1">{t('gann.export.note')}</p>
+            <FinePrint className="mt-3" text={t('gann.fan.barsNotDays')} />
+            <FinePrint className="mt-1" text={t('gann.export.note')} />
 
             {fan ? (
               <div className="mt-3 overflow-x-auto">
@@ -1104,7 +1107,7 @@ export function GannPanel(): JSX.Element {
             </div>
 
             {method === 'square' ? (
-              <p className="as-fineprint mb-3">{t('gann.projection.turnWarning')}</p>
+              <FinePrint className="mb-3" text={t('gann.projection.turnWarning')} />
             ) : null}
             {projectionResult === null ? (
               <p className="as-body mb-3" role="alert" style={alertStyle}>{t('gann.projection.failed')}</p>
@@ -1224,7 +1227,7 @@ export function GannPanel(): JSX.Element {
           {!seasonalFailed && seasonalFromAnchor.length > 0 ? (
             <>
               <h3 className="as-h3 mt-4">{t('gann.counts.seasonal')}</h3>
-              <p className="as-fineprint mb-2">{t('gann.counts.seasonalSource')}</p>
+              <FinePrint className="mb-2" text={t('gann.counts.seasonalSource')} />
               <ul className="as-list">
                 {seasonalFromAnchor.map((entry) => (
                   <li key={entry.date} className="text-sm">
@@ -1245,13 +1248,13 @@ export function GannPanel(): JSX.Element {
             </>
           ) : null}
 
-          <p className="as-fineprint mt-3">{t('gann.counts.notAForecast')}</p>
+          <FinePrint className="mt-3" text={t('gann.counts.notAForecast')} />
       </section>
 
       {/* ------------------------------------- notes and templates */}
       <section className="as-card">
         <h2 className="as-h2">{t('gann.notes.heading')}</h2>
-        <p className="as-fineprint mb-3">{t('gann.notes.pinned')}</p>
+        <FinePrint className="mb-3" text={t('gann.notes.pinned')} />
 
         <div className="mb-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <label className={`${LABEL} lg:col-span-2`}>
@@ -1344,7 +1347,7 @@ export function GannPanel(): JSX.Element {
         ) : null}
 
         <h3 className="as-h3 mt-4">{t('gann.templates.heading')}</h3>
-        <p className="as-fineprint mb-2">{t('gann.templates.what')}</p>
+        <FinePrint className="mb-2" text={t('gann.templates.what')} />
         <div className="mb-3 flex flex-wrap items-end gap-2">
           <label className={LABEL}>
             <span className="block font-medium">{t('gann.templates.name')}</span>
@@ -1406,10 +1409,10 @@ export function GannPanel(): JSX.Element {
           />
         ) : null}
 
-        <p className="as-fineprint mt-3">{t('gann.notes.kept')}</p>
+        <FinePrint className="mt-3" text={t('gann.notes.kept')} />
       </section>
 
-      <p className="as-fineprint">{t('gann.conventions')}</p>
+      <FinePrint text={t('gann.conventions')} />
     </div>
   );
 }

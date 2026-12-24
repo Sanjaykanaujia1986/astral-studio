@@ -10,6 +10,7 @@ import {
   SEVEN, NAKSHATRAS, grahaLongitudes, dailyPower, moonTaraSchedule, gochar, localJd, type VedicChart,
 } from '@astro/vedic';
 import { ROW, Select, Table, TD, MUTED, localDateTime, useJy } from './shared.js';
+import { FinePrint } from '../FinePrint.js';
 
 export function TransitSection({ vchart, chart, provider, print }: {
   readonly vchart: VedicChart; readonly chart: NatalChart; readonly provider: EphemerisProvider;
@@ -75,7 +76,7 @@ export function TransitSection({ vchart, chart, provider, print }: {
               </tr>
             ))}
           </Table>
-          <p className="as-fineprint mt-3">{t('vedic.tr.powerNote')}</p>
+          <FinePrint className="mt-3" text={t('vedic.tr.powerNote')} />
         </>
       ) : null}
 
@@ -95,7 +96,7 @@ export function TransitSection({ vchart, chart, provider, print }: {
               </tr>
             ))}
           </Table>
-          <p className="as-fineprint mt-3">{t('vedic.tr.moonNote')}</p>
+          <FinePrint className="mt-3" text={t('vedic.tr.moonNote')} />
         </>
       ) : null}
 
@@ -115,7 +116,7 @@ export function TransitSection({ vchart, chart, provider, print }: {
               </tr>
             ))}
           </Table>
-          <p className="as-fineprint mt-3">{t('vedic.tr.gocharNote')}</p>
+          <FinePrint className="mt-3" text={t('vedic.tr.gocharNote')} />
         </>
       ) : null}
     </section>

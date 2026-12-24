@@ -82,6 +82,7 @@ export function AuthScreen(): JSX.Element {
               submitLabel={t(busy ? 'account.working' : 'account.register')}
               busy={busy}
               error={error}
+              note={t('account.register.locked')}
               onSubmit={(details) => {
                 if (password.length < 10) { setError(t('account.error.INVALID_PASSWORD')); return; }
                 void run(() => register({ ...details, email, password }));
@@ -89,7 +90,6 @@ export function AuthScreen(): JSX.Element {
             >
               {credentials}
             </DetailsForm>
-            <p className="as-fineprint mt-3">{t('account.register.locked')}</p>
           </>
         )}
       </section>

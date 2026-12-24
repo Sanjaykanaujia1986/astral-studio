@@ -21,6 +21,7 @@ import { useTranslator, type MessageKey } from '@astro/i18n';
 import {
   BodyGlyph, VedicChartFigure, pageCss,
   type ChartTheme, type PaperSpec, type VedicLayoutStyle,
+  chartSubject,
 } from '@astro/ui';
 import { norm360, SIGNS, type Body } from '@astro/engine';
 import {
@@ -319,7 +320,7 @@ function Flourish(): JSX.Element {
 export function KundliBooklet({
   chart, paper, sections, style = 'north', sex = 'male', theme, attribution, generatedIso,
 }: KundliBookletProps): JSX.Element {
-  const { t, n, locale } = useTranslator();
+  const { t, n, d, locale } = useTranslator();
   const { gn, gshort, rn, rshort, sc, signDms, nak } = useJy();
   const reason = useYogaReason();
   const include: KundliSections = { ...ALL_KUNDLI_SECTIONS, ...sections };
@@ -402,7 +403,7 @@ export function KundliBooklet({
     return Array.from({ length: VARSHA_YEARS }, (_, a) => varshaphal(provider, o, a));
   }, [provider, hasLagna, include.annual, chart, off]);
 
-  const name = chart.input.name || t('report.untitledSubject');
+  const name = chart.input.name || chartSubject(t, d, { date: chart.input.date, place: chart.input.place });
   const moon = vchart.placements.find((p) => p.body === 'moon');
   const pc = vchart.panchang;
   const figure = (mm: number) => ({ width: `${mm}mm` });

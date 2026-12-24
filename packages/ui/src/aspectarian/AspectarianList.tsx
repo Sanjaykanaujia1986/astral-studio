@@ -50,7 +50,7 @@ export function AspectarianList(
       <ul className="divide-y divide-[var(--as-border)]">
         {[...days.entries()].map(([dayKey, dayEvents]) => (
           <li key={dayKey} className="px-3 py-2">
-            <h4 className="mb-1 text-xs font-semibold uppercase tracking-wide as-text-muted">
+            <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide as-text-muted">
               {d(`${dayKey}T00:00:00Z`, {
                 weekday: 'short',
                 day: 'numeric',
@@ -58,7 +58,7 @@ export function AspectarianList(
                 year: 'numeric',
                 timeZone: 'UTC',
               })}
-            </h4>
+            </h3>
 
             <ul className="space-y-1">
               {dayEvents.map((event) => {

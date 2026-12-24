@@ -7,6 +7,7 @@ import type { EphemerisProvider, NatalChart } from '@astro/engine';
 import { useTranslator } from '@astro/i18n';
 import { sadeSati, signStays, saturnOverMoon, grahaLongitudes, type VedicChart } from '@astro/vedic';
 import { ROW, Select, Table, TD, localDate, MUTED, useJy } from './shared.js';
+import { FinePrint } from '../FinePrint.js';
 
 export function SadeSatiSection(props: {
   readonly vchart: VedicChart; readonly chart: NatalChart; readonly provider: EphemerisProvider;
@@ -97,7 +98,7 @@ export function SadeSatiSection(props: {
           </tr>
         ))}
       </Table>
-      <p className="as-fineprint mt-3">{t('vedic.sadeSati.note')}</p>
+      <FinePrint className="mt-3" text={t('vedic.sadeSati.note')} />
     </section>
   );
 }

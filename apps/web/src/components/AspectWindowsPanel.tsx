@@ -22,6 +22,7 @@ import { useTranslator, type MessageKey } from '@astro/i18n';
 import { searchAspectWindows, cancelSearches, SearchError } from '../lib/search.js';
 import { getProvider } from '../lib/engine.js';
 import { useChartStore } from '../state/chart.js';
+import { useSettings } from '../lib/settings.js';
 import { FIELD, BUTTON, PRIMARY, TH, TD, LayerBadge, useInstant, msOfJd, fmtDeg, ExportBar } from './finastro/shared.js';
 import type { Sheet } from '../lib/exporter.js';
 
@@ -41,7 +42,9 @@ export function AspectWindowsPanel(): JSX.Element {
   const [mode, setMode] = useState<Mode>('transit-transit');
   const [from, setFrom] = useState(today);
   const [to, setTo] = useState(() => plus(today(), 90));
-  const [nodeType, setNodeType] = useState<NodeType>('mean');
+  // The open chart's nodes, else the default new charts use (0.102); it was always mean here.
+  const defaultNodeType = useSettings((x) => x.defaultNodeType);
+  const [nodeType, setNodeType] = useState<NodeType>(() => chart?.settings.nodeType ?? defaultNodeType);
   const [bodiesA, setBodiesA] = useState<readonly Body[]>(['sun', 'venus', 'mars', 'jupiter', 'saturn']);
   const [bodiesB, setBodiesB] = useState<readonly Body[]>(['sun', 'moon', 'venus', 'mars', 'jupiter', 'saturn']);
   const [aspects, setAspects] = useState<readonly AspectName[]>(['conjunction', 'sextile', 'square', 'trine', 'opposition', 'semisextile', 'quincunx']);

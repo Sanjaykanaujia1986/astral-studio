@@ -21,6 +21,7 @@ import { useTranslator } from '@astro/i18n';
 import {
   BodyGlyph, SignPosition, VedicChartFigure, pageCss,
   type ChartTheme, type DegreePrecision, type PaperSpec, type VedicLayoutStyle,
+  chartSubject,
 } from '@astro/ui';
 import {
   vedicChart, dashas, subPeriods, runningPath, yearsToYmd, localMidnightJd, grahaLongitudes, YEAR_LENGTHS,
@@ -91,7 +92,7 @@ const Pending = (): JSX.Element => {
 export function VedicReport({
   chart, paper, sections, style = 'north', precision = 'minute', theme, attribution, generatedIso,
 }: VedicReportProps): JSX.Element {
-  const { t, n } = useTranslator();
+  const { t, n, d } = useTranslator();
   const { gn, rn, sc } = useJy();
   const reason = useYogaReason();
   const include: VedicReportSections = { ...ALL_VEDIC_SECTIONS, ...sections };
@@ -135,7 +136,7 @@ export function VedicReport({
   const ymd = (years: number): string => { const y = yearsToYmd(years); return t('vedic.dasha.ymd', { y: y.years, m: y.months, d: y.days }); };
   const footer = <Footer attribution={attribution} generatedIso={generatedIso} />;
   const moon = vchart.placements.find((p) => p.body === 'moon');
-  const heading = chart.input.name || t('report.untitledSubject');
+  const heading = chart.input.name || chartSubject(t, d, { date: chart.input.date, place: chart.input.place });
   const figureMm = Math.min((paper.contentWidthMm - 8) / 2, paper.contentHeightMm - 100);
   const a = avakahada(g.lon.moon);
   const pc = vchart.panchang;

@@ -2,6 +2,20 @@
 
 Newest first.
 
+## 0.102.0 — 2026-12-24
+Every finding of the 24-point usability audit, fixed.
+- FIX: **Chart Studio's form opens on the open chart.** Changing one setting and casting again used to cast a stranger: the form always reopened on 15 Jan 1990, 14:30. With no chart open the date and time are blank rather than sample data. The results say when the form no longer matches them, and the chart summary (and the printed report) names the zodiac and ayanāṁśa.
+- FIX: **Sign-out forgets the person on this device:** their chart, typed fields, alerts, the calculation moment, the Cycles desk set-up and a saved price token. The next person no longer opens on someone else's birth place.
+- FIX: **A birth saved without seconds no longer breaks the chart** (the engine reads it as :00, and the server now stores the seconds). People can **register without a birth time**; their chart shows no lagna or houses and says why. Customers with no chart are pointed to My details, not to a Chart Studio they cannot use.
+- FIX: **Saved charts say they belong to your account.** The device-key box is gone; charts from an old device key still move into the account automatically.
+- NEW: **Settings › "New charts start with"** (house system, zodiac, ayanāṁśa, nodes): one place for the defaults pages used to pick differently. Reset can be undone. "Verify calculations" is a button, not an instruction to edit the address. Admins can change their own password there.
+- NEW: **Relationships and Vedic matching:** pick the second person from your saved charts or clients. The button says Compare. The second chart takes the first chart's houses and nodes as well as its zodiac.
+- FIX: **Synodic cycles** read the pair faster to slower and say so when they swap your order. The span holds about ten cycles (one year for the Moon, two centuries for Jupiter–Saturn), and long lists are centred on today with today marked. Picking the same body twice is explained.
+- NEW: **Vedic:** one tap shows a tropical chart in the sidereal zodiac (Lahiri); "On this page" links to all 14 sections; the placements table uses the same Jyotiṣa names as the rest of the page (Sūrya in Makara); the daśā dates say which clock they count from.
+- FIX: **Financial astrology:** Instruments and charts is now the second tab, ahead of the tabs that read from it. "Fetch all market data" is a secondary button. The signal study has its own Fetch prices button. Gann Lab and Financial astrology both say their calculation moment is shared.
+- FIX: **Fine print:** long notes on the Dashboard, Gann Lab and Vedic show one line, with the rest under More. The Dashboard no longer talks about unbuilt background jobs; Alerts says it is checked when the page opens.
+- FIX: **Forms and touch:** "Change" on a birthplace keeps it until a new one is picked (with Keep to go back). Errors are announced and take the focus. The registration "details are locked" note sits above the button. Every tap target is 44px on touch screens and bottom-bar labels are 11px. Calendar and Relationships no longer skip heading levels. The Cycles desk's blocks are named. Event Explorer says why Search is disabled. Unnamed charts are called by birth date and place, not "Untitled chart". The hero no longer says "the wheel above" on phones.
+
 ## 0.101.0 — 2026-12-24
 - NEW: **Midnight and gold theme across the whole site.** A deep indigo night with a gold accent replaces the neon violet; the day mode is warm ivory with navy ink and bronze. The stars and nebulae stay. Body text clears 7:1 (AAA) on every surface in both modes; every pair is measured by the theme test.
 - NEW: Gold for the main action and the selected item, a periwinkle ring for keyboard focus only, orange for warnings, so a warning never looks like a highlight and focus never looks like a selection.

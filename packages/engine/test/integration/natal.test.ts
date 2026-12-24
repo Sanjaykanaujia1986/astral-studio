@@ -278,3 +278,15 @@ describe('historical charts use the offset in force at the time', () => {
     expect(chart.utcIso.startsWith('1990-01-15T09:00')).toBe(true);
   });
 });
+
+describe('a stored time without seconds (0.102)', () => {
+  it('casts as :00 instead of failing', () => {
+    const withSeconds = calculateNatalChart(provider, MUMBAI);
+    const { second: _drop, ...noSeconds } = MUMBAI.time!;
+    const chart = calculateNatalChart(provider, { ...MUMBAI, time: noSeconds as never });
+    expect(chart.utcIso).toBe(withSeconds.utcIso);
+    expect(chart.bodies.find((b) => b.position.body === 'moon')!.position.longitude)
+      .toBe(withSeconds.bodies.find((b) => b.position.body === 'moon')!.position.longitude);
+    expect(chart.houses).not.toBeNull();
+  });
+});

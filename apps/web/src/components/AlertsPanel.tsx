@@ -34,6 +34,8 @@ export interface AlertsPanelProps {
   /** How far ahead to look, in days. */
   readonly lookaheadDays?: number;
   readonly fromJd: number;
+  /** A customer has no Chart Studio form, so the "cast one" advice is worded for them. */
+  readonly customer?: boolean;
 }
 
 const TRANSIT_BODIES: readonly Body[] = [
@@ -65,6 +67,7 @@ export function AlertsPanel({
   chart,
   lookaheadDays = 365,
   fromJd,
+  customer = false,
 }: AlertsPanelProps): JSX.Element {
   const { t, n, d } = useTranslator();
   const { alerts, add, remove, toggle } = useAlerts();
@@ -159,7 +162,7 @@ export function AlertsPanel({
         First, and not dismissible. A reader who thinks something is watching
         on their behalf will stop checking.
       */}
-      <p className="as-body">{t('alerts.notBackground')}</p>
+      <p className="as-fineprint">{t('alerts.notBackground')}</p>
 
       <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
         <label className="text-sm">
@@ -276,7 +279,7 @@ export function AlertsPanel({
       )}
 
       {!chart ? (
-        <p className="as-body" style={mutedStyle}>{t('alerts.needsChart')}</p>
+        <p className="as-body" style={mutedStyle}>{t(customer ? 'dashboard.customer.noChart' : 'alerts.needsChart')}</p>
       ) : failed ? (
         <p className="as-body" role="alert">{t('alerts.failed')}</p>
       ) : matches === null ? (

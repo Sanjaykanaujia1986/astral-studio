@@ -115,6 +115,8 @@ interface MomentState {
   update: (patch: Partial<CalcMoment>) => void;
   /** Now, on the place's clock. */
   setNow: () => void;
+  /** Back to the default moment, forgetting the stored one (sign-out, 0.102). */
+  reset: () => void;
 }
 
 export const useMoment = create<MomentState>((set, get) => ({
@@ -126,6 +128,10 @@ export const useMoment = create<MomentState>((set, get) => ({
     try { globalThis.localStorage?.setItem(KEY, JSON.stringify(next)); } catch { /* it still works; it will not outlive the tab */ }
   },
   setNow() { get().update(nowIn(get().moment.place.timezone)); },
+  reset() {
+    try { globalThis.localStorage?.removeItem(KEY); } catch { /* already gone */ }
+    set({ moment: defaultMoment() });
+  },
 }));
 
 /** The UT Julian Day of the moment's clock time, at its place, on another date. */

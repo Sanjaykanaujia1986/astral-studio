@@ -11,8 +11,10 @@ import {
   type AshtakootaResult, type MangalaDosha, type VedicChart,
 } from '@astro/vedic';
 import { BirthForm } from '../BirthForm.js';
+import { PartnerPicker } from '../PartnerPicker.js';
 import { getProvider } from '../../lib/engine.js';
 import { ROW, Select, Table, TD, MUTED, useJy } from './shared.js';
+import { FinePrint } from '../FinePrint.js';
 
 const KOOTA_NAME: Record<string, string> = {
   varna: 'Varṇa', vashya: 'Vaśya', tara: 'Tārā', yoni: 'Yoni', maitri: 'Graha maitrī', gana: 'Gaṇa', bhakut: 'Bhakūṭa', nadi: 'Nāḍī',
@@ -115,7 +117,12 @@ export function MatchingSection({ vchart, chart, print }: {
       ) : print ? null : (
         <details className="mb-4">
           <summary className="cursor-pointer text-sm font-medium">{t('vedic.match.enterPartner')}</summary>
-          <div className="mt-3 max-w-md"><BirthForm onSubmit={(b, s) => void compare(b, s)} busy={busy} /></div>
+          <div className="mt-3 max-w-md">
+            <PartnerPicker busy={busy} onPick={(b) => void compare(b, {})} />
+            {/* Cast with this chart's own settings, so the form offers none. */}
+            <BirthForm onSubmit={(b, s) => void compare(b, s)} busy={busy} zodiacFixed submitLabel={t('partner.compare')}
+              fixedSettings={{ houseSystem: chart.settings.houseSystem, nodeType: chart.settings.nodeType }} />
+          </div>
         </details>
       )}
 
@@ -131,7 +138,7 @@ export function MatchingSection({ vchart, chart, print }: {
           </tr>
         ))}
       </Table>
-      <p className="as-fineprint mt-3">{t('vedic.match.note')}</p>
+      <FinePrint className="mt-3" text={t('vedic.match.note')} />
     </section>
   );
 }

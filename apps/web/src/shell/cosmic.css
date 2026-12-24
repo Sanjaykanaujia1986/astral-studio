@@ -435,7 +435,70 @@ body {
   .as-button-secondary {
     min-height: 2.75rem;
   }
+  /*
+   * Every other tap target too (0.102): the audit measured solid buttons at
+   * 36px, Calendar's Day/Week/Month/Year at 32px, daśā chips at 20px and
+   * disclosure summaries at 16-20px.
+   */
+  .as-shell :is(button, summary, [role='tab']),
+  .as-solid,
+  .as-tap {
+    min-height: 2.75rem;
+  }
+  .as-shell button { min-width: 2.75rem; }
+  /* list-item stays, so the disclosure triangle stays; padding centres the line. */
+  .as-shell summary { padding-block: 0.625rem; }
 }
+
+/* Small inline buttons (daśā lords in a table) still reach WCAG 2.5.8's 24px with a mouse. */
+.as-tap { min-height: 1.5rem; }
+
+/* A note's first line, with the rest under "More" (FinePrint, 0.102). */
+.as-more > summary {
+  cursor: pointer;
+  list-style: none;
+}
+.as-more > summary::-webkit-details-marker { display: none; }
+.as-more-toggle {
+  color: var(--as-accent-ink);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  white-space: nowrap;
+}
+.as-more[open] .as-more-toggle { display: none; }
+@media print {
+  .as-more-toggle { display: none; }
+}
+
+/* "On this page" links on long pages (Vedic, 0.102). */
+.as-onpage ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.as-onpage a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2rem;
+  padding: 0.25rem 0.75rem;
+  border: 1px solid color-mix(in srgb, var(--as-border-strong) 55%, transparent);
+  border-radius: 999px;
+  color: var(--as-ink);
+  font-size: 0.8125rem;
+  text-decoration: none;
+  background: color-mix(in srgb, var(--as-surface) 90%, transparent);
+}
+.as-onpage a:hover { border-color: var(--as-accent); color: var(--as-accent-ink); }
+.as-onpage a:focus-visible { outline: 2px solid var(--as-focus); outline-offset: 2px; }
+@media (pointer: coarse) {
+  .as-onpage a { min-height: 2.75rem; }
+}
+/* Jumped-to sections clear the sticky header. */
+.as-anchor, .as-card[id] { scroll-margin-top: 5rem; }
 
 /*
  * The skip link is the first thing a keyboard user reaches and was 24px

@@ -15,7 +15,7 @@ import { useId, useState, type JSX } from 'react';
 import { useTranslator, type MessageKey } from '@astro/i18n';
 import { usePriceSource } from '../../state/priceSource.js';
 import { useFetchAll } from '../../state/fetchAll.js';
-import { BUTTON, FIELD, PRIMARY } from './shared.js';
+import { BUTTON, FIELD } from './shared.js';
 
 export function PriceSourceBar(): JSX.Element {
   const { t } = useTranslator();
@@ -38,7 +38,8 @@ export function PriceSourceBar(): JSX.Element {
   return (
     <section aria-labelledby={`${uid}h`} className="rounded-lg border as-border-hair p-3 text-sm space-y-2">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <button type="button" className={`${PRIMARY} min-h-[44px] cursor-pointer`} disabled={all.running} aria-busy={all.running}
+        {/* Secondary (0.102): each tab's own fetch is the main action there; this one refreshes everything at once. */}
+        <button type="button" className={`${BUTTON} min-h-[44px] cursor-pointer`} disabled={all.running} aria-busy={all.running}
           aria-describedby={`${uid}all`} onClick={() => void all.run()}>
           {t('fa.all.fetch')}
         </button>

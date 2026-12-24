@@ -31,6 +31,7 @@ import { formatOffset } from '../format.js';
 import type { DegreePrecision } from '../format.js';
 import type { ChartTheme } from '../chart-wheel/theme.js';
 import { pageCss, wheelSizeMm, type PaperSpec } from './paper.js';
+import { chartSubject } from './subject.js';
 
 /** Which parts of the report to include. */
 export interface ReportSections {
@@ -126,7 +127,11 @@ export function ReportDocument({
   const { t, n, d } = useTranslator();
   const include: ReportSections = { ...ALL_REPORT_SECTIONS, ...sections };
 
-  const heading = subjectName ?? t('report.untitledSubject');
+  const heading = subjectName ?? chartSubject(t, d, {
+    ...('input' in chart ? { date: (chart as { input: { date: { year: number; month: number; day: number } } }).input.date } : {}),
+    utcIso: chart.utcIso,
+    place: chart.place,
+  });
   /*
    * A NatalChart records the offset that was actually applied; an InstantChart
    * (a return, a Davison) is defined in UT and has none. Reading it off the
@@ -165,6 +170,16 @@ export function ReportDocument({
           {t('summary.offsetUsed')}
         </dt>
         <dd className="tabular-nums">{formatOffset(offsetMinutes)}</dd>
+      </div>
+      <div>
+        <dt className="text-[9px] uppercase tracking-wide as-text-muted">
+          {t('summary.zodiac')}
+        </dt>
+        <dd>
+          {chart.settings.zodiac.kind === 'tropical'
+            ? t('zodiac.tropical')
+            : `${t('zodiac.sidereal')} · ${t(`ayanamsha.${chart.settings.zodiac.ayanamsha}` as 'ayanamsha.lahiri')}`}
+        </dd>
       </div>
       <div>
         <dt className="text-[9px] uppercase tracking-wide as-text-muted">

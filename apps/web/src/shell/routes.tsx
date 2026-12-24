@@ -6,7 +6,7 @@
  * render `PlannedWorkspace`, which states scope and milestone rather than
  * showing a mock.
  */
-import { Suspense, lazy, type JSX, type ReactNode } from 'react';
+import { Suspense, lazy, useCallback, useMemo, useState, type JSX, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslator } from '@astro/i18n';
 import {
@@ -23,7 +23,7 @@ import { SkyEventsPanel } from '../components/SkyEventsPanel.js';
 import { DashboardPanel } from '../components/DashboardPanel.js';
 import { SavedChartsPanel } from '../components/SavedChartsPanel.js';
 import { AdminPanel } from '../components/AdminPanel.js';
-import { ProfilePanel } from '../components/ProfilePanel.js';
+import { PasswordSection, ProfilePanel } from '../components/ProfilePanel.js';
 import { useSession } from '../state/session.js';
 /*
  * Split at the route.
@@ -206,6 +206,11 @@ function ChartSummary(): JSX.Element | null {
             ['summary.birthplace', chart.input.place.label ?? '—'],
             ['summary.utcInstant', chart.utcIso.replace('.000', '')],
             ['summary.offsetUsed', formatOffset(chart.offsetMinutes)],
+            // The zodiac is named (0.102): a sidereal Sun at 29° Taurus is a tropical
+            // Gemini, and a reader who knows their sun sign needs to see which this is.
+            ['summary.zodiac', chart.settings.zodiac.kind === 'tropical'
+              ? t('zodiac.tropical')
+              : `${t('zodiac.sidereal')} · ${t(`ayanamsha.${chart.settings.zodiac.ayanamsha}` as 'ayanamsha.lahiri')}`],
             ['report.houseSystem', t(`houseSystem.${chart.houses?.system ?? 'placidus'}` as 'houseSystem.placidus')],
             ['summary.nodeType', t(`nodeType.${chart.settings.nodeType}` as 'nodeType.true')],
             ['summary.ephemeris', chart.precision.source === 'swiss'
@@ -246,6 +251,11 @@ export function ChartStudioRoute(): JSX.Element {
    * every table, but not the form that would cast someone else's.
    */
   const customer = useSession((s) => s.user?.role === 'customer');
+  // The form opens on the open chart, and says when it no longer matches it (0.102).
+  const initial = useMemo(() => (chart ? { birth: chart.input, settings: chart.settings } : null), [chart]);
+  const formKey = chart ? `${chart.utcIso}|${JSON.stringify(chart.settings)}|${chart.input.place.latitude}|${chart.input.name ?? ''}` : 'none';
+  const [stale, setStale] = useState(false);
+  const onDirtyChange = useCallback((dirty: boolean) => setStale(dirty), []);
 
   return (
     <Page titleKey="nav.chartStudio" ledeKey={customer ? 'account.chartStudio.lede' : 'chartStudio.lede'}>
@@ -254,6 +264,9 @@ export function ChartStudioRoute(): JSX.Element {
           <section className="as-card">
             <h2 className="as-h2">{t('form.section.birthData')}</h2>
             <BirthForm
+              key={formKey}
+              initial={initial}
+              onDirtyChange={onDirtyChange}
               onSubmit={(birth, chartSettings) =>
                 void cast(birth, chartSettings, settings.orbProfile)}
               busy={busy}
@@ -278,6 +291,12 @@ export function ChartStudioRoute(): JSX.Element {
 
           {!chart && !errorCode ? (
             <section className="as-card"><p className="as-body">{t('app.emptyState')}</p></section>
+          ) : null}
+
+          {chart && stale && !customer ? (
+            <p role="status" className="as-note-warning rounded-md p-3 text-sm" data-part="chart-stale">
+              {t('chart.stale')}
+            </p>
           ) : null}
 
           {chart ? (
@@ -444,19 +463,27 @@ export function ReportsRoute(): JSX.Element {
 
 export function SettingsRoute(): JSX.Element {
   const { t } = useTranslator();
+  // Customers change their password under My details; admins have no such page.
+  const admin = useSession((s) => s.user?.role === 'admin');
   return (
     <Page titleKey="nav.settings" narrow>
       <section className="as-card">
         <h2 className="as-h2">{t('settings.title')}</h2>
         <SettingsPanel />
       </section>
+      {admin ? <PasswordSection /> : null}
       <section className="as-card">
         <h2 className="as-h2">{t('settings.about')}</h2>
         <p className="as-body">{BRAND.name} · {BRAND.taglineFromEnv ? BRAND.tagline : t('brand.tagline')}</p>
         <p className="as-fineprint mt-2">
           {t('app.attribution', { geonames: t('app.geonamesCredit') })}
         </p>
-        <p className="as-fineprint mt-2">{t('settings.selfTestHint')}</p>
+        <p className="mt-3 flex flex-wrap items-center gap-3">
+          <a href="?selftest" className="as-button-secondary inline-flex min-h-[44px] items-center" data-part="selftest-link">
+            {t('settings.selfTest')}
+          </a>
+          <span className="as-fineprint">{t('settings.selfTestHint')}</span>
+        </p>
       </section>
 
       {/*

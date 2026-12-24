@@ -34,6 +34,7 @@ import {
 import { BodyGlyph, formatLongitude, splitForDisplay } from '@astro/ui';
 import { useTranslator } from '@astro/i18n';
 import { getProvider } from '../lib/engine.js';
+import { useSettings } from '../lib/settings.js';
 import { useChartStore } from '../state/chart.js';
 import { CsvButton } from './CsvButton.js';
 
@@ -126,7 +127,11 @@ export function SkyEventsPanel(): JSX.Element {
   const [picked, setPicked] = useState<ZodiacChoice | null>(null);
   // The stored chart is recast a moment after the page opens, so follow it
   // until the reader picks a zodiac themselves.
-  const zodiac = picked ?? choiceOf(chartZodiac);
+  // With no chart open, the zodiac new charts start with (0.102).
+  const defaults = useSettings();
+  const fallbackZodiac: ZodiacMode = defaults.defaultZodiac === 'sidereal'
+    ? { kind: 'sidereal', ayanamsha: defaults.defaultAyanamsha as never } : { kind: 'tropical' };
+  const zodiac = picked ?? choiceOf(chartZodiac ?? fallbackZodiac);
   const [fromDate, setFromDate] = useState(todayIsoDate);
   const [months, setMonths] = useState(12);
   const [selected, setSelected] = useState<readonly Body[]>(['sun', 'mercury', 'venus', 'mars']);
@@ -351,15 +356,20 @@ export function SkyEventsPanel(): JSX.Element {
       </fieldset>
       )}
 
-      <div>
+      <div className="flex flex-wrap items-center gap-3">
         <button
           type="button"
           className="as-button-primary"
           onClick={() => void run()}
           disabled={busy || (chosen.length === 0 && kind !== 'eclipse')}
+          aria-describedby={chosen.length === 0 && kind !== 'eclipse' ? 'sky-search-why' : undefined}
         >
           {busy ? t('skyEvents.searching') : t('skyEvents.search')}
         </button>
+        {/* Say why the button is dead (0.102): a greyed button alone reads as broken. */}
+        {chosen.length === 0 && kind !== 'eclipse' ? (
+          <p id="sky-search-why" className="text-sm as-text-muted" data-part="sky-search-why">{t('skyEvents.pickBody')}</p>
+        ) : null}
       </div>
 
       {error ? <p role="alert" className="as-body" style={{ color: 'var(--as-danger)' }}>{error}</p> : null}

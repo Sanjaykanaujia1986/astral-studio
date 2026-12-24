@@ -403,7 +403,9 @@ export function CyclesDeskPanel(): JSX.Element {
   return (
     <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_auto]">
       <div className="min-w-0 space-y-4">
-        <section className="as-card space-y-3">
+        {/* Each block is named (0.102): three unlabelled cards read as one long form. */}
+        <section className="as-card space-y-3" aria-labelledby="desk-h-search">
+          <h2 className="as-h2" id="desk-h-search">{t('desk.h.search')}</h2>
           <div className="flex flex-wrap items-end gap-3">
             <label className="text-sm"><span className="block font-medium">{t('desk.from')}</span>
               <input type="date" className={`mt-1 ${FIELD}`} style={fieldStyle} value={s.fromDate} onChange={(ev) => set('fromDate', ev.target.value)} />
@@ -489,7 +491,10 @@ export function CyclesDeskPanel(): JSX.Element {
           <p className="as-fineprint">{t('desk.kept')}</p>
         </section>
 
-        <section className="as-card space-y-3" aria-live="polite" data-part="desk-results">
+        <section className="as-card space-y-3" aria-labelledby="desk-h-results" data-part="desk-results">
+          <h2 className="as-h2" id="desk-h-results">{t('desk.h.results')}</h2>
+          <div aria-live="polite" className="space-y-3">
+          {events === null && !busy && !error ? <p className="as-body as-text-muted">{t('desk.h.resultsEmpty')}</p> : null}
           {busy ? <p className="as-body">{t('skyEvents.searching')}</p> : null}
           {error ? <p role="alert" className="as-body" style={{ color: 'var(--as-danger)' }}>{error}</p> : null}
           {events === null ? null : events.length === 0 ? <p className="as-body">{t('skyEvents.none')}</p> : (
@@ -540,11 +545,13 @@ export function CyclesDeskPanel(): JSX.Element {
               </div>
             </>
           )}
+          </div>
           <p className="as-fineprint">{t('desk.method')}</p>
         </section>
       </div>
 
-      <aside className="as-card grid min-w-0 gap-4 sm:grid-cols-3 xl:w-[34rem]">
+      <aside className="as-card grid min-w-0 gap-4 sm:grid-cols-3 xl:w-[34rem]" aria-labelledby="desk-h-setup">
+        <h2 className="as-h2 sm:col-span-3" id="desk-h-setup">{t('desk.h.setup')}</h2>
         <fieldset className="min-w-0" data-part="desk-aspects">
           <legend className="text-sm font-medium">{t('desk.aspects')} · {t('desk.orb')}</legend>
           <div className="mt-1 grid gap-y-0.5">

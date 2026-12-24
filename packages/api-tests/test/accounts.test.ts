@@ -79,9 +79,9 @@ describe('registration and sign-in', () => {
     expect(v.rows.map((x: any) => x.version)).toEqual([1, 2]);
   });
 
-  it('requires every birth detail, including the time, and a JSON body', async () => {
+  it('requires the name, date and place, and a JSON body', async () => {
     const b = browser();
-    expect((await register(b, 'a@example.com', { birth: { ...BIRTH, time: undefined } })).status).toBe(422);
+    expect((await register(b, 'a@example.com', { birth: { ...BIRTH, place: undefined } })).status).toBe(422);
     expect((await register(b, 'a@example.com', { name: '' })).status).toBe(422);
     expect((await register(b, 'a@example.com', { password: 'short' })).status).toBe(422);
     const form = await b.post(auth.POST, '/api/auth?action=register',
@@ -332,5 +332,13 @@ describe('full-system review fixes (0.98)', () => {
     await browser().post(auth.POST, '/api/auth?action=login', { email: 'stale@example.com', password: 'correct horse battery' });
     const left = (await pg.query('SELECT expires_at > now() AS live FROM app_sessions WHERE user_id = $1', [id])).rows as any[];
     expect(left).toEqual([{ live: true }]);
+  });
+
+  it('accepts a birth with the time unknown, and stores a time with its seconds (0.102)', async () => {
+    const noTime = await register(browser(), 'notime@example.com', { birth: { ...BIRTH, time: undefined } });
+    expect(noTime.status).toBe(201);
+    expect(noTime.body.user.birth.time).toBeUndefined();
+    const withTime = await register(browser(), 'withtime@example.com');
+    expect(withTime.body.user.birth.time).toEqual({ hour: 9, minute: 30, second: 0 });
   });
 });

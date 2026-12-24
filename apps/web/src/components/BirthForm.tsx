@@ -8,7 +8,7 @@
  * time produces a guessed rising sign that looks exactly as authoritative as a
  * real one.
  */
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -16,6 +16,35 @@ import type { CityRecord } from '@astro/locations';
 import { HOUSE_SYSTEMS, AYANAMSHAS, type BirthData, type ChartSettings } from '@astro/engine';
 import { useTranslator, type Translator } from '@astro/i18n';
 import { LocationSearch } from './LocationSearch.js';
+import { useSettings } from '../lib/settings.js';
+
+/** A chart to fill the form from: the open one, or a saved one picked to compare. */
+export interface BirthFormInitial {
+  readonly birth: BirthData;
+  readonly settings: Partial<ChartSettings>;
+}
+
+const pad = (n: number): string => String(n).padStart(2, '0');
+
+/**
+ * The place a stored birth was cast at, as the picker's record. Only an IANA
+ * zone can be shown as a city; a fixed offset (never written by this form)
+ * leaves the place to be chosen again.
+ */
+export function cityOf(birth: BirthData): CityRecord | null {
+  if (birth.zone.kind !== 'iana') return null;
+  const label = birth.place.label ?? `${birth.place.latitude.toFixed(4)}°, ${birth.place.longitude.toFixed(4)}°`;
+  return {
+    name: label.split(',')[0] ?? label,
+    label,
+    latitude: birth.place.latitude,
+    longitude: birth.place.longitude,
+    timezone: birth.zone.zone,
+    countryCode: '',
+    countryName: '',
+    population: 0,
+  };
+}
 
 /**
  * The schema is built per-render from the translator, so validation messages
@@ -63,40 +92,81 @@ export interface BirthFormProps {
    * would be a control that does nothing).
    */
   readonly zodiacFixed?: boolean;
+  /**
+   * Fill the form from this chart (0.102). Chart Studio passes the open chart,
+   * so changing one setting and casting again recasts THAT chart; the form
+   * used to reopen on a fixed 15 Jan 1990, 14:30 and cast that instead.
+   */
+  readonly initial?: BirthFormInitial | null;
+  /** The submit button's words, when "Cast chart" is not what it does. */
+  readonly submitLabel?: string;
+  /**
+   * Cast with these and leave them out of the form: the second person of a
+   * comparison takes the open chart's house system and nodes, as it does its
+   * zodiac, so the two charts are measured the same way.
+   */
+  readonly fixedSettings?: Pick<ChartSettings, 'houseSystem' | 'nodeType'> | null;
+  /** Told whether the form now differs from `initial`, so results can say they are out of date. */
+  readonly onDirtyChange?: (dirty: boolean) => void;
 }
 
 const LABEL = 'block text-sm font-medium as-text';
 const FIELD =
   'mt-1 w-full rounded-md border as-border-strong px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-[var(--as-focus)]';
 
-export function BirthForm({ onSubmit, busy = false, zodiacFixed = false }: BirthFormProps) {
+export function BirthForm({
+  onSubmit, busy = false, zodiacFixed = false, initial = null, submitLabel, fixedSettings = null, onDirtyChange,
+}: BirthFormProps) {
   const { t } = useTranslator();
-  const [city, setCity] = useState<CityRecord | null>(null);
+  const defaults = useSettings();
+  const startCity = useMemo(() => (initial ? cityOf(initial.birth) : null), [initial]);
+  const [city, setCity] = useState<CityRecord | null>(startCity);
   const [cityError, setCityError] = useState<string | undefined>(undefined);
 
   const schema = useMemo(() => buildSchema(t), [t]);
+
+  /*
+   * No chart: a blank date and time, not a sample birth. A filled-in
+   * 15 Jan 1990 looked like real data and cast a stranger's chart when the
+   * reader only meant to change a setting.
+   */
+  const startValues = useMemo((): BirthFormValues => {
+    const b = initial?.birth;
+    const cs = initial?.settings;
+    const zodiac = cs?.zodiac ?? (defaults.defaultZodiac === 'sidereal'
+      ? { kind: 'sidereal' as const, ayanamsha: defaults.defaultAyanamsha as never } : { kind: 'tropical' as const });
+    return {
+      name: b?.name ?? '',
+      date: b ? `${String(b.date.year).padStart(4, '0')}-${pad(b.date.month)}-${pad(b.date.day)}` : '',
+      timeKnown: b ? b.time !== undefined : true,
+      time: b?.time ? `${pad(b.time.hour)}:${pad(b.time.minute)}` : '',
+      houseSystem: cs?.houseSystem ?? defaults.defaultHouseSystem,
+      zodiac: zodiac.kind,
+      ayanamsha: zodiac.kind === 'sidereal' ? String(zodiac.ayanamsha) : defaults.defaultAyanamsha,
+      nodeType: cs?.nodeType ?? defaults.defaultNodeType,
+    };
+    // The defaults are read once, when the form opens; a chart passed later remounts it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initial]);
 
   const {
     register,
     handleSubmit,
     watch,
-    formState: { errors },
+    formState: { errors, isDirty },
   } = useForm<BirthFormValues>({
     resolver: zodResolver(schema),
-    defaultValues: {
-      name: '',
-      date: '1990-01-15',
-      timeKnown: true,
-      time: '14:30',
-      houseSystem: 'placidus',
-      zodiac: 'tropical',
-      ayanamsha: 'lahiri',
-      nodeType: 'true',
-    },
+    defaultValues: startValues,
   });
 
   const timeKnown = watch('timeKnown');
   const zodiac = watch('zodiac');
+
+  const cityChanged = (city?.latitude ?? null) !== (startCity?.latitude ?? null)
+    || (city?.longitude ?? null) !== (startCity?.longitude ?? null)
+    || (city?.timezone ?? null) !== (startCity?.timezone ?? null);
+  const dirty = initial ? isDirty || cityChanged : false;
+  useEffect(() => { onDirtyChange?.(dirty); }, [dirty, onDirtyChange]);
 
   function submit(values: BirthFormValues) {
     if (!city) {
@@ -125,8 +195,8 @@ export function BirthForm({ onSubmit, busy = false, zodiacFixed = false }: Birth
     };
 
     onSubmit(birth, {
-      houseSystem: values.houseSystem as ChartSettings['houseSystem'],
-      nodeType: values.nodeType,
+      houseSystem: fixedSettings?.houseSystem ?? (values.houseSystem as ChartSettings['houseSystem']),
+      nodeType: fixedSettings?.nodeType ?? values.nodeType,
       zodiac:
         values.zodiac === 'tropical'
           ? { kind: 'tropical' }
@@ -146,8 +216,9 @@ export function BirthForm({ onSubmit, busy = false, zodiacFixed = false }: Birth
       <div className="grid grid-cols-2 gap-3">
         <div>
           <label htmlFor="date" className={LABEL}>{t('form.date')}</label>
-          <input id="date" type="date" {...register('date')} className={FIELD} />
-          {errors.date ? <p className="mt-1 text-xs as-text-danger">{errors.date.message}</p> : null}
+          <input id="date" type="date" {...register('date')} className={FIELD}
+            aria-invalid={errors.date ? true : undefined} aria-describedby={errors.date ? 'date-error' : undefined} />
+          {errors.date ? <p id="date-error" role="alert" className="mt-1 text-xs as-text-danger">{errors.date.message}</p> : null}
         </div>
         <div>
           <label htmlFor="time" className={LABEL}>{t('form.time')}</label>
@@ -157,8 +228,10 @@ export function BirthForm({ onSubmit, busy = false, zodiacFixed = false }: Birth
             disabled={!timeKnown}
             {...register('time')}
             className={`${FIELD} as-surface-inset disabled:as-text-muted`}
+            aria-invalid={errors.time ? true : undefined}
+            aria-describedby={errors.time ? 'time-error' : undefined}
           />
-          {errors.time ? <p className="mt-1 text-xs as-text-danger">{errors.time.message}</p> : null}
+          {errors.time ? <p id="time-error" role="alert" className="mt-1 text-xs as-text-danger">{errors.time.message}</p> : null}
         </div>
       </div>
 
@@ -186,7 +259,16 @@ export function BirthForm({ onSubmit, busy = false, zodiacFixed = false }: Birth
 
       <LocationSearch value={city} onChange={setCity} error={cityError} />
 
-      <fieldset className="grid grid-cols-2 gap-3 border-t as-border-hair pt-4">
+      {fixedSettings ? (
+        <p className="as-fineprint" data-part="form-fixed-settings">
+          {t('form.fixedSettings', {
+            houses: t(`houseSystem.${fixedSettings.houseSystem}` as 'houseSystem.placidus'),
+            nodes: t(`nodeType.${fixedSettings.nodeType}` as 'nodeType.true'),
+          })}
+        </p>
+      ) : null}
+
+      <fieldset className="grid grid-cols-2 gap-3 border-t as-border-hair pt-4" hidden={Boolean(fixedSettings && zodiacFixed)}>
         <legend className="sr-only">{t('form.section.settings')}</legend>
         <div>
           <label htmlFor="houseSystem" className={LABEL}>{t('form.houseSystem')}</label>
@@ -236,7 +318,7 @@ export function BirthForm({ onSubmit, busy = false, zodiacFixed = false }: Birth
         disabled={busy}
         className="w-full rounded-md as-solid px-4 py-2.5 text-sm font-medium"
       >
-        {busy ? t('form.submit.busy') : t('form.submit')}
+        {busy ? t('form.submit.busy') : submitLabel ?? t('form.submit')}
       </button>
     </form>
   );

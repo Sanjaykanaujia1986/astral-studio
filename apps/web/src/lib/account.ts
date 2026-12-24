@@ -6,7 +6,7 @@
  * catalogue (`account.error.*`), like every other error in the app.
  */
 import type { BirthData, ChartSettings } from '@astro/engine';
-import { CloudError, getOwnerKey } from './cloud.js';
+import { CloudError } from './cloud.js';
 
 export type Role = 'admin' | 'customer';
 
@@ -93,9 +93,6 @@ export const accountApi = {
     remove: async (id: string) => { await call(`/api/admin?id=${encodeURIComponent(id)}`, { method: 'DELETE' }); },
   },
 };
-
-/** Touch the device key so an admin's first chart list can claim this device's old charts. */
-export const deviceKey = (): string => getOwnerKey();
 
 /** The catalogue key for an account error code, with a fallback for codes it does not know. */
 const KNOWN = new Set([

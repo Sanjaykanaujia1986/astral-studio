@@ -27,6 +27,28 @@ import { TransitSection } from './vedic/TransitSection.js';
 import { WesternSection } from './vedic/WesternSection.js';
 import { useSettings } from '../lib/settings.js';
 import { useChartTheme } from '../lib/chart-theme.js';
+import { useChartStore } from '../state/chart.js';
+import { GRAHA_NAME, useJy } from './vedic/shared.js';
+
+/** The engine's node ids as the graha they are, so the page names them Rāhu and Ketu. */
+const GRAHA_OF: Readonly<Record<string, string>> = {
+  trueNode: 'rahu', meanNode: 'rahu', southNode: 'ketu', meanSouthNode: 'ketu',
+};
+
+/**
+ * The page's sections, in order, for the "On this page" links (0.102). Fourteen
+ * sections ran to some twenty screens with no way to jump between them.
+ */
+const SECTIONS = [
+  ['v-rashi', 'vedic.section.rashi'], ['v-placements', 'vedic.section.placements'],
+  ['v-panchang', 'vedic.section.panchang'], ['v-dasha', 'vedic.section.dasha'],
+  ['v-sadeSati', 'vedic.section.sadeSati'], ['v-yogas', 'vedic.section.yogas'],
+  ['v-tables', 'vedic.section.tables'], ['v-ashtakavarga', 'vedic.section.ashtakavarga'],
+  ['v-shadbala', 'vedic.section.shadbala'], ['v-kp', 'vedic.section.kp'],
+  ['v-varshaphal', 'vedic.section.varshaphal'], ['v-transits', 'vedic.section.transits'],
+  ['v-western', 'vedic.section.western'], ['v-matching', 'vedic.section.matching'],
+] as const;
+import { FinePrint } from './FinePrint.js';
 
 export interface VedicPanelProps {
   readonly chart: NatalChart;
@@ -38,7 +60,9 @@ const FIELD = 'w-full max-w-full rounded-md border px-3 py-1.5 text-sm';
 
 export function VedicPanel({ chart }: VedicPanelProps): JSX.Element {
   const { t, n, d } = useTranslator();
+  const { gn, rn } = useJy();
   const settings = useSettings();
+  const { cast, busy } = useChartStore();
   const chartTheme = useChartTheme();
   const [style, setStyle] = useState<VedicLayoutStyle>('north');
   const [varga, setVarga] = useState<Varga>('D1');
@@ -72,17 +96,56 @@ export function VedicPanel({ chart }: VedicPanelProps): JSX.Element {
     return (
       <section className="as-card" style={{ borderColor: 'var(--as-accent)' }}>
         <p className="as-body">{t('vedic.needsSidereal')}</p>
-        <Link to="/chart" className="as-button-secondary">{t('vedic.openChartStudio')}</Link>
+        <div className="flex flex-wrap gap-3">
+          {/*
+            One tap recasts the same birth in the sidereal zodiac (0.102),
+            keeping its houses and nodes; the reader no longer has to retype
+            it in Chart Studio. It is still a recast they ask for, never a
+            silent conversion.
+          */}
+          <button type="button" disabled={busy} data-part="vedic-to-sidereal"
+            className="as-button-primary min-h-[44px]"
+            onClick={() => void cast(chart.input, {
+              houseSystem: chart.settings.houseSystem,
+              nodeType: chart.settings.nodeType,
+              zodiac: { kind: 'sidereal', ayanamsha: 'lahiri' },
+            }, settings.orbProfile)}>
+            {t('vedic.toSidereal')}
+          </button>
+          <Link to="/chart" className="as-button-secondary min-h-[44px]">{t('vedic.openChartStudio')}</Link>
+        </div>
       </section>
     );
   }
 
-  const sign = (index: number) =>
-    t(`sign.${['aries','taurus','gemini','cancer','leo','virgo','libra','scorpio','sagittarius','capricorn','aquarius','pisces'][index]}` as 'sign.aries');
+  // Jyotiṣa names throughout the page (0.102): this table said "Sun in Aries"
+  // while every section below said "Sūrya in Meṣa".
+  const sign = (index: number) => rn(index);
+  const grahaName = (body: string): string => {
+    const id = GRAHA_OF[body] ?? body;
+    return id in GRAHA_NAME ? gn(id) : t(`body.${body}` as 'body.sun');
+  };
+  const present = new Set<string>(['v-rashi', 'v-placements', 'v-dasha', 'v-yogas', 'v-matching']);
+  if (result.panchang) present.add('v-panchang');
+  if (provider) { present.add('v-sadeSati'); present.add('v-western'); }
+  if (provider && result.lagna) for (const id of ['v-tables', 'v-shadbala', 'v-kp', 'v-varshaphal', 'v-transits']) present.add(id);
+  if (result.lagna) present.add('v-ashtakavarga');
 
   return (
     <div className="flex flex-col gap-5">
-      <section className="as-card">
+      <nav aria-label={t('page.onThisPage')} className="as-onpage no-print" data-part="vedic-nav">
+        <ul>
+          {SECTIONS.filter(([id]) => present.has(id)).map(([id, key]) => (
+            <li key={id}><a href={`#${id}`} onClick={(e) => {
+              // The app routes on the path, so jump without touching the URL.
+              e.preventDefault();
+              document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }}>{t(key)}</a></li>
+          ))}
+        </ul>
+      </nav>
+
+      <section className="as-card" id="v-rashi">
         <h2 className="as-h2">{t('vedic.section.rashi')}</h2>
         <div className="mb-3 flex flex-wrap items-end gap-3">
           <label className="min-w-0 max-w-full text-sm">
@@ -145,7 +208,7 @@ export function VedicPanel({ chart }: VedicPanelProps): JSX.Element {
         />
       </section>
 
-      <section className="as-card">
+      <section className="as-card" id="v-placements">
         <h2 className="as-h2">{t('vedic.section.placements')}</h2>
         <div className="overflow-x-auto">
           <table className="w-full border-collapse text-sm">
@@ -175,7 +238,7 @@ export function VedicPanel({ chart }: VedicPanelProps): JSX.Element {
                   <th scope="row" className={`${TD} text-left font-normal`}>
                     <span className="inline-flex items-center gap-2">
                       <BodyGlyph body={p.body} tinted />
-                      {t(`body.${p.body}` as 'body.sun')}{p.retrograde ? ' ℞' : ''}
+                      {grahaName(p.body)}{p.retrograde ? ' ℞' : ''}
                     </span>
                   </th>
                   {/*
@@ -198,7 +261,7 @@ export function VedicPanel({ chart }: VedicPanelProps): JSX.Element {
       </section>
 
       {result.panchang ? (
-        <section className="as-card">
+        <section className="as-card" id="v-panchang">
           <h2 className="as-h2">{t('vedic.section.panchang')}</h2>
           <dl className="grid grid-cols-2 gap-x-6 gap-y-2 text-sm sm:grid-cols-3">
             {([
@@ -224,37 +287,37 @@ export function VedicPanel({ chart }: VedicPanelProps): JSX.Element {
             ))}
           </dl>
           {result.panchang.varaUnavailableReason ? (
-            <p className="as-fineprint mt-3">{t('vedic.panchang.noSunrise')}</p>
+            <FinePrint className="mt-3" text={t('vedic.panchang.noSunrise')} />
           ) : null}
           {!provider ? (
-            <p className="as-fineprint mt-3">{t('vedic.panchang.sunrisePending')}</p>
+            <FinePrint className="mt-3" text={t('vedic.panchang.sunrisePending')} />
           ) : null}
         </section>
       ) : null}
 
-      <DashaSection vchart={result} chart={chart} />
+      <div id="v-dasha" className="as-anchor"><DashaSection vchart={result} chart={chart} /></div>
 
-      {provider ? <SadeSatiSection vchart={result} chart={chart} provider={provider} /> : null}
+      {provider ? <div id="v-sadeSati" className="as-anchor"><SadeSatiSection vchart={result} chart={chart} provider={provider} /></div> : null}
 
-      <YogaSection vchart={result} />
+      <div id="v-yogas" className="as-anchor"><YogaSection vchart={result} /></div>
 
-      {provider && result.lagna ? <TablesSection vchart={result} chart={chart} provider={provider} /> : null}
+      {provider && result.lagna ? <div id="v-tables" className="as-anchor"><TablesSection vchart={result} chart={chart} provider={provider} /></div> : null}
 
-      {result.lagna ? <AshtakavargaSection vchart={result} /> : null}
+      {result.lagna ? <div id="v-ashtakavarga" className="as-anchor"><AshtakavargaSection vchart={result} /></div> : null}
 
-      {provider && result.lagna ? <ShadbalaSection vchart={result} chart={chart} provider={provider} /> : null}
+      {provider && result.lagna ? <div id="v-shadbala" className="as-anchor"><ShadbalaSection vchart={result} chart={chart} provider={provider} /></div> : null}
 
-      {provider && result.lagna ? <KpSection chart={chart} provider={provider} /> : null}
+      {provider && result.lagna ? <div id="v-kp" className="as-anchor"><KpSection chart={chart} provider={provider} /></div> : null}
 
-      {provider && result.lagna ? <VarshaphalSection chart={chart} provider={provider} /> : null}
+      {provider && result.lagna ? <div id="v-varshaphal" className="as-anchor"><VarshaphalSection chart={chart} provider={provider} /></div> : null}
 
-      {provider && result.lagna ? <TransitSection vchart={result} chart={chart} provider={provider} /> : null}
+      {provider && result.lagna ? <div id="v-transits" className="as-anchor"><TransitSection vchart={result} chart={chart} provider={provider} /></div> : null}
 
-      {provider ? <WesternSection chart={chart} provider={provider} /> : null}
+      {provider ? <div id="v-western" className="as-anchor"><WesternSection chart={chart} provider={provider} /></div> : null}
 
-      <MatchingSection vchart={result} chart={chart} />
+      <div id="v-matching" className="as-anchor"><MatchingSection vchart={result} chart={chart} /></div>
 
-      <p className="as-fineprint">{t('vedic.conventions')}</p>
+      <FinePrint text={t('vedic.conventions')} />
     </div>
   );
 }

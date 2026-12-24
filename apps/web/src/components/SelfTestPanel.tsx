@@ -94,7 +94,11 @@ export function SelfTestPanel(): JSX.Element {
   return (
     <div className="mx-auto max-w-3xl space-y-4 p-6 font-mono text-sm">
       <header>
-        <h1 className="text-lg font-semibold">Engine self-test</h1>
+        {/* Settings links here (0.102), so there is a way back: the same page without ?selftest. */}
+        <a href={globalThis.location?.pathname ?? '/'} className="text-xs as-text-accent underline" data-part="selftest-back">
+          ← Back to the app
+        </a>
+        <h1 className="mt-2 text-lg font-semibold">Engine self-test</h1>
         <p className="mt-1 text-xs as-text-muted">
           Runs {8} reference charts and fingerprints every position, cusp and
           aspect. The result must equal the fingerprint recorded by CI for this

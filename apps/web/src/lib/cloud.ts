@@ -4,13 +4,13 @@
  * Calculation never depends on this module: charts are cast locally and the app
  * works offline. The cloud only stores chart INPUTS a visitor chooses to save.
  *
- * ## Owner key
+ * ## Accounts, and the old device key
  *
- * There are no accounts. Each device generates a random 256-bit key on first
- * save and keeps it in localStorage; the server stores only its SHA-256 and
- * lists only charts saved under it. Clearing browser storage therefore loses
- * access to those charts — the panel says so, and offers the key for copying so
- * it can be restored on another device.
+ * Saved charts belong to the signed-in account (0.38). Before accounts, each
+ * device kept a random key in localStorage and charts were filed under its
+ * hash. That key is no longer made or shown (0.102); where a device still has
+ * one it is sent along, so the server can move those old charts into the
+ * account of the admin who opens the list there.
  */
 import type { BirthData, ChartSettings } from '@astro/engine';
 
@@ -28,34 +28,13 @@ export class CloudError extends Error {
   }
 }
 
-function randomKey(): string {
-  const bytes = new Uint8Array(32);
-  crypto.getRandomValues(bytes);
-  return [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('');
-}
-
-export function getOwnerKey(): string {
+/** The old device key, if this device still has one; never a new one. */
+export function legacyOwnerKey(): string | null {
   try {
     const existing = localStorage.getItem(OWNER_KEY_STORAGE);
-    if (existing && /^[0-9a-f]{64}$/.test(existing)) return existing;
-    const key = randomKey();
-    localStorage.setItem(OWNER_KEY_STORAGE, key);
-    return key;
+    return existing && /^[0-9a-f]{64}$/.test(existing) ? existing : null;
   } catch {
-    // Storage blocked: a per-session key still lets saving work this session.
-    return (globalThis as { __astroSessionKey?: string }).__astroSessionKey ??= randomKey();
-  }
-}
-
-/** Replace the device key, e.g. to restore charts saved on another device. */
-export function setOwnerKey(key: string): boolean {
-  const normalised = key.trim().toLowerCase();
-  if (!/^[0-9a-f]{64}$/.test(normalised)) return false;
-  try {
-    localStorage.setItem(OWNER_KEY_STORAGE, normalised);
-    return true;
-  } catch {
-    return false;
+    return null;
   }
 }
 
@@ -66,7 +45,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
       ...init,
       headers: {
         'content-type': 'application/json',
-        'x-astro-owner': getOwnerKey(),
+        ...(legacyOwnerKey() ? { 'x-astro-owner': legacyOwnerKey()! } : {}),
         ...init.headers,
       },
     });

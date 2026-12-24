@@ -29,6 +29,7 @@ import {
   ChartWheel, PlanetTable, formatAngle, SignPosition, BodyGlyph,
 } from '@astro/ui';
 import { BirthForm } from './BirthForm.js';
+import { PartnerPicker } from './PartnerPicker.js';
 import { getProvider } from '../lib/engine.js';
 import { useSettings } from '../lib/settings.js';
 
@@ -70,8 +71,16 @@ export function SynastryPanel({ chart }: SynastryPanelProps): JSX.Element {
          * the two charts, so a tropical partner against a sidereal chart
          * would put every contact about 24 degrees out.
          */
+        // Its house system and nodes follow the open chart too (0.102), so
+        // overlays and node contacts are measured the same way on both sides.
         const partner = calculateNatalChart(provider, birth, {
-          settings: { ...chartSettings, zodiac: chart.settings.zodiac, aspects: ALL_ASPECTS },
+          settings: {
+            ...chartSettings,
+            zodiac: chart.settings.zodiac,
+            houseSystem: chart.settings.houseSystem,
+            nodeType: chart.settings.nodeType,
+            aspects: ALL_ASPECTS,
+          },
         });
         setComparison({
           partner,
@@ -114,9 +123,10 @@ export function SynastryPanel({ chart }: SynastryPanelProps): JSX.Element {
     <div className="space-y-4">
       {!comparison ? (
         <div className="px-3 pt-2">
-          <h3 className="mb-1 text-sm font-semibold as-text">
+          {/* An h2: the page's h1 is the workspace title, and a skipped level confuses screen-reader navigation. */}
+          <h2 className="mb-1 text-sm font-semibold as-text">
             {t('synastry.secondPerson')}
-          </h3>
+          </h2>
           <p className="mb-3 text-xs as-text-muted">
             {t('synastry.needsSecond')}{' '}
             {t('synastry.sameZodiac', {
@@ -126,12 +136,15 @@ export function SynastryPanel({ chart }: SynastryPanelProps): JSX.Element {
             })}
           </p>
           <div className="max-w-md">
-            <BirthForm onSubmit={compare} busy={busy} zodiacFixed />
+            <PartnerPicker busy={busy} onPick={(birth) => void compare(birth, {})} />
+            <BirthForm onSubmit={compare} busy={busy} zodiacFixed submitLabel={t('partner.compare')}
+              fixedSettings={{ houseSystem: chart.settings.houseSystem, nodeType: chart.settings.nodeType }} />
           </div>
           {error ? <p role="alert" className="mt-2 text-sm as-text-danger">{error}</p> : null}
         </div>
       ) : (
         <>
+          <h2 className="sr-only">{t('synastry.secondPerson')}</h2>
           <div className="flex flex-wrap items-center gap-2 px-3 pt-2">
             <div className="flex rounded-md border as-border-strong">
               {VIEWS.map((option) => (
@@ -201,9 +214,9 @@ export function SynastryPanel({ chart }: SynastryPanelProps): JSX.Element {
                 ['synastry.overlay.bInA', comparison.synastry.overlayBinA],
               ] as const).map(([labelKey, entries]) => (
                 <div key={labelKey}>
-                  <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide as-text-muted">
+                  <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide as-text-muted">
                     {t(labelKey)}
-                  </h4>
+                  </h3>
                   <ul className="space-y-1 text-sm">
                     {entries.map((entry) => (
                       <li key={entry.body} className="flex justify-between gap-4">

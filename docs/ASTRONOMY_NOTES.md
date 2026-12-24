@@ -650,3 +650,22 @@ lacked were implemented independently, each held to published facts by a test
 
 Not taken: the named trans-Neptunian objects, which need separate Astrodienst
 files, and SE_Cycles' Earth as a heliocentric body.
+
+## 15. Births without seconds or without a time (0.102)
+
+A stored birth time may leave out the seconds; the API used to accept that and
+store it. The engine then read `second` as missing, the arithmetic turned it
+into NaN, and the cast failed ("time components must be finite numbers"). The
+cast now reads a missing second as :00 (`chart/natal.ts`), and the API stores
+the time with its seconds (`second` defaults to 0).
+
+A person may now register without a birth time. Their chart is cast as a
+date-only chart: no lagna, no houses, no angles, and every page says so. This
+is the same rule Chart Studio has always followed for an unknown time: midnight
+is used only to place the bodies, never for houses, because a guessed time
+gives a guessed ascendant that looks as exact as a recorded one.
+
+In Event Explorer's synodic cycles, the pair is always read from the faster
+body to the slower one, whichever order they are picked in. A phase counted
+the other way runs backwards and reads waxing for waning. The span suggested
+for a pair holds about ten cycles.

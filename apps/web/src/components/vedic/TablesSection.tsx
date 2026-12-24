@@ -17,6 +17,7 @@ import {
 } from '@astro/vedic';
 import { ROW, Select, Table, TD, MUTED, fix, localDate, useJy } from './shared.js';
 import { NameLetters } from './NameLetters.js';
+import { FinePrint } from '../FinePrint.js';
 
 /** The English terms of a saham formula, to their catalogue keys. */
 export const SAHAM_TERM: Readonly<Record<string, string>> = {
@@ -136,7 +137,7 @@ export function TablesSection({ vchart, chart, provider, print }: {
                 );
               })}
             </Table>
-            <p className="as-fineprint mt-2">{t('vedic.tb.vimshopakaNote')}</p>
+            <FinePrint className="mt-2" text={t('vedic.tb.vimshopakaNote')} />
           </>
         );
       }
@@ -153,7 +154,7 @@ export function TablesSection({ vchart, chart, provider, print }: {
                 </tr>
               ))}
             </Table>
-            <p className="as-fineprint mt-2">{t('vedic.tb.sahamNote')}</p>
+            <FinePrint className="mt-2" text={t('vedic.tb.sahamNote')} />
           </>
         );
       case 'lagnas': {
@@ -227,7 +228,7 @@ export function TablesSection({ vchart, chart, provider, print }: {
                 [t('vedic.tb.gh.yoga'), sc(k.yoga)], [t('vedic.tb.gh.karana'), sc(k.karana)], [t('vedic.tb.gh.prahara'), String(k.prahara)],
                 [t('vedic.tb.gh.moonSign'), rs(k.chandraSign)],
               ]} />
-              <p className="as-fineprint mt-2">{t('vedic.tb.ghatakaNote')}</p>
+              <FinePrint className="mt-2" text={t('vedic.tb.ghatakaNote')} />
             </div>
             <div className="basis-full lg:col-span-2">
               <NameLetters moon={g.lon.moon} />
@@ -264,7 +265,7 @@ export function TablesSection({ vchart, chart, provider, print }: {
                 );
               })}
             </Table>
-            <p className="as-fineprint mt-2">{t('vedic.tb.remedyNote')}</p>
+            <FinePrint className="mt-2" text={t('vedic.tb.remedyNote')} />
           </>
         );
       }
@@ -285,7 +286,7 @@ export function TablesSection({ vchart, chart, provider, print }: {
                 </tr>
               ))}
             </Table>
-            <p className="as-fineprint mt-2">{t('vedic.tb.taraNote')}</p>
+            <FinePrint className="mt-2" text={t('vedic.tb.taraNote')} />
           </>
         );
       case 'sudarshana': {

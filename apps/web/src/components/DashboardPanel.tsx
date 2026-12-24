@@ -13,6 +13,7 @@
  * Alerts are not built and are labelled so.
  */
 import { useCallback, useEffect, useMemo, useState, type JSX } from 'react';
+import { FinePrint } from './FinePrint.js';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   calculateChartForInstant,
@@ -221,7 +222,7 @@ export function DashboardPanel(): JSX.Element {
       {isAdmin && !natal && !hydrating ? <HeroPanel /> : null}
 
       {/* Your day: first, because it is the one pane written for this reader. */}
-      {natal ? <DayPanel natal={natal} /> : !hydrating ? <DayPanelEmpty /> : null}
+      {natal ? <DayPanel natal={natal} /> : !hydrating ? <DayPanelEmpty customer={!isAdmin} /> : null}
 
       {/* ----------------------------------------------- today's sky */}
       <section className="as-card">
@@ -282,7 +283,7 @@ export function DashboardPanel(): JSX.Element {
 
             <PlanetTable chart={sky.chart} precision={settings.precision} />
 
-            <p className="as-fineprint mt-3">{t('dashboard.today.offline')}</p>
+            <FinePrint className="mt-3" text={t('dashboard.today.offline')} />
           </>
         )}
       </section>
@@ -296,10 +297,12 @@ export function DashboardPanel(): JSX.Element {
         {hydrating ? (
           <p className="as-body" style={mutedStyle}>{t('app.loadingWorkspace')}</p>
         ) : !natal ? (
-          <>
-            <p className="as-body">{t('dashboard.upcoming.needsChart')}</p>
-            <Link to="/chart" className="as-button-secondary">{t('nav.chartStudio')}</Link>
-          </>
+          isAdmin ? (
+            <>
+              <p className="as-body">{t('dashboard.upcoming.needsChart')}</p>
+              <Link to="/chart" className="as-button-secondary">{t('nav.chartStudio')}</Link>
+            </>
+          ) : <p className="as-body">{t('dashboard.customer.noChart')}</p>
         ) : hits === null ? (
           <p className="as-body" style={mutedStyle}>{t('dashboard.upcoming.searching')}</p>
         ) : hits.length === 0 ? (
@@ -310,7 +313,7 @@ export function DashboardPanel(): JSX.Element {
           <TransitTable hits={hits} />
         )}
 
-        <p className="as-fineprint mt-3">{t('dashboard.upcoming.scope')}</p>
+        <FinePrint className="mt-3" text={t('dashboard.upcoming.scope')} />
       </section>
 
       {/* --------------------------------------------- saved charts */}
@@ -354,13 +357,13 @@ export function DashboardPanel(): JSX.Element {
           </ul>
         )}
 
-        <p className="as-fineprint mt-3">{t('dashboard.saved.scope')}</p>
+        <FinePrint className="mt-3" text={t('dashboard.saved.scope')} />
       </section> : null}
 
       {/* ------------------------------------------------------ alerts */}
       <section className="as-card">
         <h2 className="as-h2">{t('dashboard.alerts.heading')}</h2>
-        <AlertsPanel chart={natal} fromJd={jd} />
+        <AlertsPanel chart={natal} fromJd={jd} customer={!isAdmin} />
         <p className="as-fineprint mt-3">{t('alerts.kept')}</p>
       </section>
     </div>

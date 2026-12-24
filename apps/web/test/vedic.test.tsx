@@ -137,7 +137,8 @@ describe('placements', () => {
      * counting or the nakṣatra arithmetic drifts. The degree and the rāśi
      * share one cell, so the match spans both.
      */
-    const sun = rows.find((r) => within(r).queryByText(/^Sun$/));
+    // Jyotiṣa names, as in every section below (0.102): Sūrya, not Sun.
+    const sun = rows.find((r) => within(r).queryByText(/^Sūrya$/));
     expect(sun).toBeDefined();
     /*
      * Bhāva 9, not 8. These expectations were written against a lagna that
@@ -146,7 +147,7 @@ describe('placements', () => {
      * sidereal bodies and tropical houses. The lagna moved a whole sign when
      * that was fixed, and every whole-sign house count moved with it.
      */
-    expect(sun!.textContent).toBe("Sun01°13' Capricorn9Uttarāṣāḍhā2");
+    expect(sun!.textContent).toBe("Sūrya01°13' Makara9Uttarāṣāḍhā2");
   });
 
   it('counts houses from the lagna, whole-sign', () => {
@@ -161,7 +162,7 @@ describe('placements', () => {
      * which is Taurus 8.166°. Verified against an independently printed
      * jātaka, and held by the invariant in packages/engine/test/reference.
      */
-    expect(lagna.textContent).toBe("Lagna08°09' Taurus1Kṛttikā4");
+    expect(lagna.textContent).toBe("Lagna08°09' Vṛṣabha1Kṛttikā4");
   });
 });
 

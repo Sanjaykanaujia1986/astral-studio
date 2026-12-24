@@ -195,6 +195,19 @@ because a spec that silently matches whatever was built last is not a spec.
 - Starfield, nebulae and glass are pure CSS — no images, no web fonts,
   because zero external requests is a property the smoke test checks.
 - Everything that moves is behind `prefers-reduced-motion`.
+- Usability rules from the 0.102 audit (24 Dec 2026):
+  - Every tap target is at least 44px on a coarse pointer (buttons, tabs,
+    summaries, `as-solid`, `as-tap`), and 24px with a mouse. Bottom-bar
+    labels are 11px.
+  - A long note shows its first sentence; the rest opens under "More"
+    (`FinePrint`). Printing opens every note first.
+  - Headings never skip a level. Long pages (Vedic) carry "On this page" links.
+  - A form opens on the chart it edits, never on sample data. Results say when
+    the form no longer matches them. Errors are announced (`role="alert"`),
+    mark their field (`aria-invalid`) and take the focus.
+  - Calculation defaults (house system, zodiac, nodes) live in one place,
+    Settings › "New charts start with". A second chart in a comparison takes
+    the first chart's settings.
 
 ---
 

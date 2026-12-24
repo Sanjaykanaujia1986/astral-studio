@@ -125,7 +125,8 @@ describe('upcoming transits', () => {
     renderPanel();
     // The brief forbids implying a feature exists. Background scanning does
     // not, and the pane that would most naturally imply it says so.
-    expect(screen.getByText(/Saved charts are NOT scanned/)).toBeInTheDocument();
+    // Behind "More" since 0.102, without the build note it used to carry.
+    expect(screen.getByText(/saved charts are not searched here/)).toBeInTheDocument();
   });
 
   it('lists real hits once a chart is open', async () => {
@@ -215,8 +216,8 @@ describe('alerts', () => {
      */
     renderPanel();
     expect(screen.getByText(/Nothing runs while the app is closed/i)).toBeInTheDocument();
-    expect(screen.getByText(/no background job and no notification path/i))
-      .toBeInTheDocument();
+    expect(screen.getByText(/nothing is sent to you/i)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /checked when this page opens/i })).toBeInTheDocument();
   });
 
   it('starts with none, and says where they are kept', () => {
