@@ -34,7 +34,7 @@ import {
 } from '@astro/vedic';
 import { getProvider } from '../../lib/engine.js';
 import { BRAND } from '../../brand.js';
-import { ROW, Table, TD, localDate, localDateTime, utcOffsetLabel, useJy } from './shared.js';
+import { ROW, Table, TD, localDate, localDateTime, utcOffsetLabel, useJy, periodId } from './shared.js';
 import { useYogaReason } from './YogaSection.js';
 import { TablesSection } from './TablesSection.js';
 import { ShadbalaSection } from './ShadbalaSection.js';
@@ -424,7 +424,7 @@ export function KundliBooklet({
 
   /** Daśā table plus its antardaśā grid, for any of the three systems. */
   const dashaPages = (system: DashaSystemId, result: DashaResult, withPratyantar: boolean): JSX.Element => {
-    const running = new Set(runningPath(result, nowJd, 3).map((r) => r.path.join('/')));
+    const running = new Set(runningPath(result, nowJd, 3).map((r) => periodId(r)));
     const start = (m: DashaNode): string => localDate(Math.max(m.startJd, result.anchorJd), off);
     const bal = yearsToYmd(result.balanceYears);
     const title = `${sc(DASHA_NAME[system])} ${t('vedic.section.dasha')}`;
@@ -436,9 +436,9 @@ export function KundliBooklet({
           </p>
           <Table head={[t('vedic.column.lord'), t('vedic.column.start'), t('vedic.column.end'), t('vedic.column.period')]}>
             {result.mahadashas.map((m) => (
-              <tr key={m.path.join('/')} style={ROW} className={running.has(m.path.join('/')) ? 'font-semibold' : ''}>
+              <tr key={periodId(m)} style={ROW} className={running.has(periodId(m)) ? 'font-semibold' : ''}>
                 <th scope="row" className={`${TD} text-left font-medium`}>
-                  {gn(m.lord)}{running.has(m.path.join('/')) ? <span className="ms-1 as-text-muted">●</span> : null}
+                  {gn(m.lord)}{running.has(periodId(m)) ? <span className="ms-1 as-text-muted">●</span> : null}
                 </th>
                 <td className={TD}>{start(m)}</td>
                 <td className={TD}>{localDate(m.endJd, off)}</td>
@@ -449,12 +449,12 @@ export function KundliBooklet({
           <h3 className="as-h3 report-heading mb-1 mt-4">{t('report.vedic.antardasha')} · {utcOffsetLabel(off)}</h3>
           <div className="k-mini grid grid-cols-3 gap-x-4 gap-y-2">
             {result.mahadashas.map((m) => (
-              <div key={m.path.join('/')} className="report-block">
+              <div key={periodId(m)} className="report-block">
                 <h4>{gn(m.lord)} · {start(m)}</h4>
                 <table className="w-full border-collapse" style={{ border: 0 }}>
                   <tbody>
                     {subPeriods(m).filter((s) => s.endJd > result.anchorJd).map((s) => (
-                      <tr key={s.path.join('/')} className={running.has(s.path.join('/')) ? 'font-semibold' : ''}>
+                      <tr key={periodId(s)} className={running.has(periodId(s)) ? 'font-semibold' : ''}>
                         <td className="whitespace-nowrap">{gn(m.lord)}–{gn(s.lord)}</td>
                         <td className="whitespace-nowrap text-right tabular-nums">{localDate(s.endJd, off)}</td>
                       </tr>
@@ -469,16 +469,16 @@ export function KundliBooklet({
           <Page title={`${sc(DASHA_NAME[system])} ${t('kundli.pratyantar')}`} id={`pratyantar-${system}`}>
             <p className="as-fineprint mb-2">{t('kundli.pratyantarNote', { offset: utcOffsetLabel(off) })}</p>
             {result.mahadashas.map((m) => (
-              <section key={m.path.join('/')} className="mb-2">
+              <section key={periodId(m)} className="mb-2">
                 <h3 className="as-h3 report-heading mb-1">{t('kundli.mahaOf', { lord: gn(m.lord) })} · {start(m)} – {localDate(m.endJd, off)}</h3>
                 <div className="k-mini grid grid-cols-5 gap-x-3 gap-y-1.5">
                   {subPeriods(m).filter((s) => s.endJd > result.anchorJd).map((s) => (
-                    <div key={s.path.join('/')} className="report-block">
+                    <div key={periodId(s)} className="report-block">
                       <h4>{gn(m.lord)}–{gn(s.lord)}</h4>
                       <table className="w-full border-collapse" style={{ border: 0 }}>
                         <tbody>
                           {subPeriods(s).filter((p) => p.endJd > result.anchorJd).map((p) => (
-                            <tr key={p.path.join('/')} className={running.has(p.path.join('/')) ? 'font-semibold' : ''}>
+                            <tr key={periodId(p)} className={running.has(periodId(p)) ? 'font-semibold' : ''}>
                               <td className="whitespace-nowrap">{gn(p.lord)}</td>
                               <td className="whitespace-nowrap text-right tabular-nums">{localDate(p.endJd, off)}</td>
                             </tr>
@@ -554,7 +554,8 @@ export function KundliBooklet({
     bodies: vchart.placements.map((p) => ({ body: p.body, signIndex: p.signIndex, retrograde: p.retrograde })),
   });
 
-  const av = useMemo(() => ashtakavarga(g), [g]);
+  // Aṣṭakavarga counts from the lagna: none without a birth time (0.103: the booklet crashed for such a chart).
+  const av = useMemo(() => (hasLagna ? ashtakavarga(g) : null), [g, hasLagna]);
   const facts = useMemo(() => bhavaFacts(g), [g]);
 
   /** Mahādaśā from each graha and the lagna, for one system. */
@@ -570,7 +571,7 @@ export function KundliBooklet({
                 <table className="w-full border-collapse" style={{ border: 0 }}>
                   <tbody>
                     {d.mahadashas.map((m) => (
-                      <tr key={m.path.join('/')}>
+                      <tr key={periodId(m)}>
                         <td className="whitespace-nowrap">{gn(m.lord)}</td>
                         <td className="whitespace-nowrap text-right tabular-nums">{localDate(m.endJd, off)}</td>
                       </tr>
@@ -589,7 +590,7 @@ export function KundliBooklet({
   const mdAnalysis = (() => {
     const md = runningPath(vim, nowJd, 1)[0];
     if (!md || !vargas || !hasLagna) return null;
-    const running = new Set(runningPath(vim, nowJd, 2).map((r) => r.path.join('/')));
+    const running = new Set(runningPath(vim, nowJd, 2).map((r) => periodId(r)));
     return (
       <Page title={`${t('kundli.page.mdAnalysis')} · ${gn(md.lord)} · ${localDate(Math.max(md.startJd, vim.anchorJd), off)} – ${localDate(md.endJd, off)}`} id="md-analysis">
         <MahadashaAnalysis g={g} md={md} running={running} d9={vargas[9]!} birthJd={chart.jdUT} off={off} />
@@ -667,20 +668,20 @@ export function KundliBooklet({
     const path = runningPath(vim, nowJd, 2);
     const md = path[0]; const ad = path[1];
     if (!md || !ad) return null;
-    const running = new Set(runningPath(vim, nowJd, 4).map((r) => r.path.join('/')));
+    const running = new Set(runningPath(vim, nowJd, 4).map((r) => periodId(r)));
     return (
       <Page title={`${t('kundli.page.sukshma')} · ${gn(md.lord)} / ${gn(ad.lord)}`} id="sukshma">
         <p className="as-fineprint mb-2">{t('kundli.sukshmaNote', { offset: utcOffsetLabel(off) })}</p>
         <div className="k-mini grid grid-cols-3 gap-x-4 gap-y-2">
           {subPeriods(ad).map((pd) => (
-            <div key={pd.path.join('/')} className="report-block">
-              <h4 className={running.has(pd.path.join('/')) ? 'font-bold' : ''}>
+            <div key={periodId(pd)} className="report-block">
+              <h4 className={running.has(periodId(pd)) ? 'font-bold' : ''}>
                 {gn(md.lord)}–{gn(ad.lord)}–{gn(pd.lord)} · {localDate(pd.endJd, off)}
               </h4>
               <table className="w-full border-collapse" style={{ border: 0 }}>
                 <tbody>
                   {subPeriods(pd).map((sk) => (
-                    <tr key={sk.path.join('/')} className={running.has(sk.path.join('/')) ? 'font-semibold' : ''}>
+                    <tr key={periodId(sk)} className={running.has(periodId(sk)) ? 'font-semibold' : ''}>
                       <td className="whitespace-nowrap">{gn(sk.lord)}</td>
                       <td className="whitespace-nowrap text-right tabular-nums">{localDateTime(sk.endJd, off)}</td>
                     </tr>
@@ -898,7 +899,7 @@ export function KundliBooklet({
         const yk = SEVEN.filter((b) => owned(b).some((h) => h === 4 || h === 7 || h === 10) && owned(b).some((h) => h === 5 || h === 9));
         const mang = mangalaDosha(g);
         const md = runningPath(vim, nowJd, 1)[0];
-        const run = new Set(runningPath(vim, nowJd, 2).map((r) => r.path.join('/')));
+        const run = new Set(runningPath(vim, nowJd, 2).map((r) => periodId(r)));
         const list = (xs: readonly Graha[]): string => xs.map(gn).join(', ') || t('kundli.glance.none');
         const facts: readonly (readonly [string, string])[] = [
           [t('vedic.lagna'), `${rn(lagnaSign)} · ${gn(SIGN_LORDS[lagnaSign]!)}`],
@@ -912,7 +913,7 @@ export function KundliBooklet({
         ];
         const small = Math.min(56, (W - 12) / 3);
         const periodRows = (nodes: readonly DashaNode[]): JSX.Element[] => nodes.map((m) => (
-          <tr key={m.path.join('/')} style={ROW} className={run.has(m.path.join('/')) ? 'font-semibold' : ''}>
+          <tr key={periodId(m)} style={ROW} className={run.has(periodId(m)) ? 'font-semibold' : ''}>
             <th scope="row" className={`${TD} text-left`}>{gn(m.lord)}</th>
             <td className={`${TD} tabular-nums`}>{localDate(Math.max(m.startJd, vim.anchorJd), off)}</td>
             <td className={`${TD} tabular-nums`}>{localDate(m.endJd, off)}</td>
@@ -934,7 +935,7 @@ export function KundliBooklet({
               <figure style={figure(small)}>
                 <figcaption className="mb-1 text-center text-[10.5px] font-semibold">{t('vedic.av.sarva')}</figcaption>
                 <VedicChartFigure chart={vchart} style={style} size={800} tinted label={t('vedic.av.sarva')} {...themeProp}
-                  placements={{ lagnaSignIndex: lagnaSign, bodies: av.sarva.map((v, s) => ({ body: 'point' as const, signIndex: s, text: String(v) })) }} />
+                  placements={{ lagnaSignIndex: lagnaSign, bodies: av!.sarva.map((v, s) => ({ body: 'point' as const, signIndex: s, text: String(v) })) }} />
               </figure>
             </div>
             <div className="report-block mt-3" data-glance-facts>
@@ -1291,7 +1292,7 @@ export function KundliBooklet({
           </Page>
           <Page title={t('kundli.page.binduCharts')} id="bindu-charts">
             <div className="grid grid-cols-3 gap-x-4 gap-y-2">
-              {[...AV_OWNERS.map((o) => [o, av.bhinna[o].totals] as const), ['sarva', av.sarva] as const].map(([o, bindus]) => {
+              {[...AV_OWNERS.map((o) => [o, av!.bhinna[o].totals] as const), ['sarva', av!.sarva] as const].map(([o, bindus]) => {
                 const label = o === 'sarva' ? t('vedic.av.sarva') : o === 'lagna' ? t('vedic.lagna') : gn(o);
                 return (
                   <figure key={o} className="report-block" data-bindu={o}>

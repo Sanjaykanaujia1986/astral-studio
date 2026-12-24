@@ -19,6 +19,7 @@ import {
 import { useTranslator } from '@astro/i18n';
 import { BodyGlyph } from '@astro/ui';
 import { getProvider } from '../lib/engine.js';
+import { engineErrorKey } from '../lib/engineError.js';
 import { searchCycle } from '../lib/search.js';
 
 const CYCLE_BODIES: readonly Body[] = [
@@ -121,8 +122,7 @@ export function CyclesPanel(): JSX.Element {
       );
       setPhase(currentPhase(provider, todayJd(), a, b));
     } catch (cause) {
-      console.error('cycle analysis failed', cause);
-      setError(t('error.unknown'));
+      setError(t(engineErrorKey(cause, 'cycle analysis failed')));
       setResult(null);
     } finally {
       setBusy(false);

@@ -15,7 +15,7 @@
  *   3/7/10 copper, 4/8/12 iron.
  */
 import { findIngresses, type EphemerisProvider, type ZodiacMode, type Degrees } from '@astro/engine';
-import { julianDayToIsoUtc, norm360 } from '@astro/engine';
+import { julianDayToIsoUtc, norm360, clampToSupported } from '@astro/engine';
 
 export type SaturnPhase = 'rising' | 'peak' | 'setting' | 'kantaka' | 'ashtama';
 export type Paya = 'gold' | 'silver' | 'copper' | 'iron';
@@ -71,6 +71,8 @@ export function signStays(
   natalMoon: Degrees,
   lagna?: Degrees,
 ): SignStay[] {
+  // Near 3000 BCE / 3000 CE the window stops at the ephemeris edge.
+  fromJd = clampToSupported(fromJd); toJd = clampToSupported(toJd);
   const moonSign = Math.floor(norm360(natalMoon) / 30);
   const lagnaSign = lagna === undefined ? undefined : Math.floor(norm360(lagna) / 30);
   const events = findIngresses(provider, { fromJd, toJd, bodies: [body], zodiac });
@@ -158,6 +160,7 @@ export function saturnOverMoon(
   toJd: number,
   zodiac: ZodiacMode,
 ): { readonly enterJd: number; readonly leaveJd: number }[] {
+  fromJd = clampToSupported(fromJd); toJd = clampToSupported(toJd);
   const lo = Math.floor(norm360(natalMoon)) - 1;
   const hi = Math.floor(norm360(natalMoon)) + 2;
   const inside = (jd: number): boolean => {

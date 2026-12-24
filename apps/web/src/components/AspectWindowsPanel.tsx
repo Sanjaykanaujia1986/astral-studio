@@ -21,6 +21,7 @@ import {
 import { useTranslator, type MessageKey } from '@astro/i18n';
 import { searchAspectWindows, cancelSearches, SearchError } from '../lib/search.js';
 import { getProvider } from '../lib/engine.js';
+import { engineErrorKey } from '../lib/engineError.js';
 import { useChartStore } from '../state/chart.js';
 import { useSettings } from '../lib/settings.js';
 import { FIELD, BUTTON, PRIMARY, TH, TD, LayerBadge, useInstant, msOfJd, fmtDeg, ExportBar } from './finastro/shared.js';
@@ -30,6 +31,8 @@ type Mode = 'transit-transit' | 'transit-natal' | 'natal-natal';
 const PLANETS: readonly Body[] = ['sun', 'moon', 'mercury', 'venus', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune', 'pluto'];
 
 const jdOf = (date: string): number => { const [y, m, d] = date.split('-').map(Number); return julianDay({ year: y!, month: m!, day: d! }, 0); };
+/** A whole date in the field. A cleared date field is '' and used to crash the page (0.103). */
+const isDate = (date: string): boolean => /^\d{4}-\d{2}-\d{2}$/.test(date) && !Number.isNaN(Date.parse(`${date}T00:00:00Z`));
 const today = (): string => new Date().toISOString().slice(0, 10);
 const plus = (date: string, days: number): string => new Date(Date.parse(`${date}T00:00:00Z`) + days * 864e5).toISOString().slice(0, 10);
 
@@ -52,6 +55,8 @@ export function AspectWindowsPanel(): JSX.Element {
   const [windows, setWindows] = useState<readonly AspectWindow[] | null>(null);
   const [statics, setStatics] = useState<readonly StaticAspect[] | null>(null);
   const [status, setStatus] = useState<'idle' | 'running' | 'complete' | 'cancelled' | 'failed'>('idle');
+  // Why a search failed: "Failed." alone left the reader nothing to change (0.103).
+  const [failure, setFailure] = useState<MessageKey | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [states, setStates] = useState<readonly { label: string; s: AspectState }[]>([]);
   const generation = useRef(0);
@@ -66,6 +71,7 @@ export function AspectWindowsPanel(): JSX.Element {
 
   const jobs = useMemo<WindowSearchOptions[]>(() => {
     const out: WindowSearchOptions[] = [];
+    if (!isDate(from) || !isDate(to)) return out;
     const fromJd = jdOf(from); const toJd = jdOf(to) + 1;
     if (mode === 'transit-transit') {
       for (let i = 0; i < bodiesA.length; i += 1) for (const b of bodiesB) {
@@ -106,13 +112,16 @@ export function AspectWindowsPanel(): JSX.Element {
       return;
     }
     setStatus('running');
+    setFailure(null);
     try {
       const res = await searchAspectWindows(jobs);
       if (my !== generation.current) return;
       setWindows([...res].sort((x, y) => (x.exacts[0]?.jd ?? x.closestJd) - (y.exacts[0]?.jd ?? y.closestJd))); setStatics(null); setStatus('complete');
     } catch (cause) {
       if (my !== generation.current) return;
-      setStatus(cause instanceof SearchError && cause.code === 'CANCELLED' ? 'cancelled' : 'failed');
+      const cancelled = cause instanceof SearchError && cause.code === 'CANCELLED';
+      setStatus(cancelled ? 'cancelled' : 'failed');
+      if (!cancelled) { setWindows(null); setFailure(engineErrorKey(cause, 'aspect windows failed')); }
     }
   };
 
@@ -181,10 +190,11 @@ export function AspectWindowsPanel(): JSX.Element {
         <div className="flex flex-wrap gap-x-3 gap-y-1">{EVERY_ASPECT.map((a) => <label key={a} className="flex items-center gap-1 min-h-[32px]"><input type="checkbox" checked={aspects.includes(a)} onChange={() => toggle(aspects, a, setAspects)} />{t(`aspect.${a}` as MessageKey)} ({Number(ASPECT_DEFINITIONS[a].angle.toFixed(2))}°)</label>)}</div>
       </fieldset>
       <div className="flex flex-wrap items-center gap-2">
-        <button type="button" className={PRIMARY} disabled={status === 'running' || aspects.length === 0 || (mode !== 'transit-transit' && !chart) || from > to} onClick={() => void calculate()}>{t('fa.calculate')}</button>
+        <button type="button" className={PRIMARY} disabled={status === 'running' || aspects.length === 0 || (mode !== 'transit-transit' && !chart) || !isDate(from) || !isDate(to) || from > to} onClick={() => void calculate()}>{t('fa.calculate')}</button>
         {status === 'running' ? <button type="button" className={BUTTON} onClick={() => { generation.current += 1; cancelSearches(); setStatus('cancelled'); }}>{t('fa.cancel')}</button> : null}
         <span role="status" className="text-sm as-text-muted">{t(`fa.status.${status}` as MessageKey)}{mode !== 'natal-natal' ? ` · ${t('aw.pairs', { count: pairs })}` : ''}</span>
       </div>
+      {status === 'failed' && failure ? <p role="alert" className="text-sm as-text-danger">{t(failure)}</p> : null}
 
       {windows ? (
         <>

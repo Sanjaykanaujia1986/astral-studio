@@ -323,3 +323,30 @@ describe('sidereal longitudes equal tropical minus the ayanamsha', () => {
     expect(after).toBe(before);
   });
 });
+
+describe('the true node in a star-based ayanamsha outside the data files (0.103)', () => {
+  const CITRA = { kind: 'sidereal', ayanamsha: 'trueChitrapaksha' } as const;
+
+  it('is tropical less the ayanamsha, where the library itself answers', () => {
+    for (const year of [1801, 1990, 2398]) {
+      const jd = julianDay({ year, month: 3, day: 9 }, 5);
+      for (const body of ['trueNode', 'trueLilith'] as const) {
+        const direct = provider.calc(jd, body, { zodiac: CITRA }).longitude;
+        const built = provider.calc(jd, body).longitude - provider.ayanamsha(jd, CITRA);
+        expect(separation(direct, built) * 3600).toBeLessThan(0.001);
+      }
+    }
+  });
+
+  it('still gives a place before 1800 and after 2399, where Swiss Ephemeris alone fails', () => {
+    for (const year of [213, 1700, 2700]) {
+      const jd = julianDay({ year, month: 7, day: 4 }, 12);
+      for (const body of ['trueNode', 'trueLilith', 'southNode'] as const) {
+        const p = provider.calc(jd, body, { zodiac: CITRA });
+        const expected = provider.calc(jd, body).longitude - provider.ayanamsha(jd, CITRA);
+        expect(separation(p.longitude, expected)).toBeLessThan(1e-9);
+        expect(Number.isFinite(p.longitudeSpeed)).toBe(true);
+      }
+    }
+  });
+});

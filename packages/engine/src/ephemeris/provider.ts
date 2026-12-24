@@ -207,6 +207,16 @@ export function sourceForJd(jdUT: number): 'swiss' | 'moshier' {
   return jdUT >= SWISS_RANGE_START_JD && jdUT <= SWISS_RANGE_END_JD ? 'swiss' : 'moshier';
 }
 
+/**
+ * A Julian Day moved inside the supported range (with a day to spare for a
+ * search's own steps). For searches that run a fixed span from a birth: a
+ * birth in 2950 asks for Saturn's next century, and the part past 3000 CE has
+ * nothing to find, so the search stops at the edge instead of failing (0.103).
+ */
+export function clampToSupported(jdUT: number): number {
+  return Math.min(MOSHIER_RANGE_END_JD - 1, Math.max(MOSHIER_RANGE_START_JD + 1, jdUT));
+}
+
 export function assertSupportedDate(jdUT: number): void {
   if (!Number.isFinite(jdUT)) {
     throw new EphemerisError(`Julian Day must be a finite number, received ${jdUT}`);

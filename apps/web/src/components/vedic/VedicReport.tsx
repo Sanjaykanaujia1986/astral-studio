@@ -28,7 +28,7 @@ import {
   yogas, ashtakavarga, AV_OWNERS, shadbala, SEVEN, sadeSati, avakahada, englishSpelling, NAKSHATRAS,
 } from '@astro/vedic';
 import { getProvider } from '../../lib/engine.js';
-import { ROW, Table, TD, localDate, localDateTime, utcOffsetLabel, fix, useJy } from './shared.js';
+import { ROW, Table, TD, localDate, localDateTime, utcOffsetLabel, fix, useJy, periodId } from './shared.js';
 import { useYogaReason } from './YogaSection.js';
 
 import { ALL_VEDIC_SECTIONS, type VedicReportSections } from './reportSections.js';
@@ -119,7 +119,7 @@ export function VedicReport({
     spanYears: 120,
   }), [g, chart.jdUT, off]);
   const nowJd = Date.parse(generatedIso) / 86_400_000 + 2440587.5;
-  const running = new Set(runningPath(dasha, nowJd, 2).map((r) => r.path.join('/')));
+  const running = new Set(runningPath(dasha, nowJd, 2).map((r) => periodId(r)));
 
   const yogaList = useMemo(() => yogas(g).filter((y) => y.holds || y.holdsWithNodes), [g]);
   const av = useMemo(() => (vchart.lagna ? ashtakavarga(g) : null), [vchart, g]);
@@ -290,9 +290,9 @@ export function VedicReport({
           </p>
           <Table head={[t('vedic.column.lord'), t('vedic.column.start'), t('vedic.column.end'), t('vedic.column.period')]}>
             {dasha.mahadashas.map((m) => (
-              <tr key={m.path.join('/')} style={ROW}>
+              <tr key={periodId(m)} style={ROW}>
                 <th scope="row" className={`${TD} text-left font-medium`}>
-                  {gn(m.lord)}{running.has(m.path.join('/')) ? <span className="ms-1 as-text-muted">●</span> : null}
+                  {gn(m.lord)}{running.has(periodId(m)) ? <span className="ms-1 as-text-muted">●</span> : null}
                 </th>
                 <td className={TD}>{localDate(Math.max(m.startJd, dasha.anchorJd), off)}</td>
                 <td className={TD}>{localDate(m.endJd, off)}</td>
@@ -304,14 +304,14 @@ export function VedicReport({
           <h2 className={`${H2} mt-5`}>{t('report.vedic.antardasha')} · {utcOffsetLabel(off)}</h2>
           <div className="grid grid-cols-3 gap-x-4 gap-y-2">
             {dasha.mahadashas.map((m) => (
-              <div key={m.path.join('/')} className="report-block">
+              <div key={periodId(m)} className="report-block">
                 <h3 className="mb-0.5 border-b as-border-strong text-[10px] font-semibold">
                   {gn(m.lord)} · {localDate(Math.max(m.startJd, dasha.anchorJd), off)}
                 </h3>
                 <table className="w-full border-collapse" style={COMPACT}>
                   <tbody>
                     {subPeriods(m).filter((s) => s.endJd > dasha.anchorJd).map((s) => (
-                      <tr key={s.path.join('/')} className={running.has(s.path.join('/')) ? 'font-semibold' : ''}>
+                      <tr key={periodId(s)} className={running.has(periodId(s)) ? 'font-semibold' : ''}>
                         <td className="whitespace-nowrap" style={CELL}>{gn(m.lord)}–{gn(s.lord)}</td>
                         <td className="whitespace-nowrap text-right tabular-nums" style={CELL}>{localDate(s.endJd, off)}</td>
                       </tr>

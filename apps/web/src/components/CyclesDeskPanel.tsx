@@ -26,6 +26,7 @@ import {
 import { BodyGlyph, formatLongitude, splitForDisplay } from '@astro/ui';
 import { useTranslator, type MessageKey } from '@astro/i18n';
 import { getProvider } from '../lib/engine.js';
+import { engineErrorCode } from '../lib/engineError.js';
 import { searchDesk, cancelSearches } from '../lib/search.js';
 import { useChartStore } from '../state/chart.js';
 import { CsvButton, type CsvRow } from './CsvButton.js';
@@ -230,6 +231,9 @@ export function CyclesDeskPanel(): JSX.Element {
 
   const run = async (action: DeskAction, toDegree = false) => {
     setError(null);
+    // A cleared date field is '' (0.103: it reached Intl as an invalid time and crashed).
+    const whole = (d: string): boolean => /^\d{4}-\d{2}-\d{2}$/.test(d);
+    if (!whole(s.fromDate) || !whole(s.toDate)) { setError(t('desk.needDates')); return; }
     const [fy, fm, fd] = s.fromDate.split('-').map(Number);
     const [ty, tm, td] = s.toDate.split('-').map(Number);
     const startMs = zoneMidnightMs(s.zone, fy!, fm!, fd!);
@@ -273,7 +277,9 @@ export function CyclesDeskPanel(): JSX.Element {
       if (mine === generation.current) setEvents(found);
     } catch (caught) {
       const code = (caught as { code?: string }).code;
-      if (mine === generation.current && code !== 'CANCELLED') setError(caught instanceof Error ? caught.message : String(caught));
+      // A coded engine error in the reader's language; anything else as the worker said it.
+      const coded = engineErrorCode(caught);
+      if (mine === generation.current && code !== 'CANCELLED') setError(coded ? t(`error.${coded}` as MessageKey) : caught instanceof Error ? caught.message : String(caught));
     } finally {
       if (mine === generation.current) setBusy(false);
     }

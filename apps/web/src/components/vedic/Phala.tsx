@@ -11,7 +11,7 @@ import {
   grahaPhala, signElement, signModality, dashaPairing, subPeriods, nakshatraOf, VIMSHOTTARI_LORDS, SIGN_LORDS,
   type DashaNode, type DashaResult, type Graha, type GrahaLongitudes, type GrahaPhala, type Varsha,
 } from '@astro/vedic';
-import { localDate, useJy } from './shared.js';
+import { localDate, useJy, periodId } from './shared.js';
 
 const sgn = (lon: number): number => Math.floor(norm360(lon) / 30);
 const k = (s: string): MessageKey => s as MessageKey;
@@ -127,7 +127,7 @@ export function DashaReadings({ g, vim, nowJd, birthJd, off, varsha }: {
               const b = ad.lord as Graha; const p = facts.get(b)!; const pair = dashaPairing(g, md.lord as Graha, b);
               const now = nowJd >= ad.startJd && nowJd < ad.endJd;
               return (
-                <li key={ad.path.join('/')} className={`${P} ${now ? 'font-semibold' : ''}`} data-phala-ad={b}>
+                <li key={periodId(ad)} className={`${P} ${now ? 'font-semibold' : ''}`} data-phala-ad={b}>
                   {t('kundli.ph.ad', {
                     lord: gn(b), start: from(ad), end: localDate(ad.endJd, off), h: p.house, matters: matters(p.house),
                     fn: fnWord(p), from: pair.from, pairing: t(k(`kundli.ph.rel.${pair.kind}`)),
@@ -143,7 +143,7 @@ export function DashaReadings({ g, vim, nowJd, birthJd, off, varsha }: {
         {vim.mahadashas.filter((m) => m.endJd > vim.anchorJd && m.startJd - birthJd < 100 * 365.25).map((m) => {
           const p = facts.get(m.lord as Graha)!;
           return (
-            <li key={m.path.join('/')} className={`${P} ${m === md ? 'font-semibold' : ''}`} data-phala-life={m.lord}>
+            <li key={periodId(m)} className={`${P} ${m === md ? 'font-semibold' : ''}`} data-phala-life={m.lord}>
               {t('kundli.ph.life', {
                 lord: gn(m.lord), start: from(m), end: localDate(m.endJd, off), a1: age(Math.max(m.startJd, vim.anchorJd)), a2: age(m.endJd),
                 h: p.house, matters: matters(p.house), fn: fnWord(p),

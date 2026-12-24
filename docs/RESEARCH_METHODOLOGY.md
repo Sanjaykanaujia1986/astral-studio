@@ -408,6 +408,57 @@ conjunction. Its rules:
   with the close and its change since the previous valid session. A move
   within ±0.05 % is called flat.
 
+## Market prediction test (0.103)
+
+`runMarketPrediction` (`packages/research/src/prediction/market.ts`) asks one
+question of each of the Signal study's eleven signals: does it predict share
+prices **across the market, on data it has not seen**?
+
+- **One calendar, one split.** Every instrument's sessions are joined into one
+  calendar. A shared split date (default: 70 % of the way through) divides it.
+  Before the split is training; from the split on is the test.
+- **The direction is learned, then scored.** On each instrument, training
+  measures mean log return on signal days minus other days. Its sign is the
+  prediction. The edge is that sign times the same difference after the split.
+  A signal that was good before and bad after scores negative.
+- **One verdict per signal:** the mean edge over instruments (basis points a
+  day), the share of instruments where the learned direction held, and a p-value.
+- **The null keeps the market together.** Shares move together, so a
+  per-share p-value would count one market move many times. Instead the
+  signal's calendar is rotated by a random shift (at least 60 sessions, by
+  default), and the *same* shift is applied to every instrument. The whole
+  learn-then-score test is rerun for each shift. p = (1 + rotations scoring at
+  least as well) / (1 + rotations). One set of shifts is shared by all
+  signals, so their results are comparable.
+- **Correction across signals:** Holm (family-wise) and Benjamini–Hochberg
+  (false discovery rate). A signal survives only if its Holm-corrected p is
+  ≤ α and its mean edge is positive.
+- An instrument with no history on one side of the split is skipped, with the
+  reason.
+
+Tests: `packages/research/test/prediction.test.ts` uses a synthetic market
+(30 correlated shares, some listed late). On pure noise, nothing survives. A
+planted effect is found, with the right size. An effect that reverses after
+the split fails. The same seed gives the same result.
+
+The live run is opt-in, because it downloads data:
+
+```bash
+cd packages/api-tests
+MARKET_LIVE=1 MARKET_LIST=nifty500 npx vitest run test/market-prediction.live.test.ts --testTimeout=3600000
+```
+
+It takes NSE's current members of the list, plus NIFTY 50, NIFTY BANK and
+SENSEX. It reads their daily history from Yahoo through the app's own
+converter, keeps that history in the system temp folder (never in the
+repository), and writes a Markdown and JSON report next to it.
+
+The members are today's, so shares that left the index are missing
+(survivorship bias). The result describes the past. It is not a forecast.
+
+On 24 Dec 2026, no signal survived, on NIFTY 50 (50 instruments, 2000–2026)
+or on NIFTY 500 (363 with history before the 2018 split).
+
 ## Verification
 
 Statistical functions are checked against published tables and closed forms,

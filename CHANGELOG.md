@@ -2,6 +2,22 @@
 
 Newest first.
 
+## 0.103.0 — 2026-12-25
+Every page was checked against more than a thousand random births, settings and inputs, and every API route against some 9,000 random requests. Everything that broke is fixed. There is also a test of whether the signals predict share prices.
+- NEW: **Market prediction test.** It checks whether each of the Signal study's eleven signals predicts share prices across the whole market. Each signal learns its direction before a split date and is scored only after it. The null shifts the signal's calendar by the same random amount for every share, so the market moving together is not counted as many results. Holm and Benjamini–Hochberg correct across the eleven signals. It runs on synthetic markets with every test, and on real NSE history (NIFTY 50 to NIFTY 500 plus the indices) when asked. The downloaded prices stay outside the repository. On 24 Dec 2026 no signal survived, on NIFTY 50 or on 363 NIFTY 500 shares from 2000 to 2026.
+- FIX: **Your day crashed** for a birth over 130 years ago or in the future: it showed "undefined" in English, and the page failed in Hindi and Gujarati. Past the daśā table it leaves the daśā line out. For a future birth it says there is no day yet.
+- FIX: **Charts in True Chitrapakṣa (and the other star-based ayanāṁśas) with the true node or true Lilith failed outside 1800–2399.** They are now worked from the tropical position. This agrees with the library to 0.001″ where the library works.
+- FIX: **The Vedic page failed for births after about 2950.** Its Sade Sati search ran past 3000 CE; it now stops at the edge.
+- FIX: **The kuṇḍalī booklet failed for a birth without a time.** Aṣṭakavarga needs a lagna; the booklet now leaves those pages out.
+- FIX: **A daśā cycle that comes round again** (Yoginī every 36 years) was treated as the same period as the first time. It was bolded as running along with the first, and its rows clashed. Each period is now named by its lords and its start.
+- FIX: **Clearing a date crashed Aspect windows and the Cycles desk.** Aspect windows now holds Calculate back, and the desk asks for both dates.
+- FIX: **Returns:** a progression or solar arc dated before birth now says to choose a date after birth. A date past 3000 CE says so, instead of "Something went wrong".
+- FIX: **Chiron and the asteroids before 1800 or after 2399** (past their data files) now get a sentence that says so, in Sky events, Transits, Returns, Synastry, Cycles, Aspect windows, the aspectarian and the Cycles desk. They used to show "Something went wrong" or English library text.
+- FIX: **Searches that failed looked like searches that found nothing.** The aspectarian showed an empty month. Aspect windows said only "Failed." and kept the previous results on screen. Both now say why.
+- FIX: Heliocentric and barycentric errors had no message in any language.
+- FIX: **Print** works in browsers without the font-loading API.
+- The random-data checks now run with every test. They can be replayed by seed, and each fault above is pinned by its own regression test.
+
 ## 0.102.0 — 2026-12-24
 Every finding of the 24-point usability audit, fixed.
 - FIX: **Chart Studio's form opens on the open chart.** Changing one setting and casting again used to cast a stranger: the form always reopened on 15 Jan 1990, 14:30. With no chart open the date and time are blank rather than sample data. The results say when the form no longer matches them, and the chart summary (and the printed report) names the zodiac and ayanāṁśa.

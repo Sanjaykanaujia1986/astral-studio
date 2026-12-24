@@ -42,7 +42,7 @@ export {
   type EquatorialPosition, type HouseCusps, type HouseSystem, type ZodiacMode,
 } from './ephemeris/types.js';
 export {
-  sourceForJd, assertSupportedDate,
+  sourceForJd, assertSupportedDate, clampToSupported,
   EphemerisError, FrameError, DateOutOfRangeError, HouseCalculationError,
   SWISS_RANGE_START_JD, SWISS_RANGE_END_JD,
   MOSHIER_RANGE_START_JD, MOSHIER_RANGE_END_JD,

@@ -64,6 +64,20 @@ describe('extra bodies (0.99)', () => {
     expect(widest).toBeGreaterThan(5);
     expect(widest).toBeLessThan(35);
   });
+
+  it('says why Chiron and the asteroids stop where their files do (0.103)', () => {
+    // The bundled seas_18.se1 holds 1800–2399; the planets fall back to Moshier, these cannot.
+    for (const year of [1700, 2450]) {
+      const jd = julianDay({ year, month: 6, day: 1 }, 0);
+      for (const body of ['chiron', 'pallas'] as const) {
+        let code: unknown;
+        try { provider.calc(jd, body); } catch (cause) { code = (cause as { code?: unknown }).code; }
+        expect(code, `${body} ${year}`).toBe('bodyOutsideFiles');
+      }
+      expect(Number.isFinite(provider.calc(jd, 'saturn').longitude)).toBe(true);
+    }
+    expect(Number.isFinite(provider.calc(julianDay({ year: 2000, month: 1, day: 1 }, 0), 'pallas').longitude)).toBe(true);
+  });
 });
 
 describe('harmonic aspects (0.99)', () => {

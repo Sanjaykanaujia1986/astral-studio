@@ -63,6 +63,37 @@ Invariants that must hold for all inputs: separations symmetric, house cusps
 monotonic around the circle, sign indices always 0–11, every longitude in
 `[0, 360)`.
 
+### 6. Random data (0.103)
+
+Each run uses a seed, so any failure can be replayed exactly
+(`FUZZ_SEED`, `FUZZ_N`).
+
+- `apps/web/test/fuzz.invariants.test.ts` casts random births:
+  - years 1–2999, the edges more often than the middle;
+  - polar latitudes, every IANA zone and fixed offsets;
+  - with or without a time or seconds;
+  - every house system, node type and ayanāṁśa.
+
+  It then checks rules that hold for every chart: cusp 1 is the Ascendant,
+  the sarvāṣṭakavarga totals 337, the nine daśās span 120 years, the tithi
+  follows the Sun–Moon elongation, a solar return comes back to the natal Sun,
+  synastry agrees both ways, and so on.
+- `apps/web/test/fuzz.random.test.tsx` opens every page on a random chart in a
+  random language and clicks every tab. Then a "monkey" makes `FUZZ_MONKEY`
+  random moves: picking options, typing edge values and odd text, clearing
+  dates, ticking boxes and pressing buttons. After each step it checks for a
+  crash, a console error, or NaN, undefined, Infinity, Invalid Date or
+  [object Object] in the text or in SVG attributes. `FUZZ_TRACE=file` logs
+  every step.
+- `packages/api-tests/test/fuzz.test.ts` sends random, mutated and broken
+  requests to every API route, as an anonymous visitor, a customer and an
+  admin. No response may be a 5xx or anything but JSON, and no request may
+  touch another account's chart.
+
+The faults these found are pinned one by one in
+`apps/web/test/fuzz0103.test.tsx`, `packages/engine/test/integration/nodes.test.ts`
+and the Your-day tests.
+
 ---
 
 ## Cases that must always be covered

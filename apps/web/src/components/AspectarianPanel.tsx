@@ -28,7 +28,7 @@ import {
   type AspectEvent,
   type Body,
 } from '@astro/engine';
-import { useTranslator } from '@astro/i18n';
+import { useTranslator, type MessageKey } from '@astro/i18n';
 import {
   AspectarianList,
   EventCalendar,
@@ -39,6 +39,7 @@ import {
   type PeriodKind,
 } from '@astro/ui';
 import { searchAspectarian } from '../lib/search.js';
+import { engineErrorKey } from '../lib/engineError.js';
 import { CsvButton } from './CsvButton.js';
 import { useChartTheme } from '../lib/chart-theme.js';
 
@@ -78,6 +79,8 @@ export function AspectarianPanel(): JSX.Element {
   const [helio, setHelio] = useState(false);
   const [events, setEvents] = useState<readonly AspectEvent[]>([]);
   const [busy, setBusy] = useState(false);
+  // A failed search is said, not shown as a month without aspects (0.103).
+  const [failure, setFailure] = useState<MessageKey | null>(null);
   const [selectedDay, setSelectedDay] = useState<string | undefined>(undefined);
 
   const weekStart = firstDayOfWeek(locale.intlTag);
@@ -100,6 +103,7 @@ export function AspectarianPanel(): JSX.Element {
   useEffect(() => {
     let cancelled = false;
     setBusy(true);
+    setFailure(null);
     setSelectedDay(undefined);
 
     /*
@@ -121,8 +125,7 @@ export function AspectarianPanel(): JSX.Element {
           });
           if (!cancelled) setEvents(found);
         } catch (cause) {
-          console.error('aspectarian search failed', cause);
-          if (!cancelled) setEvents([]);
+          if (!cancelled) { setEvents([]); setFailure(engineErrorKey(cause, 'aspectarian search failed')); }
         } finally {
           if (!cancelled) setBusy(false);
         }
@@ -196,6 +199,7 @@ export function AspectarianPanel(): JSX.Element {
           <span className="text-xs as-text-muted">{t('transit.calculating')}</span>
         ) : null}
       </div>
+      {failure ? <p role="alert" className="px-3 text-sm as-text-danger">{t(failure)}</p> : null}
 
       <div className="flex flex-wrap gap-4 px-3 text-sm as-text">
         <label className="flex items-center gap-2">

@@ -11,6 +11,15 @@ import { NAKSHATRAS } from '@astro/vedic';
  * Sentence case, not uppercase: capitals mangle IAST (VṚŚC) and mean nothing
  * in Devanagari or Gujarati, so the headings read differently per language.
  */
+/**
+ * One daśā period, by lord path and start. The path alone repeats once a
+ * cycle comes round again (Yoginī every 36 years, Vimśottarī after 120), and
+ * keyed by path the second Mercury–Venus was bolded as running with the first
+ * and React saw two rows with one key (0.103).
+ */
+export const periodId = (n: { readonly path: readonly string[]; readonly startJd: number }): string =>
+  `${n.path.join('/')}@${n.startJd.toFixed(5)}`;
+
 export const TH = 'px-2 py-1.5 text-left text-xs font-semibold';
 export const TD = 'px-2 py-1.5 whitespace-nowrap tabular-nums';
 export const FIELD = 'w-full max-w-full rounded-md border px-3 py-1.5 text-sm';

@@ -78,6 +78,11 @@ export {
   type SignalStudy, type SignalJudgement, type PriorTest, type StudyOptions, type StudyResult,
   type StudyWarning, type StudyWarningCode,
 } from './study/engine.js';
+export {
+  runMarketPrediction, marketCalendar, signalCalendars, STANDARD_SIGNALS,
+  type SignalCalendar, type MarketCalendar, type MarketPredictionOptions, type MarketPredictionResult,
+  type SignalVerdict, type InstrumentEdge,
+} from './prediction/market.js';
 
 // Backtesting
 export {

@@ -83,7 +83,7 @@ export function DayPanel({ natal }: { readonly natal: NatalChart }): JSX.Element
   }, []);
 
   useEffect(() => {
-    if (!natal.timeKnown) return undefined;
+    if (!natal.timeKnown || natal.jdUT > jdOf(starts[DAYS]!.getTime())) return undefined;
     let live = true;
     setDays(null); setFailed(false);
     void (async () => {
@@ -132,6 +132,8 @@ export function DayPanel({ natal }: { readonly natal: NatalChart }): JSX.Element
 
   const body = (() => {
     if (!natal.timeKnown) return <p className="as-body">{t('dashboard.day.needsTime')}</p>;
+    // A chart cast for a future date has no day to read: transits before birth say nothing about it.
+    if (natal.jdUT > jdOf(starts[DAYS]!.getTime())) return <p className="as-body">{t('dashboard.day.notBorn')}</p>;
     if (failed) return <p className="as-body" role="alert">{t('dashboard.day.failed')}</p>;
     if (!days) return <p className="as-body" style={{ color: 'var(--as-ink-muted)' }}>{t('dashboard.day.loading')}</p>;
     const day = days[Math.min(pick, days.length - 1)]!;
@@ -189,7 +191,10 @@ export function DayPanel({ natal }: { readonly natal: NatalChart }): JSX.Element
               <li>{t('dashboard.day.focus', { matters: t(`dashboard.day.focus.${r.fromLagna}` as MessageKey) })}</li>
             ) : null}
             {r.bindus !== undefined ? <li>{t('dashboard.day.strength', { bindus: r.bindus })}</li> : null}
-            <li>{t('dashboard.day.period', { md: gn(r.dasha[0]!), ad: gn(r.dasha[1]!), pd: gn(r.dasha[2]!) })}</li>
+            {/* The daśā table runs 130 years from birth; past it there is no running period to name. */}
+            {r.dasha.length >= 3 ? (
+              <li>{t('dashboard.day.period', { md: gn(r.dasha[0]!), ad: gn(r.dasha[1]!), pd: gn(r.dasha[2]!) })}</li>
+            ) : null}
           </ul>
 
           <p className="as-fineprint mt-3">

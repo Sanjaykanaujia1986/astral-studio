@@ -31,6 +31,7 @@ import {
 import { BirthForm } from './BirthForm.js';
 import { PartnerPicker } from './PartnerPicker.js';
 import { getProvider } from '../lib/engine.js';
+import { engineErrorKey } from '../lib/engineError.js';
 import { useSettings } from '../lib/settings.js';
 
 type View = 'aspects' | 'overlays' | 'composite' | 'davison';
@@ -93,8 +94,7 @@ export function SynastryPanel({ chart }: SynastryPanelProps): JSX.Element {
           }),
         });
       } catch (cause) {
-        console.error('synastry failed', cause);
-        setError(t('error.unknown'));
+        setError(t(engineErrorKey(cause, 'synastry failed')));
         setComparison(null);
       } finally {
         setBusy(false);

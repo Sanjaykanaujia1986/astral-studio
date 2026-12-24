@@ -2929,6 +2929,11 @@ export const en = {
   'desk.h.results': 'Results',
   'desk.h.resultsEmpty': 'Choose what to search, then press Search. The passes appear here.',
   'desk.h.setup': 'Aspects, bodies and options',
+  'dashboard.day.notBorn': 'This birth is after today, so there is no day to read yet.',
+  'desk.needDates': 'Enter both dates.',
+  'returns.beforeBirth': 'Progressions and directions count forward from birth: choose a date after it.',
+  'error.frameUnsupported': 'That body cannot be shown in that frame (heliocentric or barycentric).',
+  'error.bodyOutsideFiles': 'Chiron and the asteroids can be calculated only from 1800 to 2399, the span of the bundled data files. Choose dates inside it, or leave them out.',
   'body.earth': 'Earth',
   // Cycles desk (0.100)
 } as const;

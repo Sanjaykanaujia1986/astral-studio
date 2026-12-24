@@ -31,6 +31,7 @@ import { useTranslator } from '@astro/i18n';
 import { ChartWheel, PlanetTable, TransitTable, formatAngle, SignPosition, BodyGlyph, perDegreeLabel } from '@astro/ui';
 import { CsvButton } from './CsvButton.js';
 import { getProvider } from '../lib/engine.js';
+import { engineErrorKey } from '../lib/engineError.js';
 import { useSettings } from '../lib/settings.js';
 
 type Technique = 'solar' | 'lunar' | 'saturn' | 'progressed' | 'solarArc';
@@ -89,6 +90,12 @@ export function ReturnsPanel({ chart }: ReturnsPanelProps): JSX.Element {
       const place = chart.place;
       const yearLengthDays = useJulianYear ? JULIAN_YEAR_DAYS : TROPICAL_YEAR_DAYS;
 
+      // Progressions and directions count forward from birth; before it there is nothing to count (0.103).
+      if ((technique === 'progressed' || technique === 'solarArc') && targetJd <= chart.jdUT) {
+        setError(t('returns.beforeBirth'));
+        setOutcome(null);
+        return;
+      }
       if (technique === 'progressed') {
         // The natal chart's own settings: a sidereal chart progresses in its sidereal zodiac.
         const progressed = secondaryProgression(provider, {
@@ -149,8 +156,8 @@ export function ReturnsPanel({ chart }: ReturnsPanelProps): JSX.Element {
         });
       }
     } catch (cause) {
-      console.error('return/progression failed', cause);
-      setError(t('error.unknown'));
+      // A date past 3000 CE, or an asteroid past its files, is a reason the reader can act on.
+      setError(t(engineErrorKey(cause, 'return/progression failed')));
       setOutcome(null);
     } finally {
       setBusy(false);

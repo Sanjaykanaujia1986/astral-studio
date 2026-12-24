@@ -30,6 +30,7 @@ import {
   AYANAMSHAS,
   HOUSE_SYSTEMS,
   POLAR_UNSAFE_SYSTEMS,
+  TROPICAL,
   type Body,
   type BodyPosition,
   type HouseCusps,
@@ -364,7 +365,38 @@ export class SwissEphWasmProvider implements EphemerisProvider {
     const frameFlag = this.#applyFrame(options, body);
     const flags = SEFLG_SWIEPH | SEFLG_SPEED | siderealFlag | frameFlag;
 
-    const { values: raw, returned } = this.#calcUt(jdUT, planet, flags, `calc(${body})`);
+    let calcResult: { values: number[]; returned: number | null };
+    try {
+      calcResult = this.#calcUt(jdUT, planet, flags, `calc(${body})`);
+    } catch (cause) {
+      /*
+       * Swiss Ephemeris cannot give the osculating node or apogee in a
+       * star-based sidereal mode (True Chitrapakṣa, Spica fixed at 180°) where
+       * its data files end and Moshier takes over: it asks for the star at
+       * JD 0 and fails (0.103, found by random births). The sidereal place is
+       * the tropical one less the ayanamsha, so it is built from those two,
+       * which both work. Everywhere else the library's own answer stands.
+       */
+      /*
+       * Chiron and the asteroids have no Moshier fallback: past the bundled
+       * files (1800–2399) the library reports a missing seas_*.se1. Coded, a
+       * page can say why (0.103: Sky events said "Something went wrong").
+       */
+      if (cause instanceof EphemerisError && /not found in PATH/.test(cause.message)) {
+        throw new EphemerisError(cause.message, { jdUT, body }, 'bodyOutsideFiles');
+      }
+      if (!(cause instanceof EphemerisError) || options.zodiac?.kind !== 'sidereal'
+        || (body !== 'trueNode' && body !== 'trueLilith')) throw cause;
+      const tropical = this.calc(jdUT, body, { ...options, zodiac: TROPICAL });
+      const aya = this.ayanamsha(jdUT, options.zodiac);
+      const ayaRate = (this.ayanamsha(jdUT + 0.5, options.zodiac) - this.ayanamsha(jdUT - 0.5, options.zodiac));
+      return {
+        ...tropical,
+        longitude: norm360(tropical.longitude - aya),
+        longitudeSpeed: tropical.longitudeSpeed - ayaRate,
+      };
+    }
+    const { values: raw, returned } = calcResult;
     const [longitude, latitude, distanceAu, longitudeSpeed, latitudeSpeed, distanceSpeed] =
       raw as [number, number, number, number, number, number];
 

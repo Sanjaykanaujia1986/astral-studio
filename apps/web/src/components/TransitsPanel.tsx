@@ -34,6 +34,7 @@ import { useTranslator } from '@astro/i18n';
 import { TransitTable, BodyGlyph, perDegreeLabel, formatLongitude, splitForDisplay } from '@astro/ui';
 import { searchTransits } from '../lib/search.js';
 import { getProvider } from '../lib/engine.js';
+import { engineErrorKey } from '../lib/engineError.js';
 import { CsvButton } from './CsvButton.js';
 
 export interface TransitsPanelProps {
@@ -113,8 +114,7 @@ export function TransitsPanel({ chart }: TransitsPanelProps): JSX.Element {
         }),
       );
     } catch (cause) {
-      console.error('transit search failed', cause);
-      setError(t('error.unknown'));
+      setError(t(engineErrorKey(cause, 'transit search failed')));
       setHits(null);
     } finally {
       setBusy(false);

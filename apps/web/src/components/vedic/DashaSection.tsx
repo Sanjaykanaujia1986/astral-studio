@@ -12,7 +12,7 @@ import {
   dashas, subPeriods, runningPath, yearsToYmd, localMidnightJd, grahaLongitudes, YEAR_LENGTHS,
   DASHA_SYSTEMS, type DashaNode, type DashaSystemId, type VedicChart, type YearLengthName, type Graha,
 } from '@astro/vedic';
-import { ROW, Select, Table, TD, localDate, utcOffsetLabel, MUTED, useJy } from './shared.js';
+import { ROW, Select, Table, TD, localDate, utcOffsetLabel, MUTED, useJy, periodId } from './shared.js';
 
 const LEVELS = ['Mahā', 'Antar', 'Pratyantar', 'Sūkṣma', 'Prāṇa'];
 type From = Graha | 'lagna';
@@ -40,7 +40,7 @@ export function DashaSection({ vchart, chart }: { readonly vchart: VedicChart; r
 
   const now = Date.now() / 86_400_000 + 2440587.5;
   const running = useMemo(() => runningPath(result, now, 5), [result, now]);
-  const runningIds = new Set(running.map((r) => r.path.join('/')));
+  const runningIds = new Set(running.map((r) => periodId(r)));
   const rows = trail.length === 0 ? result.mahadashas : subPeriods(trail[trail.length - 1]!);
   const bal = yearsToYmd(result.balanceYears);
   const name = (l: string): string => gn(l);
@@ -80,7 +80,7 @@ export function DashaSection({ vchart, chart }: { readonly vchart: VedicChart; r
           {level(0)} ({DASHA_SYSTEMS[system].lords.length})
         </button>
         {trail.map((n, i) => (
-          <button key={n.path.join('/')} type="button" className="as-button-secondary"
+          <button key={periodId(n)} type="button" className="as-button-secondary"
             onClick={() => setTrail(trail.slice(0, i + 1))} disabled={i === trail.length - 1}>
             › {n.path.map((x) => name(x)).join(' / ')}
           </button>
@@ -89,10 +89,10 @@ export function DashaSection({ vchart, chart }: { readonly vchart: VedicChart; r
 
       <Table head={[`${level(trail.length)} ${t('vedic.column.lord')}`, t('vedic.column.start'), t('vedic.column.end'), t('vedic.column.period')]}>
         {rows.map((r) => {
-          const isRunning = runningIds.has(r.path.join('/'));
+          const isRunning = runningIds.has(periodId(r));
           const canOpen = r.level < 5;
           return (
-            <tr key={r.path.join('/') + r.startJd} style={{ ...ROW, ...(isRunning ? { background: 'var(--as-accent-soft, rgba(80,120,255,.12))' } : {}) }}>
+            <tr key={periodId(r)} style={{ ...ROW, ...(isRunning ? { background: 'var(--as-accent-soft, rgba(80,120,255,.12))' } : {}) }}>
               <th scope="row" className={`${TD} text-left font-medium`}>
                 {canOpen ? (
                   <button type="button" className="as-tap underline decoration-dotted" onClick={() => setTrail([...trail, r])}>

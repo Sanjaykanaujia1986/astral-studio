@@ -213,7 +213,7 @@ export function ReportPanel({ chart }: ReportPanelProps): JSX.Element {
 
           <button
             type="button"
-            onClick={() => { void document.fonts.ready.then(() => globalThis.print()); }}
+            onClick={() => { void (document.fonts?.ready ?? Promise.resolve()).then(() => globalThis.print()); }}
             disabled={sidereal && !isSidereal}
             className="ml-auto rounded-md as-solid px-4 py-2 text-sm font-medium"
           >

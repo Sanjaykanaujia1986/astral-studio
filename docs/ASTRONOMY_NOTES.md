@@ -669,3 +669,29 @@ In Event Explorer's synodic cycles, the pair is always read from the faster
 body to the slower one, whichever order they are picked in. A phase counted
 the other way runs backwards and reads waxing for waning. The span suggested
 for a pair holds about ten cycles.
+
+## 16. The edges of the supported range (0.103)
+
+**True node in a star-based ayanāṁśa.** Outside the data files (1800–2399),
+Swiss Ephemeris refuses the true node and true Lilith in True Chitrapakṣa
+and the other star-based ayanāṁśas ("outside Moshier planet range"). It can
+still give the tropical position and the ayanāṁśa itself. So the sidereal
+position is now the tropical one minus the ayanāṁśa, and the speed is the
+tropical speed minus the ayanāṁśa's daily rate. Inside 1800–2399, where the
+library does work, this agrees with it to better than 0.001″
+(`nodes.test.ts`).
+
+**Chiron and the asteroids past their files.** They come only from
+`seas_18.se1` (1800–2399) and have no Moshier fallback. Outside that span the
+library reports a missing `seas_*.se1`. The provider now throws this as
+`bodyOutsideFiles`, so every page can explain it.
+
+**Searches near 3000 CE.** The Sade Sati and sign-stay searches look decades
+either side of a birth. For a birth near 2950, that ran past 3000 CE, which
+no ephemeris covers. They now stop at the edge of the supported range
+(`clampToSupported`).
+
+**Your day for a birth over 130 years ago, or in the future.** The daśā table
+covers 130 years from birth, so such a birth has no running period. The panel
+leaves the daśā line out. For a future birth it says there is no day to read
+yet.

@@ -38,4 +38,6 @@ export type EngineErrorCode =
   | 'dateOutOfRange'
   | 'houseSystemUndefined'
   | 'invalidCoordinates'
-  | 'frameUnsupported';
+  | 'frameUnsupported'
+  /** Chiron or an asteroid on a date its data files do not cover (they hold 1800–2399). */
+  | 'bodyOutsideFiles';

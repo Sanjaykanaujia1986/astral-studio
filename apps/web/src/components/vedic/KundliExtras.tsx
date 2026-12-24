@@ -13,7 +13,7 @@ import {
   BHAVA_KARAKAS, SARVATOBHADRA, nakshatra28, subPeriods, fiveFold, kpLords, dignities, SIGN_LORDS, GRAHAS, WEEKDAY_OF, WEEKDAYS,
   type BhavaFacts, type BhavaFactor, type DashaNode, type DashaResult, type Graha, type GrahaLongitudes,
 } from '@astro/vedic';
-import { ROW, Table, TD, localDate, useJy } from './shared.js';
+import { ROW, Table, TD, localDate, useJy, periodId } from './shared.js';
 
 const sgn = (lon: number): number => Math.floor(norm360(lon) / 30);
 
@@ -59,7 +59,7 @@ export function BhavaReading({ facts }: { readonly facts: readonly BhavaFacts[] 
 export function MahadashaAnalysis({ g, md, running, d9, birthJd, off }: {
   readonly g: GrahaLongitudes;
   readonly md: DashaNode;
-  /** Path keys of the running periods, for bold. */
+  /** periodId of each running period, for bold. */
   readonly running: ReadonlySet<string>;
   /** Navāṁśa sign of each graha and the lagna. */
   readonly d9: Readonly<Record<Graha | 'lagna', number>>;
@@ -76,7 +76,7 @@ export function MahadashaAnalysis({ g, md, running, d9, birthJd, off }: {
   };
   const row = (node: DashaNode, label: string, isMd: boolean): JSX.Element => {
     const b = node.lord as Graha; const l = kpLords(g.lon[b]); const d = dig.get(b)!;
-    const key = node.path.join('/');
+    const key = periodId(node);
     return (
       <tr key={key} style={ROW} className={isMd || running.has(key) ? 'font-semibold' : ''}>
         <th scope="row" className={`${TD} text-left`}>{label}</th>

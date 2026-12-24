@@ -36,9 +36,11 @@ import {
   type SignalJudgement,
   type PriorTest,
   type Series,
+  STANDARD_SIGNALS,
 } from '@astro/research';
 import { useTranslator, type Translator, type MessageKey } from '@astro/i18n';
 import { getProvider } from '../lib/engine.js';
+import { engineErrorKey } from '../lib/engineError.js';
 import { useSeriesStore } from '../state/series.js';
 import { useStocks } from '../state/stocks.js';
 import { momentJdOn, useMoment } from '../state/moment.js';
@@ -85,19 +87,8 @@ function signalLabel(spec: SignalSpec, t: Translator['t']): string {
  * known, and a builder that let a reader try definitions until one worked would
  * make the true test count unknowable.
  */
-const AVAILABLE_SIGNALS: readonly SignalSpec[] = [
-  { id: 'mercury-rx', kind: 'retrograde', body: 'mercury' },
-  { id: 'venus-rx', kind: 'retrograde', body: 'venus' },
-  { id: 'mars-rx', kind: 'retrograde', body: 'mars' },
-  { id: 'jupiter-rx', kind: 'retrograde', body: 'jupiter' },
-  { id: 'saturn-rx', kind: 'retrograde', body: 'saturn' },
-  { id: 'new-moon', kind: 'phase-range', fast: 'moon', slow: 'sun', fromDegrees: 350, toDegrees: 10 },
-  { id: 'full-moon', kind: 'phase-range', fast: 'moon', slow: 'sun', fromDegrees: 170, toDegrees: 190 },
-  { id: 'waxing', kind: 'phase-range', fast: 'moon', slow: 'sun', fromDegrees: 0, toDegrees: 180 },
-  { id: 'sun-saturn', kind: 'aspect-window', bodyA: 'sun', bodyB: 'saturn', aspect: 'conjunction', windowDays: 3 },
-  { id: 'sun-jupiter', kind: 'aspect-window', bodyA: 'sun', bodyB: 'jupiter', aspect: 'conjunction', windowDays: 3 },
-  { id: 'mars-saturn-sq', kind: 'aspect-window', bodyA: 'mars', bodyB: 'saturn', aspect: 'square', windowDays: 3 },
-];
+// One list with the market test in @astro/research (0.103).
+const AVAILABLE_SIGNALS: readonly SignalSpec[] = STANDARD_SIGNALS;
 
 const FIELD =
   'rounded-md border as-border-strong px-3 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-[var(--as-focus)]';
@@ -306,8 +297,7 @@ export function ResearchPanel(): JSX.Element {
       rememberFamily(family, study);
       setResult(study);
     } catch (cause) {
-      console.error('study failed', cause);
-      setError(t('error.unknown'));
+      setError(t(engineErrorKey(cause, 'study failed')));
       setResult(null);
     } finally {
       setBusy(false);

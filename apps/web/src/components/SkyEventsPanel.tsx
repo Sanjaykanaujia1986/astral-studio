@@ -34,6 +34,7 @@ import {
 import { BodyGlyph, formatLongitude, splitForDisplay } from '@astro/ui';
 import { useTranslator } from '@astro/i18n';
 import { getProvider } from '../lib/engine.js';
+import { engineErrorKey } from '../lib/engineError.js';
 import { useSettings } from '../lib/settings.js';
 import { useChartStore } from '../state/chart.js';
 import { CsvButton } from './CsvButton.js';
@@ -189,10 +190,9 @@ export function SkyEventsPanel(): JSX.Element {
         }));
       }
     } catch (cause) {
-      console.error('sky event search failed', cause);
       setError(cause instanceof NoStationsError
         ? t('skyEvents.error.neverStations')
-        : t('error.unknown'));
+        : t(engineErrorKey(cause, 'sky event search failed')));
     } finally {
       setBusy(false);
     }
