@@ -94,7 +94,7 @@ export function FigureViewport({ boxRef, children }: {
           <button type="button" className={`${BUTTON} as-hover-inset`} aria-label={t('gann.zoom.in')} title={t('gann.zoom.in')}
             disabled={zoom !== 'fit' && zoom >= ZOOM_STEPS[ZOOM_STEPS.length - 1]!} onClick={() => setZoom(stepZoom(current(), 1))}>+</button>
           <button type="button" aria-pressed={zoom === 'fit'} title={t('gann.zoom.fitHint')}
-            className={`${BUTTON} ${zoom === 'fit' ? 'bg-slate-900 text-white' : 'as-hover-inset'}`}
+            className={`${BUTTON} ${zoom === 'fit' ? 'as-selected' : 'as-hover-inset'}`}
             onClick={() => setZoom(zoom === 'fit' ? 1 : 'fit')}>{t('gann.zoom.fit')}</button>
         </div>
         <span className="as-fineprint">{t(zoom === 'fit' ? 'gann.zoom.hintFit' : 'gann.zoom.hint')}</span>

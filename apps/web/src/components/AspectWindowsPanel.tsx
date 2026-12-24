@@ -165,7 +165,7 @@ export function AspectWindowsPanel(): JSX.Element {
           <select className={FIELD} value={nodeType} onChange={(e) => { const n = e.target.value as NodeType; const [r0, k0] = NODE_BODIES[nodeType]; const [r1, k1] = NODE_BODIES[n]; const swap = (l: readonly Body[]) => l.map((b) => (b === r0 ? r1 : b === k0 ? k1 : b)); setBodiesA(swap(bodiesA)); setBodiesB(swap(bodiesB)); setNodeType(n); }}>
             <option value="mean">{t('nodeType.mean')}</option><option value="true">{t('nodeType.true')}</option></select></label>
       </div>
-      {mode !== 'transit-transit' && !chart ? <p className="text-sm text-amber-700 dark:text-amber-400">{t('aw.needChart')}</p> : null}
+      {mode !== 'transit-transit' && !chart ? <p className="text-sm as-text-warning">{t('aw.needChart')}</p> : null}
       <fieldset className="text-sm"><legend className="text-xs as-text-muted">{mode === 'natal-natal' ? t('aw.bodies') : mode === 'transit-natal' ? t('aw.transiting') : t('aw.bodiesA')}</legend>
         <div className="flex flex-wrap gap-x-3 gap-y-1">{choices.map((b) => <label key={b} className="flex items-center gap-1 min-h-[32px]"><input type="checkbox" checked={bodiesA.includes(b)} onChange={() => toggle(bodiesA, b, setBodiesA)} />{t(`body.${b}` as MessageKey)}</label>)}</div>
       </fieldset>
@@ -194,7 +194,7 @@ export function AspectWindowsPanel(): JSX.Element {
               </tr></thead>
               <tbody>
                 {windows.map((w) => (
-                  <tr key={w.id} className={`border-t as-border-hair ${w.id === selected ? 'bg-slate-500/10' : ''}`}>
+                  <tr key={w.id} className={`border-t as-border-hair ${w.id === selected ? 'as-row-selected' : ''}`}>
                     <td className={TD}><button type="button" className="underline" aria-pressed={w.id === selected} onClick={() => void inspect(w)}>{sideName(w.sideA)} – {sideName(w.sideB)}</button></td>
                     <td className={TD}>{t(`aspect.${w.aspect}` as MessageKey)} {w.targetAngle}°</td>
                     <td className={TD}>{w.entryJd === null ? t('fa.beforeRange') : fmt(w.entryJd)}</td>

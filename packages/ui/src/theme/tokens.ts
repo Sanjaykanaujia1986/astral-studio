@@ -1,16 +1,17 @@
 /**
  * Astral Studio design tokens.
  *
- * Deep violet on near-black, with a lavender day mode.
+ * Midnight and gold (0.101): a deep indigo night with a warm gold accent, and
+ * an ivory day mode with bronze. The neon violet of 0.4x read as a generic
+ * "AI product" purple and fought the planet colours; gold is the classical
+ * colour of the chart and of the market, and it leaves the violet end of the
+ * spectrum to Neptune.
  *
- * ## The palette changed, and why that was allowed to break a rule
- *
- * An earlier spec said "deep navy, warm ivory, muted gold — no cosmic
- * backgrounds". The product owner asked for the cosmic treatment, which is
- * their call. What did NOT change is that contrast is measured: every value
- * below was computed against WCAG before it was written here, not picked
- * because it looked right on one monitor. Violet on near-black is precisely
- * the palette where legibility fails quietly.
+ * Three roles are kept apart on purpose so no two states look alike:
+ *   - accent (gold): the primary action, the selected item, emphasis;
+ *   - focus (periwinkle): the keyboard focus ring only;
+ *   - warning (orange): status, never gold, so a warning cannot be mistaken
+ *     for a highlight.
  *
  * ## Why these are literal values in TypeScript
  *
@@ -24,8 +25,8 @@
  * "Accessible contrast" is a measurable property, so `theme.test.ts` computes
  * the WCAG ratio for every foreground/background pair these tokens put
  * together and fails below 4.5:1 for body text, 3:1 for large text and UI
- * boundaries. Picking colours that look fine on this monitor is not the same
- * check, and is the usual way a palette ships failing.
+ * boundaries. The 0.101 values were measured before they were written: body
+ * ink clears 7:1 (AAA) on every ground in both modes.
  */
 
 export type ThemeMode = 'light' | 'dark';
@@ -54,7 +55,7 @@ export interface ColorTokens {
    * the decorative hairline and is deliberately exempt.
    */
   readonly borderStrong: string;
-  /** Neon violet. Used for emphasis and CTAs, never as body text. */
+  /** Gold. Used for emphasis, selection and the primary action, never as body text. */
   readonly accent: string;
   /** Accent on a surface, darkened enough to read as text. */
   readonly accentInk: string;
@@ -112,34 +113,33 @@ export interface ColorTokens {
 }
 
 /**
- * Light theme — pale lavender ground.
+ * Light theme — warm ivory ground, navy ink, bronze accent.
  *
  * Tinted rather than pure white on purpose: a chart wheel printed on pure
- * white has no visual containment, long tables of degrees are easier on an
- * off-white, and the violet cast keeps the two modes recognisably one product
- * rather than two.
+ * white has no visual containment, and long tables of degrees are easier on
+ * an off-white. The navy rail and the gold keep the two modes one product.
  */
 export const LIGHT_TOKENS: ColorTokens = {
-  canvas: '#f4f1fb',
-  surface: '#fdfcff',
+  canvas: '#f6f3ec',
+  surface: '#fffdf8',
   raised: '#ffffff',
-  ink: '#1a1033',
-  inkMuted: '#595073',
+  ink: '#131834',
+  inkMuted: '#545a74',
   onAccent: '#ffffff',
-  border: '#ded6f0',
-  borderStrong: '#8a7fae',
-  accent: '#7c3aed',
-  accentInk: '#6425d0',
-  brand: '#1b0f3a',
-  onBrand: '#f3effc',
-  accentOnBrand: '#c4a0ff',
+  border: '#e3ddcf',
+  borderStrong: '#878170',
+  accent: '#8a5f0c',
+  accentInk: '#765005',
+  brand: '#0b0f24',
+  onBrand: '#eef0fa',
+  accentOnBrand: '#f0cb80',
   danger: '#b3261e',
   dangerInk: '#8c1d17',
-  warning: '#8a5a00',
-  warningInk: '#6b4600',
+  warning: '#a3440b',
+  warningInk: '#843508',
   success: '#1c6b45',
   successInk: '#145235',
-  focus: '#5b2bc4',
+  focus: '#3d4fd1',
   elFire: '#c2381f',
   elEarth: '#1f7a4d',
   elAir: '#9a6a0e',
@@ -154,40 +154,40 @@ export const LIGHT_TOKENS: ColorTokens = {
   plUranus: '#0b7a93',
   plNeptune: '#5b3fd6',
   plPluto: '#b02a55',
-  plPoint: '#595073',
+  plPoint: '#545a74',
   plEarth: '#2e8540',
 };
 
 /**
- * Dark theme — near-black violet ground. The primary mode: the references
+ * Dark theme — midnight indigo ground. The primary mode: the references
  * this was designed against are all night skies.
  *
- * Not a mechanical inversion. The accent violet has to lighten considerably
- * to read as text, which is why `accentInk` exists and differs from `accent`,
+ * Not a mechanical inversion. The gold has to lighten considerably to read
+ * as text, which is why `accentInk` exists and differs from `accent`,
  * and the status colours need their own dark-ground values; swapping the
  * light ones would put several below 4.5:1.
  */
 export const DARK_TOKENS: ColorTokens = {
-  canvas: '#0a0616',
-  surface: '#140c2b',
-  raised: '#1f1342',
-  ink: '#f3effc',
-  inkMuted: '#b6abd6',
-  onAccent: '#12031f',
-  border: '#2e2050',
-  borderStrong: '#7a6aa8',
-  accent: '#a855f7',
-  accentInk: '#cba6ff',
-  brand: '#080412',
-  onBrand: '#f3effc',
-  accentOnBrand: '#cba6ff',
+  canvas: '#070915',
+  surface: '#0f1327',
+  raised: '#181e38',
+  ink: '#eef0fa',
+  inkMuted: '#a7aecb',
+  onAccent: '#1a1204',
+  border: '#252b48',
+  borderStrong: '#69719a',
+  accent: '#e8b85a',
+  accentInk: '#f0cb80',
+  brand: '#05070f',
+  onBrand: '#eef0fa',
+  accentOnBrand: '#f0cb80',
   danger: '#ff8f8a',
   dangerInk: '#ffaba6',
-  warning: '#f0c069',
-  warningInk: '#f6d394',
+  warning: '#ff9f66',
+  warningInk: '#ffbb92',
   success: '#6fe0a8',
   successInk: '#93ebc0',
-  focus: '#b98cff',
+  focus: '#9aa8ff',
   elFire: '#f0785f',
   elEarth: '#4cb583',
   elAir: '#e0b44a',
@@ -202,7 +202,7 @@ export const DARK_TOKENS: ColorTokens = {
   plUranus: '#36c3df',
   plNeptune: '#957cff',
   plPluto: '#e2557f',
-  plPoint: '#b6abd6',
+  plPoint: '#a7aecb',
   plEarth: '#5cc46a',
 };
 
@@ -391,6 +391,55 @@ export function themeCss(): string {
     '}',
     '.as-hover-tint:hover {',
     '  background-color: color-mix(in srgb, var(--as-ink) 12%, transparent);',
+    '}',
+    /*
+     * Roles that replaced raw Tailwind palette classes (0.101). `bg-slate-900`
+     * buttons were a dark fill on the dark theme, `bg-amber-50` notes a cream
+     * box on the night sky, and `dark:text-amber-400` followed the device, not
+     * the theme the reader picked. These follow the tokens in both modes.
+     */
+    // The solid action: gold fill, dark ink (bronze with white in light mode).
+    '.as-solid {',
+    '  background-color: var(--as-accent);',
+    '  color: var(--as-on-accent);',
+    '  transition: background-color 150ms ease-out, opacity 150ms ease-out;',
+    '}',
+    '.as-solid:hover:not(:disabled) {',
+    '  background-color: color-mix(in srgb, var(--as-accent) 88%, var(--as-ink));',
+    '}',
+    '.as-solid:disabled { opacity: 0.5; cursor: not-allowed; }',
+    // The chosen option of a segmented control: tinted, with a gold edge, so
+    // it is told apart by more than colour.
+    '.as-selected {',
+    '  background-color: color-mix(in srgb, var(--as-accent) 20%, transparent);',
+    '  color: var(--as-ink);',
+    '  box-shadow: inset 0 0 0 1px var(--as-accent);',
+    '  font-weight: 600;',
+    '}',
+    '.as-row-selected { background-color: color-mix(in srgb, var(--as-accent) 14%, transparent); }',
+    '.as-tint-success { background-color: color-mix(in srgb, var(--as-success) 14%, transparent); }',
+    '.as-hover-danger:hover { background-color: color-mix(in srgb, var(--as-danger) 14%, transparent); }',
+    // Notes: a tinted box with a coloured edge and body ink, readable in both themes.
+    '.as-note-warning, .as-note-danger, .as-note-success, .as-note-info {',
+    '  border-width: 1px;',
+    '  border-style: solid;',
+    '  color: var(--as-ink);',
+    '}',
+    '.as-note-warning {',
+    '  border-color: color-mix(in srgb, var(--as-warning) 55%, transparent);',
+    '  background-color: color-mix(in srgb, var(--as-warning) 10%, var(--as-raised));',
+    '}',
+    '.as-note-danger {',
+    '  border-color: color-mix(in srgb, var(--as-danger) 55%, transparent);',
+    '  background-color: color-mix(in srgb, var(--as-danger) 10%, var(--as-raised));',
+    '}',
+    '.as-note-success {',
+    '  border-color: color-mix(in srgb, var(--as-success) 55%, transparent);',
+    '  background-color: color-mix(in srgb, var(--as-success) 10%, var(--as-raised));',
+    '}',
+    '.as-note-info {',
+    '  border-color: color-mix(in srgb, var(--as-focus) 55%, transparent);',
+    '  background-color: color-mix(in srgb, var(--as-focus) 10%, var(--as-raised));',
     '}',
   ].join('\n');
 }

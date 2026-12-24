@@ -93,9 +93,9 @@ export function MomentCard({ chart, failed, moment }: ReturnType<typeof useMomen
         </div>
         <CalcSettingsFields value={moment.settings} onChange={(settings) => update({ settings })} />
       </div>
-      {invalid ? <p role="alert" className="text-xs text-red-700 dark:text-red-400">{t('fa.moment.invalid', { date: moment.date, time: moment.time })}</p> : null}
-      {failed ? <p role="alert" className="text-xs text-red-700 dark:text-red-400">{t('fa.moment.failed')}</p> : null}
-      {chart && chart.timeAmbiguity !== 'unique' ? <p role="alert" className="text-xs text-amber-700 dark:text-amber-400">{t(chart.timeAmbiguity === 'ambiguous' ? 'fa.moment.ambiguous' : 'fa.moment.nonexistent')}</p> : null}
+      {invalid ? <p role="alert" className="text-xs as-text-danger">{t('fa.moment.invalid', { date: moment.date, time: moment.time })}</p> : null}
+      {failed ? <p role="alert" className="text-xs as-text-danger">{t('fa.moment.failed')}</p> : null}
+      {chart && chart.timeAmbiguity !== 'unique' ? <p role="alert" className="text-xs as-text-warning">{t(chart.timeAmbiguity === 'ambiguous' ? 'fa.moment.ambiguous' : 'fa.moment.nonexistent')}</p> : null}
       <p role="status" className="text-xs tabular-nums as-text-muted">
         {chart ? t('fa.moment.used', {
           date: d(`${moment.date}T00:00:00Z`, { dateStyle: 'medium', timeZone: 'UTC' }), time: moment.time, place: moment.place.label,

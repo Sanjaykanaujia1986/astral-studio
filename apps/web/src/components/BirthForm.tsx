@@ -67,7 +67,7 @@ export interface BirthFormProps {
 
 const LABEL = 'block text-sm font-medium as-text';
 const FIELD =
-  'mt-1 w-full rounded-md border as-border-strong px-3 py-2 text-sm focus:as-border-strong focus:outline-none focus:ring-1 focus:ring-slate-500';
+  'mt-1 w-full rounded-md border as-border-strong px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-[var(--as-focus)]';
 
 export function BirthForm({ onSubmit, busy = false, zodiacFixed = false }: BirthFormProps) {
   const { t } = useTranslator();
@@ -234,7 +234,7 @@ export function BirthForm({ onSubmit, busy = false, zodiacFixed = false }: Birth
       <button
         type="submit"
         disabled={busy}
-        className="w-full rounded-md bg-slate-900 px-4 py-2.5 text-sm font-medium text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:bg-slate-400"
+        className="w-full rounded-md as-solid px-4 py-2.5 text-sm font-medium"
       >
         {busy ? t('form.submit.busy') : t('form.submit')}
       </button>

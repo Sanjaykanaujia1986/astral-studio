@@ -136,7 +136,7 @@ export function SavedChartsPanel({ chart, onOpen }: SavedChartsPanelProps): JSX.
         type="button"
         onClick={() => void save()}
         disabled={!chart || busy}
-        className="w-full rounded-md bg-slate-900 px-4 py-2 font-medium text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:bg-slate-400"
+        className="w-full rounded-md as-solid px-4 py-2 font-medium"
       >
         {busy ? t('cloud.working') : t('cloud.save')}
       </button>
@@ -149,7 +149,7 @@ export function SavedChartsPanel({ chart, onOpen }: SavedChartsPanelProps): JSX.
       ) : charts.length === 0 ? (
         <p className="text-xs as-text-muted">{t('cloud.empty')}</p>
       ) : (
-        <ul className="divide-y divide-slate-100 rounded border as-border-hair">
+        <ul className="divide-y divide-[var(--as-border)] rounded border as-border-hair">
           {charts.map((saved) => (
             <li key={saved.id} className="flex items-center gap-2 p-2">
               <button
@@ -173,7 +173,7 @@ export function SavedChartsPanel({ chart, onOpen }: SavedChartsPanelProps): JSX.
                 onClick={() => void remove(saved)}
                 disabled={busy}
                 aria-label={t('cloud.delete', { name: saved.name })}
-                className="min-h-6 min-w-6 rounded px-2 text-xs text-rose-700 hover:bg-rose-50"
+                className="min-h-6 min-w-6 rounded px-2 text-xs as-text-danger as-hover-danger"
               >
                 ✕
               </button>

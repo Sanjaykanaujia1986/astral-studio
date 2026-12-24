@@ -14,9 +14,9 @@ import type { CalcSettingsValue } from '../../state/moment.js';
 import type { Layer, Sheet } from '../../lib/exporter.js';
 import { downloadCsv, downloadWorkbook, printReport, reportHtml, type ReportSection } from '../../lib/exporter.js';
 
-export const FIELD = 'rounded-md border as-border-strong px-2 py-1.5 text-sm bg-transparent focus:outline-none focus:ring-1 focus:ring-slate-500 min-h-[40px]';
+export const FIELD = 'rounded-md border as-border-strong px-2 py-1.5 text-sm bg-transparent focus:outline-none focus:ring-1 focus:ring-[var(--as-focus)] min-h-[40px]';
 export const BUTTON = 'rounded-md border as-border-strong px-3 py-1.5 text-sm as-hover-inset disabled:opacity-50 min-h-[40px]';
-export const PRIMARY = 'rounded-md bg-slate-900 px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50 min-h-[40px] dark:bg-slate-100 dark:text-slate-900';
+export const PRIMARY = 'rounded-md as-solid px-3 py-1.5 text-sm font-medium min-h-[40px]';
 export const TH = 'px-2 py-2 text-left text-xs font-medium as-text-muted align-bottom';
 export const TD = 'px-2 py-1.5 whitespace-nowrap tabular-nums align-top';
 export const CARD = 'as-card space-y-3 p-3';
@@ -140,7 +140,7 @@ export function DatasetCard({ instrumentId, compact = false }: { instrumentId: s
       {errors[instrumentId] ? (() => {
         const code = errors[instrumentId]!;
         const key = loadErrorKey(code);
-        return <p role="alert" className="text-xs text-red-700 dark:text-red-400">{key ? t(key) : t('fa.data.error', { code })}</p>;
+        return <p role="alert" className="text-xs as-text-danger">{key ? t(key) : t('fa.data.error', { code })}</p>;
       })() : null}
       {d ? (
         <dl className={`grid gap-x-3 gap-y-0.5 text-xs ${compact ? 'grid-cols-2' : 'grid-cols-2 md:grid-cols-4'}`}>
@@ -152,19 +152,19 @@ export function DatasetCard({ instrumentId, compact = false }: { instrumentId: s
           <dt className="as-text-muted">{t('fa.data.volume')}</dt><dd>{inst.hasVolume ? (d.hasVolume ? t('fa.yes') : t('fa.data.volumeAbsent')) : t('fa.data.volumeNone')}</dd>
           {d.suspect && d.suspect.length > 0 ? (
             <><dt className="as-text-muted">{t('fa.data.suspectLabel')}</dt>
-              <dd className="col-span-1 md:col-span-3 whitespace-normal text-amber-700 dark:text-amber-400">
+              <dd className="col-span-1 md:col-span-3 whitespace-normal as-text-warning">
                 {t('fa.data.suspectCount', { count: d.suspect.length })} {t('fa.data.suspect')}{' '}
                 <span className="tabular-nums">{d.suspect.slice(0, 6).map((x) => `${x.date} (${n(x.close)} ← ${n(x.previousClose)} → ${n(x.backTo)})`).join('; ')}{d.suspect.length > 6 ? '; …' : ''}</span>
               </dd></>
           ) : null}
           {d.beforeListing ? (
-            <dd role="alert" className="col-span-2 md:col-span-4 whitespace-normal text-amber-700 dark:text-amber-400">
+            <dd role="alert" className="col-span-2 md:col-span-4 whitespace-normal as-text-warning">
               {t('fa.data.beforeListing', { count: d.beforeListing.count, listed: d.beforeListing.listedOn, first: d.beforeListing.first, last: d.beforeListing.last })}
             </dd>
           ) : null}
           {/* Bars set aside before a listing are not a cut-short history: compare from the listing day. */}
           {truncatedHistory(d.providerFirstTrade && d.beforeListing && d.providerFirstTrade < d.beforeListing.listedOn ? d.beforeListing.listedOn : d.providerFirstTrade, d.firstDate) !== null ? (
-            <dd role="alert" className="col-span-2 md:col-span-4 whitespace-normal text-amber-700 dark:text-amber-400">
+            <dd role="alert" className="col-span-2 md:col-span-4 whitespace-normal as-text-warning">
               {t('provider.truncated', { provider: d.sourceLabel, firstTrade: d.providerFirstTrade ?? '', firstBar: d.firstDate })}
             </dd>
           ) : null}

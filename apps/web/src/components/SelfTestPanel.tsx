@@ -106,13 +106,13 @@ export function SelfTestPanel(): JSX.Element {
         type="button"
         onClick={() => void run()}
         disabled={busy}
-        className="rounded bg-slate-900 px-4 py-2 text-white disabled:bg-slate-400"
+        className="rounded as-solid px-4 py-2"
       >
         {busy ? 'Running…' : 'Run self-test'}
       </button>
 
       {error ? (
-        <pre className="whitespace-pre-wrap rounded border border-rose-300 bg-rose-50 p-3 text-xs text-rose-900">
+        <pre className="whitespace-pre-wrap rounded as-note-danger p-3 text-xs">
           {error}
         </pre>
       ) : null}
@@ -120,7 +120,7 @@ export function SelfTestPanel(): JSX.Element {
       {result ? (
         <section
           className={`rounded border p-3 ${
-            matches ? 'border-emerald-400 bg-emerald-50' : 'border-rose-400 bg-rose-50'
+            matches ? 'as-note-success' : 'as-note-danger'
           }`}
         >
           <p className="text-base font-semibold">

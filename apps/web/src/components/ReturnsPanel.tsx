@@ -57,7 +57,7 @@ const PROGRESSED_BODIES: readonly Body[] = ['sun', 'moon', 'mercury', 'venus', '
 const PROGRESSED_SPAN_YEARS = 5;
 
 const FIELD =
-  'rounded-md border as-border-strong px-3 py-1.5 text-sm focus:as-border-strong focus:outline-none focus:ring-1 focus:ring-slate-500';
+  'rounded-md border as-border-strong px-3 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-[var(--as-focus)]';
 
 function todayIsoDate(): string {
   return new Date().toISOString().slice(0, 10);
@@ -201,7 +201,7 @@ export function ReturnsPanel({ chart }: ReturnsPanelProps): JSX.Element {
           type="button"
           onClick={() => void run()}
           disabled={busy || targetJd === null}
-          className="ml-auto rounded-md bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:bg-slate-400"
+          className="ml-auto rounded-md as-solid px-4 py-2 text-sm font-medium"
         >
           {busy ? t('transit.calculating') : t('returns.calculate')}
         </button>

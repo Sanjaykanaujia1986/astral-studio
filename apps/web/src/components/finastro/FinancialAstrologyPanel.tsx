@@ -37,7 +37,7 @@ export function FinancialAstrologyPanel(): JSX.Element {
   };
   return (
     <div className="space-y-4">
-      <div role="note" className="rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
+      <div role="note" className="rounded-md as-note-warning p-3 text-sm">
         <strong>{t('fa.disclaimer.heading')}</strong> {t('fa.disclaimer.body')}
       </div>
       <MomentCard {...at} />
@@ -46,7 +46,7 @@ export function FinancialAstrologyPanel(): JSX.Element {
         {TABS.map((x) => (
           <button key={x} role="tab" type="button" id={`fa-tab-${x}`} aria-selected={tab === x} aria-controls={`fa-panel-${x}`}
             onClick={() => choose(x)}
-            className={`min-h-[44px] rounded-t-md px-3 py-2 text-sm ${tab === x ? 'border-b-2 border-slate-900 font-semibold dark:border-slate-100' : 'as-text-muted as-hover-inset'}`}>
+            className={`min-h-[44px] rounded-t-md px-3 py-2 text-sm ${tab === x ? 'border-b-2 border-[var(--as-accent)] font-semibold' : 'as-text-muted as-hover-inset'}`}>
             {t(`fa.tab.${x}` as MessageKey)}
           </button>
         ))}

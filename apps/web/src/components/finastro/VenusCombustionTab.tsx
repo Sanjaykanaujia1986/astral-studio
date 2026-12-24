@@ -342,10 +342,10 @@ export function VenusCombustionTab(): JSX.Element {
           <button type="button" className={PRIMARY} disabled={busy || problems.length > 0 || !rangeOk} onClick={() => void calculate()}>{t('fa.calculate')}</button>
           {busy ? <button type="button" className={BUTTON} onClick={cancel}>{t('fa.cancel')}</button> : null}
           <span role="status" className="text-sm as-text-muted">{t(`fa.status.${status}` as MessageKey)}{error ? ` — ${error}` : ''}</span>
-          {stale ? <span className="text-xs text-amber-700 dark:text-amber-400">{t('fa.stale')}</span> : null}
+          {stale ? <span className="text-xs as-text-warning">{t('fa.stale')}</span> : null}
           {!dataset ? <span className="text-xs as-text-muted">{t('fa.venus.noData')}</span> : null}
         </div>
-        {rangeOk ? null : <p role="alert" className="text-xs text-red-700 dark:text-red-400">{t('fa.vedha.badRange')}</p>}
+        {rangeOk ? null : <p role="alert" className="text-xs as-text-danger">{t('fa.vedha.badRange')}</p>}
         {notice ? <p role="status" className="text-sm">{notice}</p> : null}
       </section>
 
@@ -362,7 +362,7 @@ export function VenusCombustionTab(): JSX.Element {
               </tr></thead>
               <tbody>
                 {run.result.episodes.map((e) => (
-                  <tr key={e.id} className={`border-t as-border-hair cursor-pointer ${e.id === inspect ? 'bg-slate-500/10' : ''}`} onClick={() => setInspect(e.id)}>
+                  <tr key={e.id} className={`border-t as-border-hair cursor-pointer ${e.id === inspect ? 'as-row-selected' : ''}`} onClick={() => setInspect(e.id)}>
                     <td className={TD}><button type="button" className="underline" aria-pressed={e.id === inspect} onClick={() => setInspect(e.id)}>{e.id}</button></td>
                     <td className={TD}>{e.conjunction ? t(`fa.venus.${e.conjunction}` as MessageKey) : '—'}</td>
                     <td className={TD}>{e.entryJd === null ? t('fa.beforeRange') : fmt(e.entryJd)}</td>
@@ -423,7 +423,7 @@ export function VenusCombustionTab(): JSX.Element {
                   </tr></thead>
                   <tbody>
                     {study.sweep.rows.map((r) => (
-                      <tr key={r.value} className={`border-t as-border-hair ${r.value === study.sweep.chosen ? 'font-semibold bg-emerald-500/10' : ''} ${r.eligible ? '' : 'as-text-muted'}`}>
+                      <tr key={r.value} className={`border-t as-border-hair ${r.value === study.sweep.chosen ? 'font-semibold as-tint-success' : ''} ${r.eligible ? '' : 'as-text-muted'}`}>
                         <td className={TD}>{r.value}°{r.value === study.sweep.chosen ? ` ← ${t('fa.sweep.chosen')}` : ''}</td>
                         <td className={TD}>{r.training.n}</td><td className={TD}>{r.trainingEpisodes}</td><td className={TD}>{r.droppedAtSplit}</td>
                         <td className={TD}>{r.training.mean === null ? '—' : n(r.training.mean, { maximumFractionDigits: 3 })}</td>
@@ -630,9 +630,9 @@ function PresetEditor({ preset, onChange }: { preset: CombustionPreset; onChange
       <div className="mt-2 flex flex-wrap items-end gap-2">
         <label className="flex flex-col gap-1"><span className="text-xs as-text-muted">{t('fa.preset.version')}</span><input className={`${FIELD} w-32`} value={preset.version} onChange={(e) => onChange({ ...preset, version: e.target.value })} /></label>
         <button type="button" className={BUTTON} disabled={!edited} onClick={() => onChange(base)}>{t('fa.preset.reset')}</button>
-        {edited && preset.version === base.version ? <span className="text-xs text-amber-700 dark:text-amber-400">{t('fa.preset.bumpVersion')}</span> : null}
+        {edited && preset.version === base.version ? <span className="text-xs as-text-warning">{t('fa.preset.bumpVersion')}</span> : null}
       </div>
-      {problems.length ? <ul role="alert" className="mt-1 text-xs text-red-700 dark:text-red-400">{problems.map((p, i) => <li key={i}>{t(`fa.preset.problem.${p.code}` as MessageKey)}</li>)}</ul> : null}
+      {problems.length ? <ul role="alert" className="mt-1 text-xs as-text-danger">{problems.map((p, i) => <li key={i}>{t(`fa.preset.problem.${p.code}` as MessageKey)}</li>)}</ul> : null}
     </details>
     </div>
   );

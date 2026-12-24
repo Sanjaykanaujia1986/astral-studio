@@ -83,7 +83,7 @@ export function InstrumentsTab(): JSX.Element {
         ) : null}
         <ul className="text-sm space-y-1">
           {MISSING_RECORDS.filter((m) => !own.some((r) => r.instrumentId === m.instrumentId && (r.kind === m.kind || r.kind === 'first-trade'))).map((m) => (
-            <li key={`${m.instrumentId}-${m.kind}`} className="text-amber-700 dark:text-amber-400">
+            <li key={`${m.instrumentId}-${m.kind}`} className="as-text-warning">
               {t('fa.charts.missing', { instrument: instrumentById(m.instrumentId)!.name, kind: t(`fa.kind.${m.kind}` as MessageKey) })} {m.needed}
             </li>
           ))}
@@ -167,7 +167,7 @@ function MoonFacts({ f }: { f: ChartFacts }): JSX.Element {
         {rn(Math.floor(m.longitude / 30))} · {nak(m.nakshatra)} {m.pada}
         <span className="block text-xs as-text-muted">{t('fa.fact.noon-convention')} · {t('fa.fact.dayRange', { from: signDms(m.day.from), to: signDms(m.day.to) })}</span>
         {kept.length ? <span className="block text-xs as-text-muted">{t('fa.fact.certainForDay', { list: list(kept) })}</span> : null}
-        {changed.length ? <span className="block text-xs text-amber-700 dark:text-amber-400">{t('fa.fact.changesDuringDay', { list: list(changed) })}</span> : null}
+        {changed.length ? <span className="block text-xs as-text-warning">{t('fa.fact.changesDuringDay', { list: list(changed) })}</span> : null}
       </span>
     );
   }
@@ -191,7 +191,7 @@ function AscendantFacts({ f }: { f: ChartFacts }): JSX.Element {
     <span>
       {rn(Math.floor(f.ascendant.longitude / 30))}
       <span className="block text-xs as-text-muted">{t(`fa.fact.${f.ascendant.status}` as MessageKey)}</span>
-      <span className={`block text-xs ${f.ascendant.status === 'provisional' ? 'text-amber-700 dark:text-amber-400' : 'as-text-muted'}`} data-part="asc-holds">{t('fa.fact.holds', { what: t('fa.fact.part.sign'), from: at(h.fromJd, f.record), to: at(h.toJd, f.record) })}</span>
+      <span className={`block text-xs ${f.ascendant.status === 'provisional' ? 'as-text-warning' : 'as-text-muted'}`} data-part="asc-holds">{t('fa.fact.holds', { what: t('fa.fact.part.sign'), from: at(h.fromJd, f.record), to: at(h.toJd, f.record) })}</span>
     </span>
   );
 }
@@ -201,7 +201,7 @@ function RelianceComparison({ records, facts }: { records: readonly ChartRecord[
   const inc = records.find((r) => r.kind === 'incorporation');
   const list = records.find((r) => r.kind === 'listing' || r.kind === 'first-trade');
   const cell = (r: ChartRecord | undefined): JSX.Element => {
-    if (!r) return <span className="text-amber-700 dark:text-amber-400">{t('fa.charts.notRecorded')}</span>;
+    if (!r) return <span className="as-text-warning">{t('fa.charts.notRecorded')}</span>;
     const f = facts[r.id];
     if (!f || typeof f === 'string') return <span>…</span>;
     return (
@@ -253,8 +253,8 @@ function StocksCard(): JSX.Element {
           {loading ? t('fa.stocks.loading') : list ? t('fa.stocks.loaded', { count: list.stocks.length, name: list.name, date: list.readOn }) : ''}
         </span>
       </div>
-      {error ? <p role="alert" className="text-xs text-red-700 dark:text-red-400">{LIST_ERRORS.has(error) ? t(`fa.stocks.error.${error}` as MessageKey) : error}</p> : null}
-      {list?.listingDatesUnavailable ? <p className="text-xs text-amber-700 dark:text-amber-400">{t('fa.stocks.noDates')}</p> : null}
+      {error ? <p role="alert" className="text-xs as-text-danger">{LIST_ERRORS.has(error) ? t(`fa.stocks.error.${error}` as MessageKey) : error}</p> : null}
+      {list?.listingDatesUnavailable ? <p className="text-xs as-text-warning">{t('fa.stocks.noDates')}</p> : null}
       {list ? (
         <div className="space-y-2">
           <label className="flex max-w-md flex-col gap-1 text-sm"><span className="text-xs as-text-muted">{t('fa.stocks.search')}</span>
@@ -351,7 +351,7 @@ function AddRecord({ onAdd, instruments, own }: { onAdd: (r: ChartRecord) => voi
         {L(t('fa.charts.source'), <input className={`${FIELD} w-80`} value={source} onChange={(e) => setSource(e.target.value)} placeholder={t('fa.charts.sourceHint')} />)}
         <button type="button" className={BUTTON} onClick={() => submit()}>{t('fa.charts.addButton')}</button>
       </div>
-      {problems.length ? <ul role="alert" className="text-xs text-red-700 dark:text-red-400">{problems.map((p) => <li key={p}>{t(`fa.record.${p}` as MessageKey)}</li>)}</ul> : null}
+      {problems.length ? <ul role="alert" className="text-xs as-text-danger">{problems.map((p) => <li key={p}>{t(`fa.record.${p}` as MessageKey)}</li>)}</ul> : null}
       {warned ? <button type="button" className={BUTTON} onClick={() => submit(true)} data-part="record-add-anyway">{t('fa.record.addAnyway')}</button> : null}
     </div>
   );

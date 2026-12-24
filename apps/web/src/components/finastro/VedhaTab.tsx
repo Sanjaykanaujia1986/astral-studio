@@ -416,23 +416,23 @@ export function VedhaTab(): JSX.Element {
         </div>
         <p className="text-xs as-text-muted">{tradition.reference}</p>
         {tradition.status !== 'verified' ? (
-          <p className="text-xs text-amber-700 dark:text-amber-400">
+          <p className="text-xs as-text-warning">
             {t(tradition.status === 'test-fixture' ? 'fa.vedha.fixtureWarning' : tradition.status === 'sourced' ? 'fa.vedha.sourced' : 'fa.vedha.unverified')}
           </p>
         ) : null}
         {tradition.sidesBasis ? <p className="text-xs as-text-muted"><span className="font-medium">{t('fa.vedha.sides')}:</span> {tradition.sidesBasis}</p> : null}
-        {problems.length ? <p role="alert" className="text-xs text-red-700 dark:text-red-400">{problems.join(', ')}</p> : null}
+        {problems.length ? <p role="alert" className="text-xs as-text-danger">{problems.join(', ')}</p> : null}
         <p className="text-xs as-text-muted">{t('fa.vedha.nameNote')}</p>
         <div className={`grid gap-2 ${PRICE_IDS.length > 3 ? "md:grid-cols-2 xl:grid-cols-4" : "md:grid-cols-3"}`}>{PRICE_IDS.map((id) => <DatasetCard key={id} instrumentId={id} compact />)}</div>
         <div className="flex flex-wrap items-center gap-2">
           <button type="button" className={PRIMARY} disabled={busy || dates.length === 0 || inputProblems.length > 0} onClick={() => void calculate()}>{t('fa.calculate')}</button>
           {busy ? <button type="button" className={BUTTON} onClick={cancel}>{t('fa.cancel')}</button> : null}
           <span role="status" className="text-sm as-text-muted">{t(`fa.status.${status}` as MessageKey)}{error ? ` — ${error}` : ''} · {t('fa.vedha.days', { count: dates.length })}</span>
-          {stale ? <span className="text-xs text-amber-700 dark:text-amber-400">{t('fa.stale')}</span> : null}
+          {stale ? <span className="text-xs as-text-warning">{t('fa.stale')}</span> : null}
         </div>
-        {inputProblems.length ? <p role="alert" className="text-xs text-red-700 dark:text-red-400">{inputProblems.join(' ')}</p> : null}
-        {capped ? <p className="text-xs text-amber-700 dark:text-amber-400">{t('fa.vedha.capped', { count: MAX_DAYS, to: dates[dates.length - 1]! })}</p> : null}
-        {unlisted.map((u) => <p key={u.exchange} className="text-xs text-amber-700 dark:text-amber-400">{t('fa.vedha.noList', u)}</p>)}
+        {inputProblems.length ? <p role="alert" className="text-xs as-text-danger">{inputProblems.join(' ')}</p> : null}
+        {capped ? <p className="text-xs as-text-warning">{t('fa.vedha.capped', { count: MAX_DAYS, to: dates[dates.length - 1]! })}</p> : null}
+        {unlisted.map((u) => <p key={u.exchange} className="text-xs as-text-warning">{t('fa.vedha.noList', u)}</p>)}
         {notice ? <p role="status" className="text-sm">{notice}</p> : null}
       </section>
 
@@ -483,7 +483,7 @@ export function VedhaTab(): JSX.Element {
           <p className="text-xs as-text-muted">{t('fa.vedha.compareNote', { instrument: instrumentById(runCompareId)?.name ?? runCompareId })}</p>
           {!datasets[runCompareId] ? (
             // No series for the record's instrument: a table of zeros would read as "no hits", so say what to load instead (0.48).
-            <p role="status" className="text-sm text-amber-700 dark:text-amber-400">{t('fa.vedha.compareNotLoaded', { instrument: instrumentById(runCompareId)?.name ?? runCompareId })}</p>
+            <p role="status" className="text-sm as-text-warning">{t('fa.vedha.compareNotLoaded', { instrument: instrumentById(runCompareId)?.name ?? runCompareId })}</p>
           ) : (<>
           <label className="flex flex-col gap-1 text-sm"><span className="text-xs as-text-muted">{t('fa.vedha.compareTarget')}</span>
             <select className={`${FIELD} max-w-xs`} value={compareTarget} onChange={(e) => setCompareTarget(e.target.value as TargetKind | 'any')}>
@@ -491,7 +491,7 @@ export function VedhaTab(): JSX.Element {
               {TARGET_KINDS.map((k) => <option key={k} value={k}>{t(`fa.target.${k}` as MessageKey)}</option>)}
             </select></label>
           {compareTarget !== 'any' && run?.days[0]?.evaluations.some((e) => e.target.kind === compareTarget && e.reason === 'TARGET_NEVER_PIERCED') ? (
-            <p role="status" className="text-sm text-amber-700 dark:text-amber-400" data-part="vedha-compare-never">{t('fa.vedha.compareNever', { target: t(`fa.target.${compareTarget}` as MessageKey) })}</p>
+            <p role="status" className="text-sm as-text-warning" data-part="vedha-compare-never">{t('fa.vedha.compareNever', { target: t(`fa.target.${compareTarget}` as MessageKey) })}</p>
           ) : null}
           <div className="overflow-x-auto" data-part="vedha-compare">
           <table className="text-sm">

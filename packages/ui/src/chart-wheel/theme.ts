@@ -47,13 +47,13 @@ export interface ChartTheme {
 
 export const LIGHT_THEME: ChartTheme = {
   surface: '#ffffff',
-  ink: '#1f2937',
+  ink: '#131834',
   // Darkened from #8b8299, which measured 3.65:1 on this theme's white
   // surface and 2.61:1 on `faint`, the lagna wash — the sign labels of a
   // Vedic chart are drawn in it, so they were the least readable thing on
   // the figure. Chosen by search for the first value clearing 4.5:1 on both.
-  muted: '#635c6d',
-  faint: '#ded6f0',
+  muted: '#545a74',
+  faint: '#e3ddcf',
   elements: {
     fire: '#d1442f',
     earth: '#1f7a4d',
@@ -77,7 +77,7 @@ export const LIGHT_THEME: ChartTheme = {
     uranus: '#0b7a93',
     neptune: '#5b3fd6',
     pluto: '#b02a55',
-    point: '#595073',
+    point: '#545a74',
     earth: '#2e8540',
   },
   signTintOpacity: 0.13,
@@ -93,10 +93,10 @@ export const LIGHT_THEME: ChartTheme = {
  * make fire and air harder to tell apart to serve a background.
  */
 export const DARK_THEME: ChartTheme = {
-  surface: '#140c2b',
-  ink: '#efeafb',
-  muted: '#9f93c4',
-  faint: '#36275c',
+  surface: '#0f1327',
+  ink: '#eef0fa',
+  muted: '#a7aecb',
+  faint: '#2c3354',
   elements: {
     fire: '#f0785f',
     earth: '#4cb583',
@@ -120,7 +120,7 @@ export const DARK_THEME: ChartTheme = {
     uranus: '#36c3df',
     neptune: '#957cff',
     pluto: '#e2557f',
-    point: '#b6abd6',
+    point: '#a7aecb',
     earth: '#5cc46a',
   },
   signTintOpacity: 0.18,

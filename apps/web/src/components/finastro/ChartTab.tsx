@@ -260,7 +260,7 @@ export function ChartTab(): JSX.Element {
     });
     c.price.applyOptions({ upColor: up, downColor: down, borderUpColor: up, borderDownColor: down, wickUpColor: up, wickDownColor: down });
     c.volume.applyOptions({ color: muted });
-    c.signs.setColours(muted, cssColour('--as-surface', mode === 'dark' ? '#140c2b' : '#ffffff'));
+    c.signs.setColours(muted, cssColour('--as-surface', mode === 'dark' ? '#0f1327' : '#fffdf8'));
   }, [mode]);
 
   // New candles in the same view (another symbol of the same length) send no range event: publish anyway.
@@ -281,7 +281,7 @@ export function ChartTab(): JSX.Element {
     const on = pos !== null && drawn.length > 0;
     const muted = cssColour('--as-ink-muted', mode === 'dark' ? '#9ca3af' : '#6b7280');
     const grid = cssColour('--as-border', mode === 'dark' ? '#2a2a3a' : '#e5e7eb');
-    const surface = cssColour('--as-surface', mode === 'dark' ? '#140c2b' : '#ffffff');
+    const surface = cssColour('--as-surface', mode === 'dark' ? '#0f1327' : '#fffdf8');
     c.degrees.setData(on && drawAs === 'degrees' ? candles.map((x) => ({ time: chartTime(x, intraday), value: 180 })) : []);
     // Every pane's left scale together: the chart library fails when only one pane has it.
     for (let pane = 0; pane < c.chart.panes().length; pane += 1) c.chart.priceScale('left', pane).applyOptions({ visible: on && drawAs === 'degrees' });
@@ -484,7 +484,7 @@ export function ChartTab(): JSX.Element {
             {intraday ? t('fa.ch.autoRefresh') : t('fa.ch.dailyRefresh')}
           </p>
         ) : null}
-        {error ? <p role="alert" className="text-sm text-red-700 dark:text-red-400">{t(`provider.error.${error}` as MessageKey)}</p> : null}
+        {error ? <p role="alert" className="text-sm as-text-danger">{t(`provider.error.${error}` as MessageKey)}</p> : null}
         <div className="relative">
           <div ref={host} role="img" aria-label={summary} className="h-[380px] w-full sm:h-[520px]" />
           {busy && candles.length === 0 ? <p role="status" className="absolute left-3 top-3 text-sm as-text-muted">{t('fa.ch.loading')}</p> : null}
@@ -500,7 +500,7 @@ export function ChartTab(): JSX.Element {
           </p>
         ) : null}
         {wantPlanets && !pos && !posFailed && candles.length > 0 ? <p role="status" className="text-xs as-text-muted">{t('fa.pl.working')}</p> : null}
-        {posFailed ? <p role="alert" className="text-xs text-red-700 dark:text-red-400">{t('fa.pl.failed')}</p> : null}
+        {posFailed ? <p role="alert" className="text-xs as-text-danger">{t('fa.pl.failed')}</p> : null}
         {tooDense ? <p role="status" className="text-xs">{t('fa.ch.tooDense')}</p> : null}
         {fast.length > 0 ? <p role="status" className="text-xs">{t('fa.ch.tooFast', { list: fast.map(planetName).join(', ') })}</p> : null}
         {broken.length > 0 ? <p className="text-xs as-text-muted" data-part="line-breaks">{t('fa.ch.breaks', { list: broken.map(planetName).join(', ') })}</p> : null}

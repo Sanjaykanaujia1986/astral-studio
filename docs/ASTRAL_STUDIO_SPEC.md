@@ -169,8 +169,16 @@ glyph style, theme) are per device.
 
 ## 4. Design system
 
-`packages/ui/src/theme/tokens.ts`. Deep violet on near-black, with a pale
-lavender day mode.
+`packages/ui/src/theme/tokens.ts`. Midnight and gold since 0.101 (24 Dec
+2026): a deep indigo night with a gold accent, and an ivory day mode with
+navy ink and bronze. The cosmic layer (stars, nebulae, glass cards) stays;
+the neon violet it shipped with (6 Nov) gave way to gold, the colour this
+section first named, when the product owner asked for a best-in-class theme.
+Three roles are kept apart: gold for the action and the selection, periwinkle
+for the keyboard focus ring only, orange for warnings. Components colour
+through role classes (`as-solid`, `as-selected`, `as-note-*`, `as-text-*`),
+never raw Tailwind palette classes; `apps/web/test/themeRoles.test.ts` fails
+on one.
 
 **This reverses an earlier rule.** The first version of this section said
 "deep navy, warm ivory, muted gold" and "no cosmic backgrounds, particles or

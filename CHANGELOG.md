@@ -2,6 +2,13 @@
 
 Newest first.
 
+## 0.101.0 — 2026-12-24
+- NEW: **Midnight and gold theme across the whole site.** A deep indigo night with a gold accent replaces the neon violet; the day mode is warm ivory with navy ink and bronze. The stars and nebulae stay. Body text clears 7:1 (AAA) on every surface in both modes; every pair is measured by the theme test.
+- NEW: Gold for the main action and the selected item, a periwinkle ring for keyboard focus only, orange for warnings, so a warning never looks like a highlight and focus never looks like a selection.
+- FIX: **Fields look the same on every page** (each panel had its own; some borders were invisible, some glaring), with a hover edge, a clear 2px focus ring no panel can remove, and gold checkboxes.
+- FIX: **Buttons and notes that ignored the theme**: 9 search buttons and 3 selectors were dark-on-dark on the night theme, 7 notes were cream boxes on it, and 32 warning/error lines followed the device's dark setting instead of the theme picked in Settings.
+- Cards are more opaque with a clearer edge, so forms no longer dissolve into the sky; card headings are gold; page titles scale with the window; tables use aligned figures; text selection and scrollbars follow the theme; the chart wheel and the price chart match the new grounds.
+
 ## 0.100.2 — 2026-12-23
 - FIX: **Sun, Mercury and Venus conjunctions were chained into one "loop"** by 0.100.1 (a year of Sun–Mercury conjunctions read "2 of 9" … "8 of 9"; Mercury–Venus the same), in the Cycles desk and the aspectarian. Their separation only swings to and fro, so each conjunction is its own event; pairs with the Sun never loop at all.
 - FIX: **Progressed passes before birth no longer count**: a progressed Mercury's only pass in life, at age 8, read "3 of 3".

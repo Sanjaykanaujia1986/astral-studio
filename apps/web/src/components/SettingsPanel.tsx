@@ -15,7 +15,7 @@ import type { DegreePrecision } from '@astro/ui';
 
 const LABEL = 'block text-sm font-medium as-text';
 const FIELD =
-  'mt-1 w-full rounded-md border as-border-strong px-3 py-2 text-sm focus:as-border-strong focus:outline-none focus:ring-1 focus:ring-slate-500';
+  'mt-1 w-full rounded-md border as-border-strong px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-[var(--as-focus)]';
 
 export function SettingsPanel(): JSX.Element {
   const { translator, setLocale } = useI18n();

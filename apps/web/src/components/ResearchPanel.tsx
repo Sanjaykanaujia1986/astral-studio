@@ -100,7 +100,7 @@ const AVAILABLE_SIGNALS: readonly SignalSpec[] = [
 ];
 
 const FIELD =
-  'rounded-md border as-border-strong px-3 py-1.5 text-sm focus:as-border-strong focus:outline-none focus:ring-1 focus:ring-slate-500';
+  'rounded-md border as-border-strong px-3 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-[var(--as-focus)]';
 const TH = 'px-2 py-2 text-left text-xs font-medium uppercase tracking-wide as-text-muted';
 const TD = 'px-2 py-2 whitespace-nowrap tabular-nums';
 
@@ -385,14 +385,12 @@ export function ResearchPanel(): JSX.Element {
     <div className="space-y-4 px-3 pt-2">
       <section
         role="note"
-        className="rounded-lg border border-amber-300 bg-amber-50 p-3"
+        className="rounded-lg as-note-warning p-3"
       >
-        {/* Paired with `bg-amber-50` on the box: both halves are set
-            together, so this one is deliberately not a token. */}
-        <h3 className="text-sm font-semibold text-amber-900">
+        <h3 className="text-sm font-semibold as-text-warning">
           {t('research.disclaimer.heading')}
         </h3>
-        <p className="mt-1 text-xs leading-relaxed text-amber-900">
+        <p className="mt-1 text-xs leading-relaxed">
           {t('research.disclaimer.body')}
         </p>
       </section>
@@ -406,7 +404,7 @@ export function ResearchPanel(): JSX.Element {
             accept=".csv,text/csv"
             onChange={(event) => void importCsv(event)}
             aria-label={t('research.import.choose')}
-            className="text-sm file:mr-3 file:rounded-md file:border-0 file:bg-slate-900 file:px-3 file:py-1.5 file:text-sm file:text-white hover:file:bg-slate-800"
+            className="text-sm file:mr-3 file:rounded-md file:border-0 file:bg-[var(--as-accent)] file:px-3 file:py-1.5 file:text-sm file:text-[var(--as-on-accent)] file:cursor-pointer"
           />
           <label className="flex items-center gap-2 text-sm">
             <input
@@ -622,7 +620,7 @@ export function ResearchPanel(): JSX.Element {
             type="button"
             onClick={() => void run()}
             disabled={busy || !series || selected.length === 0}
-            className="ml-auto rounded-md bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:bg-slate-400"
+            className="ml-auto rounded-md as-solid px-4 py-2 text-sm font-medium"
           >
             {busy ? t('research.running') : t('research.run')}
           </button>
@@ -635,7 +633,7 @@ export function ResearchPanel(): JSX.Element {
 
       {result ? (
         <section className="space-y-3">
-          <div className="rounded-lg border border-slate-300 as-surface-inset p-3">
+          <div className="rounded-lg border as-border-strong as-surface-inset p-3">
             <p className="text-sm font-medium as-text" data-part="result-for">
               {t('research.resultFor', { symbol: result.symbol, first: result.firstDate, last: result.lastDate, bars: n(result.bars) })}
             </p>
@@ -666,7 +664,7 @@ export function ResearchPanel(): JSX.Element {
           </div>
 
           {result.warnings.length > 0 ? (
-            <ul className="list-disc space-y-1 rounded-lg border border-amber-200 bg-amber-50 p-3 pl-7 text-xs text-amber-900">
+            <ul className="list-disc space-y-1 rounded-lg as-note-warning p-3 pl-7 text-xs">
               {result.warnings.map((warning) => (
                 <li key={warning.code}>{warningText(warning, t, n)}</li>
               ))}

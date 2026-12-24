@@ -237,6 +237,7 @@ if (bundle) {
     ['Cycles desk page (0.100)', 'desk-results'],
     ['Cycles desk review fixes: zones, stop, passes by loop (0.100.1)', 'desk-zone-hint'],
     ['Cycles desk: degree zodiac, parallel declination (0.100.2)', 'desk-degree'],
+    ['Midnight and gold theme roles (0.101.0)', 'as-note-warning'],
     // AGPL §13: the source offer must reach the served bundle, not just the repo.
     ['licence notice', 'Affero'],
   ]) {

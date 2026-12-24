@@ -130,7 +130,7 @@ export function LocationSearch({ value, onChange, error, label, dense = false }:
           </button>
         </div>
       ) : value ? (
-        <div className="mt-1 flex items-center justify-between gap-2 rounded-md border border-slate-300 as-surface-inset px-3 py-2">
+        <div className="mt-1 flex items-center justify-between gap-2 rounded-md border as-border-strong as-surface-inset px-3 py-2">
           <div className="min-w-0">
             <div className="truncate text-sm font-medium as-text">{value.label}</div>
             <div className="truncate text-xs as-text-muted tabular-nums">
@@ -166,7 +166,7 @@ export function LocationSearch({ value, onChange, error, label, dense = false }:
             }}
             onFocus={() => setOpen(true)}
             onKeyDown={onKeyDown}
-            className={`mt-1 w-full rounded-md border as-border-strong text-sm focus:as-border-strong focus:outline-none focus:ring-1 focus:ring-slate-500 ${dense ? 'min-h-[44px] bg-transparent px-2 py-1.5' : 'px-3 py-2'}`}
+            className={`mt-1 w-full rounded-md border as-border-strong text-sm focus:outline-none focus:ring-1 focus:ring-[var(--as-focus)] ${dense ? 'min-h-[44px] bg-transparent px-2 py-1.5' : 'px-3 py-2'}`}
           />
 
           {open && query.trim().length >= MIN_QUERY_LENGTH ? (

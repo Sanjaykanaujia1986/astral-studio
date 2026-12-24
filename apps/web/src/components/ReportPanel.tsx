@@ -56,7 +56,7 @@ const VEDIC_SECTION_LABEL = {
 } as const satisfies Record<keyof VedicReportSections, string>;
 
 const FIELD =
-  'rounded-md border as-border-strong px-3 py-1.5 text-sm focus:as-border-strong focus:outline-none focus:ring-1 focus:ring-slate-500';
+  'rounded-md border as-border-strong px-3 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-[var(--as-focus)]';
 
 export function ReportPanel({ chart }: ReportPanelProps): JSX.Element {
   const { t, locale } = useTranslator();
@@ -215,7 +215,7 @@ export function ReportPanel({ chart }: ReportPanelProps): JSX.Element {
             type="button"
             onClick={() => { void document.fonts.ready.then(() => globalThis.print()); }}
             disabled={sidereal && !isSidereal}
-            className="ml-auto rounded-md bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
+            className="ml-auto rounded-md as-solid px-4 py-2 text-sm font-medium"
           >
             {t('report.print')}
           </button>

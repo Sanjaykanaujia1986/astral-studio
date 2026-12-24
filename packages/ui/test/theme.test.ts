@@ -76,12 +76,13 @@ describe.each(['light', 'dark'] as const)('%s theme, as the RAIL renders', (mode
     expect(contrastRatio(t.accentOnBrand, rail)).toBeGreaterThanOrEqual(BODY);
   });
 
-  it('would fail at the opacity this shipped with', () => {
-    // Guards the fix rather than the number: if someone lowers the opacity
-    // back toward 0.72 the two tests above start failing, and this one says
-    // why in one line.
-    const asShipped = compositeOver(t.brand, t.canvas, 0.72);
-    const ok = contrastRatio(t.accentOnBrand, asShipped) >= BODY;
+  it('measures the rail as composited, so a see-through rail fails', () => {
+    // Guards the method rather than the number. The violet palette failed at
+    // the 0.72 the rail first shipped with; the gold one (0.101) clears that,
+    // so the guard now shows that a rail made see-through enough to let the
+    // ivory canvas through does fail this measurement in light mode.
+    const seeThrough = compositeOver(t.brand, t.canvas, 0.4);
+    const ok = contrastRatio(t.accentOnBrand, seeThrough) >= BODY;
     expect(mode === 'light' ? ok : true).toBe(mode === 'light' ? false : true);
   });
 });
@@ -301,5 +302,40 @@ describe('themeCss', () => {
       .join('\n');
     expect(tokensOnly).not.toContain('var(');
     expect(css).not.toMatch(/:\s*;/);
+  });
+});
+
+describe('midnight and gold (0.101)', () => {
+  const hue = (hex: string): number => {
+    const [r, g, b] = parseHex(hex).map((c) => c / 255) as [number, number, number];
+    const max = Math.max(r, g, b);
+    const min = Math.min(r, g, b);
+    const d = max - min;
+    if (d === 0) return 0;
+    const h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+    return (h * 60 + 360) % 360;
+  };
+  const apart = (a: string, b: string): number => {
+    const d = Math.abs(hue(a) - hue(b));
+    return Math.min(d, 360 - d);
+  };
+
+  it.each(['light', 'dark'] as const)('keeps %s warning, accent and focus apart in hue', (mode) => {
+    const t = TOKENS[mode];
+    // A warning must not read as a gold highlight, nor the focus ring as a selection.
+    expect(apart(t.warning, t.accent)).toBeGreaterThanOrEqual(12);
+    expect(apart(t.focus, t.accent)).toBeGreaterThanOrEqual(90);
+  });
+
+  it.each(['light', 'dark'] as const)('keeps %s body ink at AAA on every ground', (mode) => {
+    const t = TOKENS[mode];
+    for (const ground of [t.canvas, t.surface, t.raised]) expect(contrastRatio(t.ink, ground)).toBeGreaterThanOrEqual(7);
+  });
+
+  it('emits the roles that replaced raw palette classes', () => {
+    const css = themeCss();
+    for (const role of ['.as-solid', '.as-selected', '.as-row-selected', '.as-note-warning', '.as-note-danger', '.as-note-success', '.as-note-info', '.as-hover-danger']) {
+      expect(css).toContain(role);
+    }
   });
 });

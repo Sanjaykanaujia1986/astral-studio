@@ -171,7 +171,7 @@ export function AspectarianPanel(): JSX.Element {
               onClick={() => setPeriod(option)}
               aria-pressed={period === option}
               className={`px-3 py-1.5 text-sm first:rounded-l-md last:rounded-r-md ${
-                period === option ? 'bg-slate-900 text-white' : 'as-hover-inset'
+                period === option ? 'as-selected' : 'as-hover-inset'
               }`}
             >
               {t(`aspectarian.period.${option}`)}

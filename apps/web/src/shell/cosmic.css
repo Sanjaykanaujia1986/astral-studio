@@ -23,6 +23,16 @@
  *    `pointer-events: none`. A starfield that swallows a click is a bug.
  */
 
+/*
+ * The nebula hues are decoration, not tokens: nothing is read against them,
+ * so they are kept here with the sky rather than in the measured palette.
+ * Indigo above, a faint gold ember below (0.101).
+ */
+:root {
+  --as-nebula-a: #4a3fc4;
+  --as-nebula-b: #c8913a;
+}
+
 .as-sky {
   position: fixed;
   inset: 0;
@@ -76,15 +86,15 @@
   height: 46vw;
   top: -12vw;
   right: -8vw;
-  background: radial-gradient(circle, var(--as-accent) 0%, transparent 70%);
+  background: radial-gradient(circle, var(--as-nebula-a) 0%, transparent 70%);
 }
 .as-nebula-b {
   width: 38vw;
   height: 38vw;
   bottom: -14vw;
   left: -10vw;
-  background: radial-gradient(circle, var(--as-focus) 0%, transparent 70%);
-  opacity: 0.35;
+  background: radial-gradient(circle, var(--as-nebula-b) 0%, transparent 70%);
+  opacity: 0.16;
 }
 
 /*
@@ -154,12 +164,20 @@ body {
  * out of it. `color-mix` keeps the tint tied to the token instead of a second
  * hard-coded colour that would drift away from it.
  */
+/*
+ * 0.101: more opaque (90%, was 82%) with a clearer edge and a soft drop, so
+ * a card separates from the sky. At 82% the Chart Studio form all but
+ * dissolved into the nebula behind it.
+ */
 .as-card {
-  background: color-mix(in srgb, var(--as-surface) 82%, transparent);
+  background: color-mix(in srgb, var(--as-surface) 90%, transparent);
   -webkit-backdrop-filter: blur(14px);
   backdrop-filter: blur(14px);
-  border-color: color-mix(in srgb, var(--as-border-strong) 38%, transparent);
-  box-shadow: inset 0 1px 0 0 color-mix(in srgb, var(--as-ink) 6%, transparent);
+  border-color: color-mix(in srgb, var(--as-border-strong) 42%, transparent);
+  box-shadow:
+    inset 0 1px 0 0 color-mix(in srgb, var(--as-ink) 7%, transparent),
+    0 1px 2px 0 color-mix(in srgb, var(--as-brand) 14%, transparent),
+    0 18px 40px -24px color-mix(in srgb, var(--as-brand) 55%, transparent);
 }
 
 .as-rail {
@@ -185,23 +203,22 @@ body {
  * The glow is a box-shadow, not a filter. `filter: drop-shadow` on a button
  * repaints its whole subtree on every hover.
  */
+/*
+ * Flat gold with a light top edge, not a gradient: a gradient lightens one
+ * end of the bronze in light mode and the white label there fell below 4.5:1.
+ */
 .as-button-primary {
   position: relative;
-  background: linear-gradient(
-    135deg,
-    color-mix(in srgb, var(--as-accent) 92%, black) 0%,
-    var(--as-accent) 100%
-  );
   border-color: color-mix(in srgb, var(--as-accent) 60%, transparent);
   box-shadow:
-    0 0 0 1px color-mix(in srgb, var(--as-accent) 35%, transparent),
-    0 8px 28px -8px color-mix(in srgb, var(--as-accent) 70%, transparent);
-  transition: box-shadow 200ms ease-out, transform 200ms ease-out;
+    inset 0 1px 0 0 rgb(255 255 255 / 0.22),
+    0 8px 24px -10px color-mix(in srgb, var(--as-accent) 65%, transparent);
+  transition: background-color 180ms ease-out, box-shadow 200ms ease-out, transform 200ms ease-out;
 }
 .as-button-primary:hover:not(:disabled) {
   box-shadow:
-    0 0 0 1px color-mix(in srgb, var(--as-accent) 55%, transparent),
-    0 12px 36px -8px color-mix(in srgb, var(--as-accent) 85%, transparent);
+    inset 0 1px 0 0 rgb(255 255 255 / 0.28),
+    0 12px 32px -10px color-mix(in srgb, var(--as-accent) 80%, transparent);
 }
 @media (prefers-reduced-motion: no-preference) {
   /* 0.985 reads as responsive; 0.92 reads as a toy. */
@@ -217,7 +234,7 @@ body {
   transition: background 180ms ease-out, border-color 180ms ease-out;
 }
 .as-button-secondary:hover {
-  background: color-mix(in srgb, var(--as-accent) 14%, transparent);
+  background: color-mix(in srgb, var(--as-accent) 12%, transparent);
   border-color: var(--as-accent);
 }
 
@@ -246,10 +263,11 @@ body {
 }
 
 .as-hero-accent {
+  /* Gold to gold: both ends clear 3:1 as large text on either ground. */
   background: linear-gradient(
     100deg,
     var(--as-accent-ink) 0%,
-    var(--as-focus) 50%,
+    var(--as-accent) 55%,
     var(--as-accent-ink) 100%
   );
   -webkit-background-clip: text;

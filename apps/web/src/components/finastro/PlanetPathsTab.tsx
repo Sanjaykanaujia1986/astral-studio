@@ -554,9 +554,9 @@ export function PlanetPathsTab({ headingClass = 'font-semibold', linkable = true
             </p>
           </div>
         ) : null}
-        {!range.ok ? <p role="alert" className="text-xs text-red-700 dark:text-red-400">{t('fa.pl.badRange')}</p> : null}
+        {!range.ok ? <p role="alert" className="text-xs as-text-danger">{t('fa.pl.badRange')}</p> : null}
         {tooMany ? (
-          <p role="alert" className="text-xs text-red-700 dark:text-red-400">
+          <p role="alert" className="text-xs as-text-danger">
             {t('fa.pl.tooMany', { step: stepText, n: n(range.points), max: n(MAX_POINTS), days: n(Math.floor(((MAX_POINTS - 1) * stepHours) / 24)) })}
           </p>
         ) : null}
@@ -613,7 +613,7 @@ export function PlanetPathsTab({ headingClass = 'font-semibold', linkable = true
           <p className="text-xs as-text-muted">{t(subDay ? 'fa.pl.sampledDay' : 'fa.pl.sampled', { step: stepText, time: clock.time, zone, zodiac: zodiacText, node: t(`nodeType.${moment.settings.nodeType}` as MessageKey) })}</p>
         ) : null}
         {fast.length > 0 ? <p className="text-xs" role="status">{t('fa.pl.tooFast', { list: fast.map(name).join(', ') })}</p> : null}
-        {failed ? <p role="alert" className="text-xs text-red-700 dark:text-red-400">{t('fa.pl.failed')}</p> : null}
+        {failed ? <p role="alert" className="text-xs as-text-danger">{t('fa.pl.failed')}</p> : null}
         {visible.length === 0 ? <p className="text-sm as-text-muted">{t('fa.pl.noneChosen')}</p> : null}
 
         <div ref={wrap} className="relative w-full" style={{ height: H }}>

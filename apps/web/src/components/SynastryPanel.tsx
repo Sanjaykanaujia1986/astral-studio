@@ -141,7 +141,7 @@ export function SynastryPanel({ chart }: SynastryPanelProps): JSX.Element {
                   onClick={() => setView(option)}
                   aria-pressed={view === option}
                   className={`px-3 py-1.5 text-sm first:rounded-l-md last:rounded-r-md ${
-                    view === option ? 'bg-slate-900 text-white' : 'as-hover-inset'
+                    view === option ? 'as-selected' : 'as-hover-inset'
                   }`}
                 >
                   {t(`synastry.view.${option}`)}
@@ -224,12 +224,12 @@ export function SynastryPanel({ chart }: SynastryPanelProps): JSX.Element {
             <div className="space-y-3">
               <p className="px-3 text-xs as-text-muted">{t('composite.note')}</p>
               {comparison.composite.cuspsDegenerate ? (
-                <p className="mx-3 rounded border border-amber-200 bg-amber-50 p-2 text-xs text-amber-800">
+                <p className="mx-3 rounded as-note-warning p-2 text-xs">
                   {t('composite.degenerate')}
                 </p>
               ) : null}
               {comparison.composite.impossibleElongations.length > 0 ? (
-                <p className="mx-3 rounded border border-amber-200 bg-amber-50 p-2 text-xs text-amber-800">
+                <p className="mx-3 rounded as-note-warning p-2 text-xs">
                   {t('composite.impossible', { bodies: impossibleList })}
                 </p>
               ) : null}

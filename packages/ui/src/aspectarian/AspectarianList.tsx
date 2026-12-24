@@ -47,7 +47,7 @@ export function AspectarianList(
         {t('aspectarian.count', { count: events.length })}
       </p>
 
-      <ul className="divide-y divide-slate-100">
+      <ul className="divide-y divide-[var(--as-border)]">
         {[...days.entries()].map(([dayKey, dayEvents]) => (
           <li key={dayKey} className="px-3 py-2">
             <h4 className="mb-1 text-xs font-semibold uppercase tracking-wide as-text-muted">

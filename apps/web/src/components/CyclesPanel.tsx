@@ -29,7 +29,7 @@ const CYCLE_BODIES: readonly Body[] = [
 const DIVISION_CHOICES = [1, 4, 8] as const;
 
 const FIELD =
-  'rounded-md border as-border-strong px-3 py-1.5 text-sm focus:as-border-strong focus:outline-none focus:ring-1 focus:ring-slate-500';
+  'rounded-md border as-border-strong px-3 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-[var(--as-focus)]';
 const TH = 'px-3 py-2 text-left text-xs font-medium uppercase tracking-wide as-text-muted';
 const TD = 'px-3 py-2 whitespace-nowrap';
 
@@ -142,7 +142,7 @@ export function CyclesPanel(): JSX.Element {
           type="button"
           onClick={() => void run()}
           disabled={busy || samePair}
-          className="ml-auto rounded-md bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:bg-slate-400"
+          className="ml-auto rounded-md as-solid px-4 py-2 text-sm font-medium"
         >
           {busy ? t('transit.calculating') : t('cycles.calculate')}
         </button>
@@ -196,7 +196,7 @@ export function CyclesPanel(): JSX.Element {
           </dl>
 
           {result.conjunctions.some((c) => c.multiple) ? (
-            <p className="mx-3 rounded border border-sky-200 bg-sky-50 p-2 text-xs text-sky-900">
+            <p className="mx-3 rounded as-note-info p-2 text-xs">
               {t('cycles.multipleNote')}
             </p>
           ) : null}

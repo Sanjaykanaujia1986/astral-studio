@@ -97,7 +97,7 @@ export function EventCalendar({
                         'flex h-14 w-full flex-col items-start rounded border px-1.5 py-1 text-left transition',
                         densityClass(count),
                         cell.inMonth ? 'as-text' : 'as-text-muted',
-                        isSelected ? 'as-border-strong ring-1 ring-slate-900' : 'as-border-hair',
+                        isSelected ? 'as-border-strong ring-2 ring-[var(--as-accent)]' : 'as-border-hair',
                         'hover:as-border-strong',
                       ].join(' ')}
                     >

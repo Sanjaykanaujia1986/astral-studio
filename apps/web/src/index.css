@@ -19,6 +19,82 @@
   --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
+/*
+ * `dark:` follows the theme the reader picked (data-theme), and the device
+ * only when they left it on Auto. Tailwind's default reads the device alone,
+ * so `dark:text-amber-400` once stayed amber-700 on a dark page chosen in
+ * Settings.
+ */
+@custom-variant dark {
+  &:where([data-theme="dark"], [data-theme="dark"] *) {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    &:where(:root:not([data-theme="light"]), :root:not([data-theme="light"]) *) {
+      @slot;
+    }
+  }
+}
+
+/*
+ * Form controls, one look everywhere (0.101).
+ *
+ * Every panel had its own FIELD string, and Tailwind v4's preflight paints a
+ * bare `border` in currentColor, so fields ranged from invisible to glaring.
+ * In the base layer, so a panel's own utility (bg-transparent, a width) still
+ * wins; the focus ring below is unlayered so no utility can remove it.
+ */
+@layer base {
+  .as-shell :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="color"]), select, textarea) {
+    background-color: color-mix(in srgb, var(--as-raised) 72%, transparent);
+    border-color: var(--as-border-strong);
+    color: var(--as-ink);
+    transition: border-color 150ms ease-out, background-color 150ms ease-out, box-shadow 150ms ease-out;
+  }
+  .as-shell :is(input, select, textarea):hover:not(:disabled, :focus) {
+    border-color: color-mix(in srgb, var(--as-border-strong) 55%, var(--as-ink));
+  }
+  .as-shell ::placeholder {
+    color: var(--as-ink-muted);
+    opacity: 0.85;
+  }
+  .as-shell :is(input, select, textarea, button):disabled {
+    cursor: not-allowed;
+  }
+  .as-shell :is(input, select, textarea):disabled {
+    opacity: 0.55;
+  }
+  /* Checkboxes, radios and sliders in the accent, drawn by the browser. */
+  .as-shell :is(input[type="checkbox"], input[type="radio"], input[type="range"], progress) {
+    accent-color: var(--as-accent);
+  }
+  .as-shell :is(button, summary, label:has(input), select, [role="tab"]) {
+    cursor: pointer;
+  }
+  /* Columns of degrees, prices and dates line up. */
+  .as-shell :is(table, time, output) {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.as-shell :is(input, select, textarea, summary):focus-visible {
+  outline: 2px solid var(--as-focus);
+  outline-offset: 2px;
+  border-color: var(--as-focus);
+}
+
+::selection {
+  background-color: color-mix(in srgb, var(--as-accent) 38%, transparent);
+  color: var(--as-ink);
+}
+
+:root {
+  scrollbar-color: color-mix(in srgb, var(--as-border-strong) 70%, transparent) transparent;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
 /* The report preview fits its pages to the window on screen (ReportPanel). */
 @media screen {
   .report-preview > * { zoom: var(--report-zoom, 1); }
