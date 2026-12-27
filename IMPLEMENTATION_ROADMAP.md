@@ -10,7 +10,7 @@ Status: `[x]` done · `[~]` in progress · `[ ]` not started
 
 ## M0 — Foundation  `[x]`
 
-- [x] Audit: greenfield confirmed; `D:\Github\Astro` empty, no existing astrology code
+- [x] Audit: greenfield confirmed; `D:\Claude Projects\Astro` empty, no existing astrology code
 - [x] **Ephemeris spike** — proved bindings work, measured precision, found the silent-fallback hazard
 - [x] npm workspaces monorepo, TS strict config, Vitest
 - [x] `scripts/fetch-ephe.mjs` (idempotent, official Astrodienst source)

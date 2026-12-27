@@ -12,7 +12,7 @@ codebase hardcodes the product name.
 
 ## 1. What already exists
 
-This brief landed on a project that is **not greenfield**. `D:\Github\Astro`
+This brief landed on a project that is **not greenfield**. `D:\Claude Projects\Astro`
 already holds a working, tested astrology platform at v0.3.0 — 686 passing
 tests, a deployed web app, and an Android APK. The brief's §15 says to inspect
 before changing, so this section records what the audit found rather than
