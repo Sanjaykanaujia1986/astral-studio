@@ -25,6 +25,7 @@
  * be emitted explicitly, or an A3 landscape report gets laid out for whatever
  * the printer defaults to and every page break lands in the wrong place.
  */
+import { PAPER_THEME } from '../chart-wheel/theme.js';
 
 export type PaperSize = 'a4' | 'a3';
 export type Orientation = 'portrait' | 'landscape';
@@ -125,7 +126,12 @@ export function wheelSizeMm(spec: PaperSpec, reservedMm = 0): number {
  * failure modes that make a printed report unusable — a table row split across
  * a page break, and a section heading stranded at the foot of a page.
  */
-export function pageCss(spec: PaperSpec): string {
+/**
+ * `ground` is the sheet colour: the almanac ivory by default (0.104), white
+ * for the black-and-white print theme. Callers pass their chart theme's
+ * surface, so the wheel and the sheet are always one tone.
+ */
+export function pageCss(spec: PaperSpec, ground: string = PAPER_THEME.surface): string {
   const { widthMm, heightMm, marginMm } = spec;
   return [
     `@page { size: ${widthMm}mm ${heightMm}mm; margin: ${marginMm}mm; }`,
@@ -145,8 +151,14 @@ export function pageCss(spec: PaperSpec): string {
     // The tables scroll sideways on a phone; on a page there is nowhere to
     // scroll to, and a hidden overflow would silently clip a column.
     '.report-root .overflow-x-auto { overflow: visible; }',
+    // The mono labels over each list, at report size (the app's are 11px).
+    '.report-root .as-label { font-size: 8.5px; }',
+    // Keep the sheet colour when printed or saved as PDF; browsers drop
+    // backgrounds otherwise. `:has` outranks the app's own white print rule.
+    '.report-root { -webkit-print-color-adjust: exact; print-color-adjust: exact; }',
     '@media print {',
-    '  html, body { background: #ffffff; margin: 0; padding: 0; }',
+    '  html, body { margin: 0; padding: 0; }',
+    `  html:has(.report-root), body:has(.report-root) { background: ${ground} !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }`,
     // On screen the pages are separate cards; on paper the page box IS the
     // page, so the simulated margins and shadows have to come off or the
     // content is inset twice.
@@ -157,6 +169,7 @@ export function pageCss(spec: PaperSpec): string {
     '    padding: 0;',
     '    box-shadow: none;',
     '    border: 0;',
+    `    background: ${ground};`,
     '    break-after: page;',
     '  }',
     '  .report-page:last-child { break-after: auto; }',
@@ -174,9 +187,8 @@ export function pageCss(spec: PaperSpec): string {
     `    min-height: ${heightMm}mm;`,
     `    padding: ${marginMm}mm;`,
     '    margin: 0 auto 12mm;',
-    '    background: #ffffff;',
-    '    border: 1px solid #d8dce3;',
-    '    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);',
+    `    background: ${ground};`,
+    '    border: 1px solid #e2dbcd;',
     '    box-sizing: border-box;',
     '  }',
     '}',

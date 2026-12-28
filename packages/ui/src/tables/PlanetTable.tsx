@@ -109,15 +109,15 @@ export function PlanetTable({
                   )}
                 </td>
                 {detailed ? (
-                  <td className={`${TD} as-text-muted`}>
+                  <td className={`${TD} as-text-muted as-deg`}>
                     {p.stationary ? t('motion.stationary') : formatSpeed(p.longitudeSpeed, t('motion.perDay'))}
                   </td>
                 ) : null}
                 {detailed ? (
-                  <td className={`${TD} as-text-muted`}>{formatSignedDegrees(p.latitude)}</td>
+                  <td className={`${TD} as-text-muted as-deg`}>{formatSignedDegrees(p.latitude)}</td>
                 ) : null}
                 {detailed ? (
-                  <td className={`${TD} as-text-muted`}>
+                  <td className={`${TD} as-text-muted as-deg`}>
                     {p.equatorial ? formatSignedDegrees(p.equatorial.declination) : '—'}
                   </td>
                 ) : null}

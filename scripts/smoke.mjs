@@ -241,6 +241,7 @@ if (bundle) {
     ['Usability audit fixes (0.102.0)', 'partner-picker'],
     ['Random-data fixes, market prediction test (0.103.0)', 'returns.beforeBirth'],
     ['Almanac theme (0.104.0)', '.as-conn {'],
+    ['Almanac reports (0.104.1)', 'print-color-adjust: exact'],
     // AGPL §13: the source offer must reach the served bundle, not just the repo.
     ['licence notice', 'Affero'],
   ]) {

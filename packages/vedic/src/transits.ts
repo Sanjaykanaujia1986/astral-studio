@@ -73,6 +73,8 @@ export function signStays(
 ): SignStay[] {
   // Near 3000 BCE / 3000 CE the window stops at the ephemeris edge.
   fromJd = clampToSupported(fromJd); toJd = clampToSupported(toJd);
+  // A window wholly past the edge clamps to nothing (a decade after 3000 CE).
+  if (toJd <= fromJd) return [];
   const moonSign = Math.floor(norm360(natalMoon) / 30);
   const lagnaSign = lagna === undefined ? undefined : Math.floor(norm360(lagna) / 30);
   const events = findIngresses(provider, { fromJd, toJd, bodies: [body], zodiac });

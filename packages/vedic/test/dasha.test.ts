@@ -100,6 +100,12 @@ describe('Saturn transits', () => {
     expect(Math.floor(p / 30)).toBe(stays[3]!.signIndex);
   });
 
+  it('returns no stays for a window wholly past the ephemeris edge', () => {
+    // Fuzz seed 440908798: the Sade Sati decade 3010 clamped to an empty window and threw.
+    const a = julianDay({ year: 3010, month: 1, day: 1 }, 0); const z = julianDay({ year: 3020, month: 1, day: 1 }, 0);
+    expect(signStays(provider, 'saturn', a, z, zodiac, 15)).toEqual([]);
+  });
+
   it('marks the 12th, 1st and 2nd from the Moon as one sāḍe-sātī spell', () => {
     const birth = julianDay({ year: 1980, month: 1, day: 1 }, 0);
     const { spells, stays } = sadeSati(provider, 15, birth, { zodiac, years: 60 }); // Moon in Aries

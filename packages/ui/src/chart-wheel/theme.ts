@@ -93,8 +93,11 @@ export const DARK_THEME: ChartTheme = {
   signTintOpacity: 0,
 };
 
-/* The light plate on white, for reports: an ivory square on a white sheet reads as a stain. */
-export const PAPER_THEME: ChartTheme = { ...LIGHT_THEME, surface: '#ffffff' };
+/*
+ * The light plate on the report's paper. Its surface IS the sheet colour
+ * (pageCss reads it), so the wheel never sits in a square of another tone.
+ */
+export const PAPER_THEME: ChartTheme = { ...LIGHT_THEME, surface: '#faf7f1' };
 
 /** Pure black on white, for laser printing and fax-grade reproduction. */
 export const PRINT_THEME: ChartTheme = {

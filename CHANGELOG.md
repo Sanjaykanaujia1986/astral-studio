@@ -2,6 +2,13 @@
 
 Newest first.
 
+## 0.104.1 — 2026-12-28
+The printed reports take the almanac theme too.
+- NEW: **Reports on ivory paper:** the Western report, the Vedic report and the kuṇḍalī booklet. The sheet keeps its colour when printed or saved as PDF, and the wheel sits on the same tone. The black-and-white print theme still gives plain white paper.
+- NEW: **Report type** matches the app: a serif title and names, small spaced mono labels over each section and summary item, degrees and figures in mono, hairline rules, and notes in the theme's warning box.
+- NEW: **The kuṇḍalī booklet's maroon and gold are now rust and warm grey on ivory.** Its double-ruled cover, contents and table rules are unchanged.
+- FIX: **Sade Sati failed for a decade after 3000 CE**: the sign-stay search was handed an empty window. It now shows no stays there. Found by the random-data checks.
+
 ## 0.104.0 — 2026-12-28
 A new look: an almanac on ivory paper in place of the night sky.
 - NEW: **Ivory paper, warm black ink, one rust red.** The rust marks the main button, the selection, retrograde and the hard aspects, and nothing else. Status colours were moved away from it: warnings are ochre, errors crimson.

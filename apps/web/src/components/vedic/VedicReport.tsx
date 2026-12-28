@@ -22,6 +22,7 @@ import {
   BodyGlyph, SignPosition, VedicChartFigure, pageCss,
   type ChartTheme, type DegreePrecision, type PaperSpec, type VedicLayoutStyle,
   chartSubject,
+  PAPER_THEME,
 } from '@astro/ui';
 import {
   vedicChart, dashas, subPeriods, runningPath, yearsToYmd, localMidnightJd, grahaLongitudes, YEAR_LENGTHS,
@@ -47,7 +48,7 @@ export interface VedicReportProps {
   readonly generatedIso: string;
 }
 
-const H2 = 'report-heading mb-2 text-sm font-semibold';
+const H2 = 'report-heading mb-2 border-b as-border-hair pb-1 as-label';
 /*
  * The antardaśā grid is the densest thing in the horoscope: up to 99 rows. At
  * the report's 10px table size it runs a line past an A4 sheet and strands the
@@ -60,7 +61,7 @@ const CELL = { padding: '0 2px' } as const;
 function Footer({ attribution, generatedIso }: { attribution: string; generatedIso: string }): JSX.Element {
   const { t, d } = useTranslator();
   return (
-    <footer className="report-footer mt-6 border-t as-border-strong pt-2 text-[9px] leading-snug as-text-muted">
+    <footer className="report-footer mt-6 border-t as-border-hair pt-2 text-[9px] leading-snug as-text-muted">
       <p>{attribution}</p>
       <p>
         {t('report.generated')}:{' '}
@@ -76,8 +77,8 @@ function Facts({ rows, cols = 3 }: { rows: readonly (readonly [string, ReactNode
     <dl className={`report-block grid gap-x-6 gap-y-1.5 text-[11px] ${cols === 3 ? 'grid-cols-3' : 'grid-cols-2'}`}>
       {rows.map(([k, v]) => (
         <div key={k}>
-          <dt className="text-[9px] uppercase tracking-wide as-text-muted">{k}</dt>
-          <dd>{v}</dd>
+          <dt className="as-label">{k}</dt>
+          <dd className="as-name">{v}</dd>
         </div>
       ))}
     </dl>
@@ -148,13 +149,13 @@ export function VedicReport({
 
   return (
     <div className="report-root as-paper as-text">
-      <style>{pageCss(paper)}</style>
+      <style>{pageCss(paper, theme?.surface ?? PAPER_THEME.surface)}</style>
 
       {/* ---- particulars and the two charts ---- */}
       <article className="report-page">
-        <header className="report-block mb-4 border-b as-border-strong pb-3">
-          <p className="text-[10px] uppercase tracking-widest as-text-muted">{t('report.vedic.title')}</p>
-          <h1 className="text-lg font-semibold">{heading}</h1>
+        <header className="report-block mb-4 border-b as-border-hair pb-3">
+          <p className="as-label">{t('report.vedic.title')}</p>
+          <h1 className="as-name text-2xl font-normal">{heading}</h1>
           <p className="text-[11px] as-text-muted">
             {localDateTime(chart.jdUT, off)} ({utcOffsetLabel(off)}){chart.place.label ? ` · ${chart.place.label}` : ''}
           </p>
@@ -177,7 +178,7 @@ export function VedicReport({
           <div className="report-block mt-5 flex justify-center gap-8">
             {(['D1', 'D9'] as const).map((v) => (
               <figure key={v} style={{ width: `${figureMm}mm` }}>
-                <figcaption className="mb-1 text-center text-[11px] font-semibold">
+                <figcaption className="mb-1 text-center as-label">
                   {t(v === 'D1' ? 'report.vedic.lagnaChart' : 'report.vedic.navamshaChart')}
                 </figcaption>
                 <VedicChartFigure chart={vchart} style={style} varga={v} size={1000} {...(theme ? { theme } : {})} />

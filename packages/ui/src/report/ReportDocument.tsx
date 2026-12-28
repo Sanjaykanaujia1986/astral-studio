@@ -29,7 +29,7 @@ import { HouseTable } from '../tables/HouseTable.js';
 import { AspectTable } from '../tables/AspectTable.js';
 import { formatOffset } from '../format.js';
 import type { DegreePrecision } from '../format.js';
-import type { ChartTheme } from '../chart-wheel/theme.js';
+import { PAPER_THEME, type ChartTheme } from '../chart-wheel/theme.js';
 import { pageCss, wheelSizeMm, type PaperSpec } from './paper.js';
 import { chartSubject } from './subject.js';
 
@@ -93,7 +93,7 @@ function Footer({ attribution, generatedIso }: {
 }): JSX.Element {
   const { t, d } = useTranslator();
   return (
-    <footer className="report-footer mt-6 border-t as-border-strong pt-2 text-[9px] leading-snug as-text-muted">
+    <footer className="report-footer mt-6 border-t as-border-hair pt-2 text-[9px] leading-snug as-text-muted">
       <p>{attribution}</p>
       <p>
         {t('report.generated')}:{' '}
@@ -106,8 +106,8 @@ function Footer({ attribution, generatedIso }: {
 function DelineationBlock({ item }: { item: Delineation }): JSX.Element {
   return (
     <div className="report-block mb-3">
-      <h3 className="report-heading text-[11px] font-semibold as-text">{item.title}</h3>
-      <p className="text-[11px] leading-relaxed as-text">{item.body}</p>
+      <h3 className="report-heading as-name text-[12px] font-semibold as-text">{item.title}</h3>
+      <p className="as-name text-[11px] leading-relaxed as-text">{item.body}</p>
     </div>
   );
 }
@@ -144,54 +144,54 @@ export function ReportDocument({
   const summary = (
     <dl className="report-block grid grid-cols-2 gap-x-6 gap-y-2 text-[11px] sm:grid-cols-4">
       <div>
-        <dt className="text-[9px] uppercase tracking-wide as-text-muted">
+        <dt className="as-label">
           {t('summary.birthplace')}
         </dt>
-        <dd>{chart.place.label ?? `${n(chart.place.latitude, { maximumFractionDigits: 4 })}°, ${n(chart.place.longitude, { maximumFractionDigits: 4 })}°`}</dd>
+        <dd className="as-name">{chart.place.label ?? `${n(chart.place.latitude, { maximumFractionDigits: 4 })}°, ${n(chart.place.longitude, { maximumFractionDigits: 4 })}°`}</dd>
       </div>
       <div>
-        <dt className="text-[9px] uppercase tracking-wide as-text-muted">
+        <dt className="as-label">
           {t('summary.utcInstant')}
         </dt>
-        <dd className="tabular-nums">{chart.utcIso.replace('.000', '')}</dd>
+        <dd className="as-deg">{chart.utcIso.replace('.000', '')}</dd>
       </div>
       <div>
-        <dt className="text-[9px] uppercase tracking-wide as-text-muted">
+        <dt className="as-label">
           {t('report.houseSystem')}
         </dt>
-        <dd>
+        <dd className="as-name">
           {chart.houses
             ? t(`houseSystem.${chart.houses.system}` as 'houseSystem.placidus')
             : t('report.noHouses')}
         </dd>
       </div>
       <div>
-        <dt className="text-[9px] uppercase tracking-wide as-text-muted">
+        <dt className="as-label">
           {t('summary.offsetUsed')}
         </dt>
-        <dd className="tabular-nums">{formatOffset(offsetMinutes)}</dd>
+        <dd className="as-deg">{formatOffset(offsetMinutes)}</dd>
       </div>
       <div>
-        <dt className="text-[9px] uppercase tracking-wide as-text-muted">
+        <dt className="as-label">
           {t('summary.zodiac')}
         </dt>
-        <dd>
+        <dd className="as-name">
           {chart.settings.zodiac.kind === 'tropical'
             ? t('zodiac.tropical')
             : `${t('zodiac.sidereal')} · ${t(`ayanamsha.${chart.settings.zodiac.ayanamsha}` as 'ayanamsha.lahiri')}`}
         </dd>
       </div>
       <div>
-        <dt className="text-[9px] uppercase tracking-wide as-text-muted">
+        <dt className="as-label">
           {t('summary.nodeType')}
         </dt>
-        <dd>{t(`nodeType.${chart.settings.nodeType}` as 'nodeType.true')}</dd>
+        <dd className="as-name">{t(`nodeType.${chart.settings.nodeType}` as 'nodeType.true')}</dd>
       </div>
       <div>
-        <dt className="text-[9px] uppercase tracking-wide as-text-muted">
+        <dt className="as-label">
           {t('summary.ephemeris')}
         </dt>
-        <dd>
+        <dd className="as-name">
           {chart.precision.source === 'swiss'
             ? t('summary.ephemeris.swiss')
             : t('summary.ephemeris.moshier')}
@@ -212,11 +212,11 @@ export function ReportDocument({
         Emitted into the document rather than shipped in a stylesheet, because
         the @page rule depends on the paper the reader chose at run time.
       */}
-      <style>{pageCss(paper)}</style>
+      <style>{pageCss(paper, theme?.surface ?? PAPER_THEME.surface)}</style>
 
       <article className="report-page">
-        <header className="report-block mb-4 border-b as-border-strong pb-3">
-          <h1 className="text-lg font-semibold">{heading}</h1>
+        <header className="report-block mb-4 border-b as-border-hair pb-3">
+          <h1 className="as-name text-2xl font-normal">{heading}</h1>
           <p className="text-[11px] as-text-muted">
             {d(chart.utcIso, { dateStyle: 'long', timeZone: 'UTC' })}
             {' · '}
@@ -227,7 +227,7 @@ export function ReportDocument({
         {summary}
 
         {chart.precision.warnings.length > 0 ? (
-          <ul className="report-block mt-3 list-disc space-y-1 border border-amber-300 bg-amber-50 p-2 pl-6 text-[10px] text-amber-900">
+          <ul className="report-block mt-3 list-disc space-y-1 as-note-warning p-2 pl-6 text-[10px]">
             {chart.precision.warnings.map((warning) => (
               <li key={warning.code}>{t(`warning.${warning.code}`, warning.params)}</li>
             ))}
@@ -256,7 +256,7 @@ export function ReportDocument({
         <article className="report-page">
           {include.positions ? (
             <section className="mb-6">
-              <h2 className="report-heading mb-2 text-sm font-semibold">
+              <h2 className="report-heading mb-2 border-b as-border-hair pb-1 as-label">
                 {t('table.caption.planets')}
               </h2>
               <PlanetTable chart={chart} precision={precision} density="detailed" />
@@ -266,7 +266,7 @@ export function ReportDocument({
           {include.houses ? (
             chart.houses ? (
               <section>
-                <h2 className="report-heading mb-2 text-sm font-semibold">
+                <h2 className="report-heading mb-2 border-b as-border-hair pb-1 as-label">
                   {t('table.caption.houses')}
                 </h2>
                 <HouseTable chart={chart} precision={precision} />
@@ -284,7 +284,7 @@ export function ReportDocument({
 
       {include.aspects ? (
         <article className="report-page">
-          <h2 className="report-heading mb-2 text-sm font-semibold">
+          <h2 className="report-heading mb-2 border-b as-border-hair pb-1 as-label">
             {t('table.caption.aspects')} ({n(chart.aspects.length)})
           </h2>
           <AspectTable chart={chart} />
@@ -294,7 +294,7 @@ export function ReportDocument({
 
       {include.interpretation ? (
         <article className="report-page">
-          <h2 className="report-heading mb-1 text-sm font-semibold">
+          <h2 className="report-heading mb-1 border-b as-border-hair pb-1 as-label">
             {t('report.interpretation')}
           </h2>
 
@@ -312,7 +312,7 @@ export function ReportDocument({
                 if (items.length === 0) return null;
                 return (
                   <section key={section} className="mb-5">
-                    <h3 className="report-heading mb-2 border-b as-border-hair pb-1 text-[12px] font-semibold uppercase tracking-wide as-text-muted">
+                    <h3 className="report-heading mb-2 as-label">
                       {t(`report.section.${section}` as 'report.section.overview')}
                     </h3>
                     {items.map((item) => (
@@ -323,7 +323,7 @@ export function ReportDocument({
               })}
 
               {interpretation.missing.length > 0 ? (
-                <p className="report-block border border-amber-300 bg-amber-50 p-2 text-[10px] text-amber-900">
+                <p className="report-block as-note-warning p-2 text-[10px]">
                   {t('report.interpretation.missing', {
                     count: n(interpretation.missing.length),
                     keys: interpretation.missing.map((m) => `${m.group}/${m.key}`).join(', '),
@@ -332,7 +332,7 @@ export function ReportDocument({
               ) : null}
             </>
           ) : (
-            <p className="report-block border border-amber-300 bg-amber-50 p-2 text-[11px] text-amber-900">
+            <p className="report-block as-note-warning p-2 text-[11px]">
               {t('report.interpretation.unavailable')}
             </p>
           )}

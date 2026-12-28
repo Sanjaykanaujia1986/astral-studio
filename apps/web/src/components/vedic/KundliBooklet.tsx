@@ -19,7 +19,7 @@ import { useEffect, useMemo, useRef, useState, type JSX, type ReactNode } from '
 import type { EphemerisProvider, NatalChart } from '@astro/engine';
 import { useTranslator, type MessageKey } from '@astro/i18n';
 import {
-  BodyGlyph, VedicChartFigure, pageCss,
+  BodyGlyph, VedicChartFigure, pageCss, PAPER_THEME,
   type ChartTheme, type PaperSpec, type VedicLayoutStyle,
   chartSubject,
 } from '@astro/ui';
@@ -97,35 +97,36 @@ const dmsSigned = (x: number): string => {
 /*
  * The booklet's own type and colour, on top of the report's paper tokens.
  *
- * One accent, a deep saffron-maroon (#8a2c0d, 8.2:1 on white), carries the
- * structure: rules, headings, the table heads' ink. Table heads sit on a pale
- * parchment (#f7efe2) and alternate rows on a lighter one, so a reader can
- * follow a row of twelve signs across without a ruler — the job the printed
- * kuṇḍalī's box rules do. Literal values, like the rest of the print CSS.
+ * Since 0.104 in the almanac palette: one rust accent (#934630, 6.2:1 on the
+ * ivory sheet) carries the structure: rules, headings, the table heads' ink.
+ * Table heads sit on a darker ivory (#efe9dd) and alternate rows on a lighter
+ * one, so a reader can follow a row of twelve signs across without a ruler,
+ * the job the printed kuṇḍalī's box rules do. Warm grey (#b9b1a2) takes the
+ * place of the gold inner rules. Literal values, like the rest of the print CSS.
  */
-function bookletCss(paper: PaperSpec, runningHead: string): string {
+function bookletCss(paper: PaperSpec, runningHead: string, ground: string): string {
   const head = JSON.stringify(runningHead.replace(/[\u0000-\u001f\\]/g, ' '));
   return [
-    pageCss(paper),
-    `@page { @bottom-center { content: ${head} "  ·  " counter(page); font: 8px 'Astro Serif', 'Noto Serif', Georgia, serif; color: #6b5a4a; } }`,
+    pageCss(paper, ground),
+    `@page { @bottom-center { content: ${head} "  ·  " counter(page); font: 8px 'Astro Serif', 'Noto Serif', Georgia, serif; color: #625c52; } }`,
     '.kundli { font-family: var(--as-font-sans); }',
-    '.kundli .k-band { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; border-top: 2px solid #8a2c0d; border-bottom: 1px solid #8a2c0d; padding: 3px 2px; margin-bottom: 10px; font-size: 9px; letter-spacing: .08em; text-transform: uppercase; color: #6b2a10; }',
-    '.kundli .k-band b { font-family: var(--as-font-serif); font-size: 11px; letter-spacing: .02em; text-transform: none; color: #2a1a10; }',
-    '.kundli .k-title { font-family: var(--as-font-serif); text-align: center; font-size: 16px; font-weight: 600; color: #8a2c0d; margin: 2px 0 10px; }',
-    '.kundli .k-title::after { content: ""; display: block; width: 72px; margin: 4px auto 0; border-top: 1px solid #c9a27a; }',
-    '.kundli .as-h3 { font-family: var(--as-font-serif); font-size: 12px; font-weight: 600; color: #8a2c0d; border-bottom: 1px solid #e3cfb4; padding-bottom: 1px; }',
-    '.kundli table { border: 1px solid #e3cfb4; }',
-    '.kundli thead th { background: #f7efe2; color: #5a2410 !important; font-size: 8.5px; }',
-    '.kundli tbody tr:nth-child(even) { background: #fcf8f2; }',
+    '.kundli .k-band { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; border-top: 2px solid #934630; border-bottom: 1px solid #934630; padding: 3px 2px; margin-bottom: 10px; font-size: 9px; letter-spacing: .08em; text-transform: uppercase; color: #7a3826; }',
+    '.kundli .k-band b { font-family: var(--as-font-serif); font-size: 11px; letter-spacing: .02em; text-transform: none; color: #1c1a16; }',
+    '.kundli .k-title { font-family: var(--as-font-serif); text-align: center; font-size: 16px; font-weight: 600; color: #934630; margin: 2px 0 10px; }',
+    '.kundli .k-title::after { content: ""; display: block; width: 72px; margin: 4px auto 0; border-top: 1px solid #b9b1a2; }',
+    '.kundli .as-h3 { font-family: var(--as-font-serif); font-size: 12px; font-weight: 600; color: #934630; border-bottom: 1px solid #e2dbcd; padding-bottom: 1px; }',
+    '.kundli table { border: 1px solid #e2dbcd; }',
+    '.kundli thead th { background: #efe9dd; color: #7a3826 !important; font-size: 8.5px; }',
+    '.kundli tbody tr:nth-child(even) { background: #f5f1e9; }',
     '.kundli .text-sm { font-size: 10.5px; line-height: 1.45; }',
-    '.kundli .as-fineprint { font-size: 8.5px; line-height: 1.4; color: #6b5a4a; }',
+    '.kundli .as-fineprint { font-size: 8.5px; line-height: 1.4; color: #625c52; }',
     // The sections lay two tables side by side above 1024px of viewport; a
     // sheet of paper is narrower than that, so on paper every pair would stack
     // and the page run long. Side by side when both fit, stacked when the
     // first is too wide (the sāyana positions) — never overlapping.
     '.kundli .lg\\:grid-cols-2 { display: flex; flex-wrap: wrap; column-gap: 20px; }',
     '.kundli .lg\\:grid-cols-2 > * { flex: 1 1 auto; }',
-    '.kundli .k-dl dt { font-size: 8.5px; font-weight: 600; color: #6b5a4a; }',
+    '.kundli .k-dl dt { font-size: 8.5px; font-weight: 600; color: #625c52; }',
     '.kundli .k-dl dd { font-size: 11px; }',
     '.kundli .k-mini { font-size: 8.5px; line-height: 1.2; }',
     '.kundli .k-dense table { font-size: 8.5px; }',
@@ -139,39 +140,39 @@ function bookletCss(paper: PaperSpec, runningHead: string): string {
     '.kundli .report-page td, .kundli .report-page th { white-space: normal; }',
     '.kundli .report-page table { max-width: 100%; }',
     '.kundli .k-mini td { padding: 0 2px; }',
-    '.kundli .k-mini h4 { font-size: 9px; font-weight: 600; border-bottom: 1px solid #e3cfb4; color: #5a2410; }',
-    '@media screen { .kundli .report-page { background: #fffdf9; } }',
+    '.kundli .k-mini h4 { font-size: 9px; font-weight: 600; border-bottom: 1px solid #e2dbcd; color: #7a3826; }',
+    '@media screen { .kundli .report-page { background: #faf7f1; } }',
     // The cover: a double rule round the whole page (maroon outside, gold
     // inside) with a small lozenge in each inner corner, as a printed
     // janmapatri is framed; the birth details in a ruled strip of labelled
     // cells, the key facts on a parchment card, and a foot line.
-    '.kundli .k-cover { box-sizing: border-box; border: 1.6px solid #8a2c0d; padding: 2mm; }',
-    '.kundli .k-cover-in { position: relative; box-sizing: border-box; height: 100%; border: 0.8px solid #c9a27a; padding: 8mm 9mm 5mm; display: flex; flex-direction: column; align-items: center; justify-content: space-between; text-align: center; }',
+    '.kundli .k-cover { box-sizing: border-box; border: 1.6px solid #934630; padding: 2mm; }',
+    '.kundli .k-cover-in { position: relative; box-sizing: border-box; height: 100%; border: 0.8px solid #b9b1a2; padding: 8mm 9mm 5mm; display: flex; flex-direction: column; align-items: center; justify-content: space-between; text-align: center; }',
     '.kundli .k-corner { position: absolute; width: 9px; height: 9px; }',
-    '.kundli .k-cover-title { font-family: var(--as-font-serif); font-size: 32px; font-weight: 600; line-height: 1.15; color: #2a1a10; margin: 3px 0 0; }',
-    '.kundli .k-cover-name { font-family: var(--as-font-serif); font-size: 22px; font-weight: 600; line-height: 1.25; color: #8a2c0d; margin: 0; }',
-    '.kundli .k-cover-birth { display: grid; grid-template-columns: 1.15fr .85fr 1.6fr .7fr; width: 100%; margin: 0; border-top: 1px solid #c9a27a; border-bottom: 1px solid #c9a27a; }',
+    '.kundli .k-cover-title { font-family: var(--as-font-serif); font-size: 32px; font-weight: 600; line-height: 1.15; color: #1c1a16; margin: 3px 0 0; }',
+    '.kundli .k-cover-name { font-family: var(--as-font-serif); font-size: 22px; font-weight: 600; line-height: 1.25; color: #934630; margin: 0; }',
+    '.kundli .k-cover-birth { display: grid; grid-template-columns: 1.15fr .85fr 1.6fr .7fr; width: 100%; margin: 0; border-top: 1px solid #b9b1a2; border-bottom: 1px solid #b9b1a2; }',
     '.kundli .k-cover-birth > div { padding: 2.2mm 2.5mm; }',
-    '.kundli .k-cover-birth > div + div { border-left: 1px solid #efe2cf; }',
-    '.kundli .k-cover-birth dt { font-size: 8px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: #8a5a3a; }',
-    '.kundli .k-cover-birth dd { margin: 2px 0 0; font-family: var(--as-font-serif); font-size: 11.5px; color: #2a1a10; }',
-    '.kundli .k-cover-facts { width: 100%; box-sizing: border-box; text-align: left; background: #fbf6ee; border: 1px solid #e3cfb4; border-radius: 3px; padding: 3mm 4mm; }',
+    '.kundli .k-cover-birth > div + div { border-left: 1px solid #ebe5d9; }',
+    '.kundli .k-cover-birth dt { font-size: 8px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: #625c52; }',
+    '.kundli .k-cover-birth dd { margin: 2px 0 0; font-family: var(--as-font-serif); font-size: 11.5px; color: #1c1a16; }',
+    '.kundli .k-cover-facts { width: 100%; box-sizing: border-box; text-align: left; background: #f4f0e7; border: 1px solid #e2dbcd; border-radius: 3px; padding: 3mm 4mm; }',
     '.kundli .k-cover-foot { width: 100%; }',
-    '.kundli .k-cover-foot > div { display: flex; justify-content: space-between; gap: 12px; border-top: 1px solid #e3cfb4; padding-top: 2mm; font-size: 9px; color: #6b5a4a; }',
-    '.kundli .k-cover-foot b { font-family: var(--as-font-serif); font-weight: 600; color: #8a2c0d; }',
+    '.kundli .k-cover-foot > div { display: flex; justify-content: space-between; gap: 12px; border-top: 1px solid #e2dbcd; padding-top: 2mm; font-size: 9px; color: #625c52; }',
+    '.kundli .k-cover-foot b { font-family: var(--as-font-serif); font-weight: 600; color: #934630; }',
     '.kundli-indic .k-cover-birth dt { font-size: 9px; letter-spacing: 0; }',
     // The name-letters block takes the booklet's accent, not the app theme's.
-    '.kundli [data-name-letters] { --as-accent: #8a2c0d; }',
+    '.kundli [data-name-letters] { --as-accent: #934630; }',
     // Contents: two columns of parts, each entry a link with a dotted leader to its page number.
     '.kundli .k-band a { color: inherit; text-decoration: none; }',
     '.kundli .k-toc { display: grid; grid-template-columns: 1fr 1fr; column-gap: 9mm; margin-top: 2mm; }',
     '.kundli .k-toc-part { break-inside: avoid; margin-bottom: 7mm; }',
-    '.kundli .k-toc-part h3 { display: flex; align-items: baseline; gap: 7px; font-family: var(--as-font-serif); font-size: 13px; font-weight: 600; color: #8a2c0d; border-bottom: 1px solid #e3cfb4; padding-bottom: 3px; margin: 0 0 4px; }',
-    '.kundli .k-toc-part h3 span { font-size: 9px; letter-spacing: .14em; color: #a8754c; min-width: 1.6em; }',
-    '.kundli .k-toc a { display: flex; align-items: baseline; gap: 5px; padding: 2.5px 0; font-size: 11px; line-height: 1.4; color: #2a1a10; text-decoration: none; }',
-    '.kundli .k-toc .k-lead { flex: 1 1 auto; min-width: 10px; border-bottom: 1px dotted #c9a27a; position: relative; top: -3px; }',
-    '.kundli .k-toc .k-pg { flex: none; min-width: 1.8em; text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; color: #6b2a10; }',
-    '@media screen { .kundli .k-toc a:hover { color: #8a2c0d; } .kundli .k-toc a:hover .k-lead { border-bottom-color: #8a2c0d; } }',
+    '.kundli .k-toc-part h3 { display: flex; align-items: baseline; gap: 7px; font-family: var(--as-font-serif); font-size: 13px; font-weight: 600; color: #934630; border-bottom: 1px solid #e2dbcd; padding-bottom: 3px; margin: 0 0 4px; }',
+    '.kundli .k-toc-part h3 span { font-size: 9px; letter-spacing: .14em; color: #625c52; min-width: 1.6em; }',
+    '.kundli .k-toc a { display: flex; align-items: baseline; gap: 5px; padding: 2.5px 0; font-size: 11px; line-height: 1.4; color: #1c1a16; text-decoration: none; }',
+    '.kundli .k-toc .k-lead { flex: 1 1 auto; min-width: 10px; border-bottom: 1px dotted #b9b1a2; position: relative; top: -3px; }',
+    '.kundli .k-toc .k-pg { flex: none; min-width: 1.8em; text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; color: #7a3826; }',
+    '@media screen { .kundli .k-toc a:hover { color: #934630; } .kundli .k-toc a:hover .k-lead { border-bottom-color: #934630; } }',
     '.kundli-indic .k-toc a { font-size: 11.5px; line-height: 1.5; }',
     // Letter-spacing pulls Devanagari and Gujarati conjuncts apart; tracking is for Latin small caps only.
     '.kundli-indic .k-band, .kundli-indic .k-band b, .kundli-indic .k-dl dt, .kundli-indic .k-sub { letter-spacing: 0 !important; }',
@@ -288,16 +289,16 @@ function Mandala({ size = 120 }: { readonly size?: number }): JSX.Element {
   const petals = Array.from({ length: 12 }, (_, i) => i * 30);
   return (
     <svg width={size} height={size} viewBox="-60 -60 120 120" aria-hidden="true">
-      <circle r={57} fill="none" stroke="#c9a27a" strokeWidth={0.8} />
-      <circle r={53} fill="none" stroke="#8a2c0d" strokeWidth={1.4} />
+      <circle r={57} fill="none" stroke="#b9b1a2" strokeWidth={0.8} />
+      <circle r={53} fill="none" stroke="#934630" strokeWidth={1.4} />
       {petals.map((a) => (
         <g key={a} transform={`rotate(${a})`}>
-          <path d="M0 -50 C 9 -40, 9 -28, 0 -20 C -9 -28, -9 -40, 0 -50 Z" fill="#f7efe2" stroke="#8a2c0d" strokeWidth={0.9} />
-          <line x1={0} y1={-20} x2={0} y2={-14} stroke="#c9a27a" strokeWidth={0.8} />
+          <path d="M0 -50 C 9 -40, 9 -28, 0 -20 C -9 -28, -9 -40, 0 -50 Z" fill="#efe9dd" stroke="#934630" strokeWidth={0.9} />
+          <line x1={0} y1={-20} x2={0} y2={-14} stroke="#b9b1a2" strokeWidth={0.8} />
         </g>
       ))}
-      <circle r={14} fill="#fffdf9" stroke="#8a2c0d" strokeWidth={1.2} />
-      <circle r={5} fill="#8a2c0d" />
+      <circle r={14} fill="#faf7f1" stroke="#934630" strokeWidth={1.2} />
+      <circle r={5} fill="#934630" />
     </svg>
   );
 }
@@ -306,13 +307,13 @@ function Mandala({ size = 120 }: { readonly size?: number }): JSX.Element {
 function Flourish(): JSX.Element {
   return (
     <svg width={168} height={12} viewBox="0 0 168 12" aria-hidden="true" style={{ margin: '5px 0 7px' }}>
-      <line x1={4} y1={6} x2={72} y2={6} stroke="#c9a27a" strokeWidth={0.9} />
-      <line x1={96} y1={6} x2={164} y2={6} stroke="#c9a27a" strokeWidth={0.9} />
-      <circle cx={2} cy={6} r={1.4} fill="#c9a27a" />
-      <circle cx={166} cy={6} r={1.4} fill="#c9a27a" />
-      <circle cx={77} cy={6} r={1.3} fill="#8a2c0d" />
-      <circle cx={91} cy={6} r={1.3} fill="#8a2c0d" />
-      <path d="M84 1 L89 6 L84 11 L79 6 Z" fill="#f7efe2" stroke="#8a2c0d" strokeWidth={0.9} />
+      <line x1={4} y1={6} x2={72} y2={6} stroke="#b9b1a2" strokeWidth={0.9} />
+      <line x1={96} y1={6} x2={164} y2={6} stroke="#b9b1a2" strokeWidth={0.9} />
+      <circle cx={2} cy={6} r={1.4} fill="#b9b1a2" />
+      <circle cx={166} cy={6} r={1.4} fill="#b9b1a2" />
+      <circle cx={77} cy={6} r={1.3} fill="#934630" />
+      <circle cx={91} cy={6} r={1.3} fill="#934630" />
+      <path d="M84 1 L89 6 L84 11 L79 6 Z" fill="#efe9dd" stroke="#934630" strokeWidth={0.9} />
     </svg>
   );
 }
@@ -772,7 +773,7 @@ export function KundliBooklet({
 
   return (
     <div ref={rootRef} className={`report-root kundli as-paper as-text${locale.code === 'en' ? '' : ' kundli-indic'}`}>
-      <style>{bookletCss(paper, name)}</style>
+      <style>{bookletCss(paper, name, theme?.surface ?? PAPER_THEME.surface)}</style>
 
       {/* ---- cover ---- */}
       <article className="report-page" data-kundli-page="cover">
@@ -782,14 +783,14 @@ export function KundliBooklet({
             {(['tl', 'tr', 'bl', 'br'] as const).map((c) => (
               <svg key={c} className="k-corner" viewBox="-5 -5 10 10" aria-hidden="true"
                 style={{ [c[0] === 't' ? 'top' : 'bottom']: '2mm', [c[1] === 'l' ? 'left' : 'right']: '2mm' }}>
-                <path d="M0 -4.5 L4.5 0 L0 4.5 L-4.5 0 Z" fill="#f7efe2" stroke="#8a2c0d" strokeWidth={0.9} />
-                <circle r={1.2} fill="#8a2c0d" />
+                <path d="M0 -4.5 L4.5 0 L0 4.5 L-4.5 0 Z" fill="#efe9dd" stroke="#934630" strokeWidth={0.9} />
+                <circle r={1.2} fill="#934630" />
               </svg>
             ))}
 
             <div className="flex flex-col items-center">
               <Mandala size={78} />
-              <p className="k-sub mt-3 text-[10px] uppercase tracking-[0.3em]" style={{ color: '#8a2c0d' }}>{t('kundli.subtitle')}</p>
+              <p className="k-sub mt-3 text-[10px] uppercase tracking-[0.3em]" style={{ color: '#934630' }}>{t('kundli.subtitle')}</p>
               <h1 className="k-cover-title">{t('report.vedic.title')}</h1>
               <Flourish />
               <p className="k-cover-name">{name}</p>
