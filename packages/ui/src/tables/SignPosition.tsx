@@ -27,11 +27,11 @@ export function SignPosition({ longitude, precision = 'minute', label, className
   const { sign } = splitForDisplay(longitude, precision);
   return (
     <span className={['inline-flex items-center gap-1.5 tabular-nums', className].filter(Boolean).join(' ')}>
-      <span>{degrees}</span>
+      <span className="as-deg">{degrees}</span>
       {/* A real space, so copied text and screen readers get "01°13' Capricorn"; flex ignores it visually. */}
       {' '}
       <SignGlyph sign={sign} tinted {...(label ? {} : { title: t(`sign.${sign}`) })} />
-      {label ? <span>{label}</span> : null}
+      {label ? <span className="as-name">{label}</span> : null}
     </span>
   );
 }

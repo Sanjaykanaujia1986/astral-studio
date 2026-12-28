@@ -77,13 +77,12 @@ describe.each(['light', 'dark'] as const)('%s theme, as the RAIL renders', (mode
   });
 
   it('measures the rail as composited, so a see-through rail fails', () => {
-    // Guards the method rather than the number. The violet palette failed at
-    // the 0.72 the rail first shipped with; the gold one (0.101) clears that,
-    // so the guard now shows that a rail made see-through enough to let the
-    // ivory canvas through does fail this measurement in light mode.
-    const seeThrough = compositeOver(t.brand, t.canvas, 0.4);
-    const ok = contrastRatio(t.accentOnBrand, seeThrough) >= BODY;
-    expect(mode === 'light' ? ok : true).toBe(mode === 'light' ? false : true);
+    // Guards the method rather than the number. The rail is opaque paper
+    // since 0.104, so the guard composites a dark rail over ivory: at 0.4 the
+    // page shows through and light text on it must fail.
+    const seeThrough = compositeOver('#1c1a16', '#faf7f1', 0.4);
+    expect(contrastRatio('#ede7db', seeThrough)).toBeLessThan(BODY);
+    expect(compositeOver('#000000', '#ffffff', 0.5)).toBe('#808080');
   });
 });
 
@@ -305,7 +304,7 @@ describe('themeCss', () => {
   });
 });
 
-describe('midnight and gold (0.101)', () => {
+describe('almanac palette (0.104)', () => {
   const hue = (hex: string): number => {
     const [r, g, b] = parseHex(hex).map((c) => c / 255) as [number, number, number];
     const max = Math.max(r, g, b);
@@ -322,7 +321,7 @@ describe('midnight and gold (0.101)', () => {
 
   it.each(['light', 'dark'] as const)('keeps %s warning, accent and focus apart in hue', (mode) => {
     const t = TOKENS[mode];
-    // A warning must not read as a gold highlight, nor the focus ring as a selection.
+    // A warning must not read as a rust highlight, nor the focus ring as a selection.
     expect(apart(t.warning, t.accent)).toBeGreaterThanOrEqual(12);
     expect(apart(t.focus, t.accent)).toBeGreaterThanOrEqual(90);
   });

@@ -20,7 +20,7 @@ export interface AspectTableProps {
   readonly className?: string;
 }
 
-const TH = 'px-3 py-2 text-left font-medium text-xs uppercase tracking-wide as-text-muted';
+const TH = 'px-3 py-2 text-left font-medium as-label';
 const TD = 'px-3 py-2 whitespace-nowrap tabular-nums';
 
 function MotionCell({ hit, t }: { hit: AspectHit; t: Translator['t'] }): JSX.Element {
@@ -91,12 +91,12 @@ export function AspectTable({ chart, maxOrb, className }: AspectTableProps): JSX
                     <BodyGlyph body={hit.bodyA} tinted />
                     <AspectGlyph aspect={hit.aspect} className="mx-1" style={{ color: colour }} />
                     <BodyGlyph body={hit.bodyB} tinted />
-                    <span className="ml-2 as-text-muted">
-                      {nameA} {aspectName} {nameB}
+                    <span className="ml-2 as-name">
+                      {nameA} <span className="as-conn">{aspectName}</span> {nameB}
                     </span>
                   </span>
                 </th>
-                <td className={TD}>{formatAngle(hit.orb, 'minute')}</td>
+                <td className={`${TD} as-deg`}>{formatAngle(hit.orb, 'minute')}</td>
                 <td className={TD}><MotionCell hit={hit} t={t} /></td>
                 <td className={TD}>
                   <span className="inline-flex items-center gap-2">

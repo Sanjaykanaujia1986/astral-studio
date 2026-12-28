@@ -15,7 +15,7 @@ import {
   type NatalChart,
 } from '@astro/engine';
 import { ChartWheel } from '../src/chart-wheel/ChartWheel.js';
-import { DARK_THEME, PRINT_THEME } from '../src/chart-wheel/theme.js';
+import { DARK_THEME, LIGHT_THEME, PRINT_THEME } from '../src/chart-wheel/theme.js';
 
 let provider: SwissEphWasmProvider;
 let chart: NatalChart;
@@ -54,7 +54,7 @@ describe('output is portable, not browser-only', () => {
 
   it('paints an explicit background rather than relying on the host page', () => {
     const svg = render(<ChartWheel chart={chart} />);
-    expect(svg).toMatch(/<rect[^>]+fill="#ffffff"/);
+    expect(svg).toMatch(new RegExp(`<rect[^>]+fill="${LIGHT_THEME.surface}"`));
   });
 
   it('carries an xmlns, so the markup stands alone as a .svg file', () => {
@@ -156,13 +156,15 @@ describe('theming', () => {
     expect(dark).not.toContain('fill="#ffffff"');
   });
 
-  it('draws each planet in its own colour', () => {
-    const svg = render(<ChartWheel chart={chart} theme={DARK_THEME} />);
+  it('draws each planet in the colour its theme gives it', () => {
+    // The almanac themes (0.104) draw every planet in ink, so the per-planet
+    // slots are proven with a theme that tells them apart.
+    const theme = { planets: { ...DARK_THEME.planets, sun: '#aa3300', moon: '#0033aa' } };
+    const svg = render(<ChartWheel chart={chart} theme={theme} />);
     const strokeOf = (name: string) => svg.match(new RegExp(`data-glyph="${name}"[^>]*stroke="([^"]+)"`))?.[1];
-    expect(strokeOf('sun')).toBe(DARK_THEME.planets.sun);
-    expect(strokeOf('moon')).toBe(DARK_THEME.planets.moon);
+    expect(strokeOf('sun')).toBe('#aa3300');
+    expect(strokeOf('moon')).toBe('#0033aa');
     expect(strokeOf('saturn')).toBe(DARK_THEME.planets.saturn);
-    expect(strokeOf('sun')).not.toBe(strokeOf('moon'));
   });
 
   it('marks the centre with the Earth, the point a geocentric chart is seen from', () => {
@@ -182,7 +184,7 @@ describe('theming', () => {
   it('accepts a partial theme, filling the rest from the default', () => {
     const svg = render(<ChartWheel chart={chart} theme={{ ink: '#123456' }} />);
     expect(svg).toContain('#123456');
-    expect(svg).toContain('#ffffff'); // default surface retained
+    expect(svg).toContain(LIGHT_THEME.surface); // default surface retained
   });
 });
 

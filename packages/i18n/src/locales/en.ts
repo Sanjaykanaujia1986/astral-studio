@@ -2934,6 +2934,7 @@ export const en = {
   'returns.beforeBirth': 'Progressions and directions count forward from birth: choose a date after it.',
   'error.frameUnsupported': 'That body cannot be shown in that frame (heliocentric or barycentric).',
   'error.bodyOutsideFiles': 'Chiron and the asteroids can be calculated only from 1800 to 2399, the span of the bundled data files. Choose dates inside it, or leave them out.',
+  'table.inSign': 'in {sign}',
   'body.earth': 'Earth',
   // Cycles desk (0.100)
 } as const;

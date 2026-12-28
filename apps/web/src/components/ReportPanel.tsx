@@ -19,7 +19,7 @@ import type { NatalChart } from '@astro/engine';
 import { interpretChart, catalogueFor } from '@astro/interpretation';
 import { useTranslator } from '@astro/i18n';
 import {
-  ReportDocument, ALL_REPORT_SECTIONS, paperSpec, PRINT_THEME,
+  ReportDocument, ALL_REPORT_SECTIONS, paperSpec, PRINT_THEME, PAPER_THEME,
   type Orientation, type PaperSize, type ReportSections, type VedicLayoutStyle,
 } from '@astro/ui';
 import { useSettings } from '../lib/settings.js';
@@ -294,7 +294,7 @@ export function ReportPanel({ chart }: ReportPanelProps): JSX.Element {
                   sections={kundliSections}
                   style={vedicStyle}
                   sex={sex}
-                  {...(settings.theme === 'print' ? { theme: PRINT_THEME } : {})}
+                  theme={settings.theme === 'print' ? PRINT_THEME : PAPER_THEME}
                   attribution={attribution}
                   generatedIso={generatedIso}
                 />
@@ -305,7 +305,7 @@ export function ReportPanel({ chart }: ReportPanelProps): JSX.Element {
                 sections={vedicSections}
                 style={vedicStyle}
                 precision={settings.precision}
-                {...(settings.theme === 'print' ? { theme: PRINT_THEME } : {})}
+                theme={settings.theme === 'print' ? PRINT_THEME : PAPER_THEME}
                 attribution={attribution}
                 generatedIso={generatedIso}
               />
@@ -326,7 +326,7 @@ export function ReportPanel({ chart }: ReportPanelProps): JSX.Element {
           sections={sections}
           precision={settings.precision}
           glyphStyle={settings.glyphStyle}
-          {...(settings.theme === 'print' ? { theme: PRINT_THEME } : {})}
+          theme={settings.theme === 'print' ? PRINT_THEME : PAPER_THEME}
           attribution={attribution}
           generatedIso={generatedIso}
         />

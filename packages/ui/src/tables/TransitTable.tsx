@@ -23,7 +23,7 @@ export interface TransitTableProps {
   readonly speedPer?: 'day' | 'year';
 }
 
-const TH = 'px-3 py-2 text-left font-medium text-xs uppercase tracking-wide as-text-muted';
+const TH = 'px-3 py-2 text-left font-medium as-label';
 const TD = 'px-3 py-2 whitespace-nowrap';
 
 const ANGLE_KEYS = new Set(['asc', 'mc', 'dsc', 'ic']);

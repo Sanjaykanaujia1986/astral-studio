@@ -1,17 +1,19 @@
 /**
  * Astral Studio design tokens.
  *
- * Midnight and gold (0.101): a deep indigo night with a warm gold accent, and
- * an ivory day mode with bronze. The neon violet of 0.4x read as a generic
- * "AI product" purple and fought the planet colours; gold is the classical
- * colour of the chart and of the market, and it leaves the violet end of the
- * spectrum to Neptune.
+ * Almanac (0.104): ivory paper and warm black ink, with one rust red kept
+ * for the marks that matter: the primary action, retrograde, the hard
+ * aspects and the selection. Dark mode is the same page in charcoal with
+ * ivory ink, not a night sky. It replaces the midnight and gold of 0.101.
+ *
+ * Glyphs are ink, as in a printed ephemeris. The element and planet tokens
+ * stay, so a colour can come back per glyph, but they all hold the ink now.
  *
  * Three roles are kept apart on purpose so no two states look alike:
- *   - accent (gold): the primary action, the selected item, emphasis;
- *   - focus (periwinkle): the keyboard focus ring only;
- *   - warning (orange): status, never gold, so a warning cannot be mistaken
- *     for a highlight.
+ *   - accent (rust): the primary action, the selected item, emphasis;
+ *   - focus (blue): the keyboard focus ring only;
+ *   - warning (ochre) and danger (crimson): status, held well away from the
+ *     rust in hue so a warning cannot be mistaken for a highlight.
  *
  * ## Why these are literal values in TypeScript
  *
@@ -55,7 +57,7 @@ export interface ColorTokens {
    * the decorative hairline and is deliberately exempt.
    */
   readonly borderStrong: string;
-  /** Gold. Used for emphasis, selection and the primary action, never as body text. */
+  /** Rust. Used for emphasis, selection and the primary action, never as body text. */
   readonly accent: string;
   /** Accent on a surface, darkened enough to read as text. */
   readonly accentInk: string;
@@ -91,10 +93,9 @@ export interface ColorTokens {
   readonly elAir: string;
   readonly elWater: string;
   /**
-   * One colour per planet for the planet glyphs (`as-pl-*`), the classical
-   * astronomical-chart palette: Sun orange, Moon blue, Mercury purple, Venus
-   * olive-gold, Mars red, Jupiter coral, Saturn amber, Uranus cyan, Neptune
-   * violet, Pluto crimson, Earth green. `plPoint` is for the nodes, Chiron
+   * One colour per planet for the planet glyphs (`as-pl-*`). Since 0.104
+   * every one holds the ink; the slots stay so a palette can come back
+   * without touching the glyph code. `plPoint` is for the nodes, Chiron
    * and Lilith.
    * Held to 3:1 on every ground, like the element colours.
    */
@@ -113,97 +114,93 @@ export interface ColorTokens {
 }
 
 /**
- * Light theme — warm ivory ground, navy ink, bronze accent.
+ * Light theme: ivory paper, warm black ink, rust accent.
  *
- * Tinted rather than pure white on purpose: a chart wheel printed on pure
- * white has no visual containment, and long tables of degrees are easier on
- * an off-white. The navy rail and the gold keep the two modes one product.
+ * Cards are a shade darker than the page, as a printed panel is, and carry
+ * no shadow. Values measured before they were written (theme.test.ts).
  */
 export const LIGHT_TOKENS: ColorTokens = {
-  canvas: '#f6f3ec',
-  surface: '#fffdf8',
-  raised: '#ffffff',
-  ink: '#131834',
-  inkMuted: '#545a74',
+  canvas: '#faf7f1',
+  surface: '#f4f0e7',
+  raised: '#fdfbf6',
+  ink: '#1c1a16',
+  inkMuted: '#625c52',
   onAccent: '#ffffff',
-  border: '#e3ddcf',
-  borderStrong: '#878170',
-  accent: '#8a5f0c',
-  accentInk: '#765005',
-  brand: '#0b0f24',
-  onBrand: '#eef0fa',
-  accentOnBrand: '#f0cb80',
-  danger: '#b3261e',
-  dangerInk: '#8c1d17',
-  warning: '#a3440b',
-  warningInk: '#843508',
-  success: '#1c6b45',
-  successInk: '#145235',
-  focus: '#3d4fd1',
-  elFire: '#c2381f',
-  elEarth: '#1f7a4d',
-  elAir: '#9a6a0e',
-  elWater: '#1d6fa5',
-  plSun: '#c2530f',
-  plMoon: '#2463a8',
-  plMercury: '#9a2fb0',
-  plVenus: '#7d7110',
-  plMars: '#c22a20',
-  plJupiter: '#c0453e',
-  plSaturn: '#a35f00',
-  plUranus: '#0b7a93',
-  plNeptune: '#5b3fd6',
-  plPluto: '#b02a55',
-  plPoint: '#545a74',
-  plEarth: '#2e8540',
+  border: '#e2dbcd',
+  borderStrong: '#8a8274',
+  accent: '#a4553c',
+  accentInk: '#934630',
+  brand: '#f4f0e7',
+  onBrand: '#1c1a16',
+  accentOnBrand: '#934630',
+  danger: '#a3123a',
+  dangerInk: '#8a0f31',
+  warning: '#8a6100',
+  warningInk: '#6e4d00',
+  success: '#2f6b3f',
+  successInk: '#245533',
+  focus: '#2f4fc4',
+  elFire: '#1c1a16',
+  elEarth: '#1c1a16',
+  elAir: '#1c1a16',
+  elWater: '#1c1a16',
+  plSun: '#1c1a16',
+  plMoon: '#1c1a16',
+  plMercury: '#1c1a16',
+  plVenus: '#1c1a16',
+  plMars: '#1c1a16',
+  plJupiter: '#1c1a16',
+  plSaturn: '#1c1a16',
+  plUranus: '#1c1a16',
+  plNeptune: '#1c1a16',
+  plPluto: '#1c1a16',
+  plPoint: '#1c1a16',
+  plEarth: '#1c1a16',
 };
 
 /**
- * Dark theme — midnight indigo ground. The primary mode: the references
- * this was designed against are all night skies.
+ * Dark theme: the same page in charcoal, ivory ink, a lighter rust.
  *
- * Not a mechanical inversion. The gold has to lighten considerably to read
- * as text, which is why `accentInk` exists and differs from `accent`,
- * and the status colours need their own dark-ground values; swapping the
- * light ones would put several below 4.5:1.
+ * Not a mechanical inversion: the rust lightens to read as text, and the
+ * status colours have their own dark-ground values.
  */
 export const DARK_TOKENS: ColorTokens = {
-  canvas: '#070915',
-  surface: '#0f1327',
-  raised: '#181e38',
-  ink: '#eef0fa',
-  inkMuted: '#a7aecb',
-  onAccent: '#1a1204',
-  border: '#252b48',
-  borderStrong: '#69719a',
-  accent: '#e8b85a',
-  accentInk: '#f0cb80',
-  brand: '#05070f',
-  onBrand: '#eef0fa',
-  accentOnBrand: '#f0cb80',
-  danger: '#ff8f8a',
-  dangerInk: '#ffaba6',
-  warning: '#ff9f66',
-  warningInk: '#ffbb92',
-  success: '#6fe0a8',
-  successInk: '#93ebc0',
+  canvas: '#151411',
+  surface: '#1d1b17',
+  raised: '#26241f',
+  ink: '#ede7db',
+  inkMuted: '#aaa294',
+  onAccent: '#1d1009',
+  border: '#312e28',
+  borderStrong: '#7a7364',
+  accent: '#d98a6c',
+  accentInk: '#e8a68b',
+  brand: '#1d1b17',
+  onBrand: '#ede7db',
+  accentOnBrand: '#e8a68b',
+  danger: '#f08aa3',
+  dangerInk: '#f6a9bb',
+  warning: '#d9b25a',
+  warningInk: '#e6c67e',
+  success: '#80cf98',
+  successInk: '#9edcb0',
   focus: '#9aa8ff',
-  elFire: '#f0785f',
-  elEarth: '#4cb583',
-  elAir: '#e0b44a',
-  elWater: '#5aa9dd',
-  plSun: '#f7853a',
-  plMoon: '#5ea8f0',
-  plMercury: '#d062e6',
-  plVenus: '#d9c94a',
-  plMars: '#ef5a4c',
-  plJupiter: '#f2817a',
-  plSaturn: '#eba13c',
-  plUranus: '#36c3df',
-  plNeptune: '#957cff',
-  plPluto: '#e2557f',
-  plPoint: '#a7aecb',
-  plEarth: '#5cc46a',
+  elFire: '#ede7db',
+  elEarth: '#ede7db',
+  elAir: '#ede7db',
+  elWater: '#ede7db',
+  plSun: '#ede7db',
+  plMoon: '#ede7db',
+  plMercury: '#ede7db',
+  plVenus: '#ede7db',
+  plMars: '#ede7db',
+  plJupiter: '#ede7db',
+  plSaturn: '#ede7db',
+  plUranus: '#ede7db',
+  plNeptune: '#ede7db',
+  plPluto: '#ede7db',
+  plPoint: '#ede7db',
+  plEarth: '#ede7db',
 };
 
 /** Spacing scale, in rem. A 4px base at the default root size. */
@@ -234,11 +231,12 @@ export const RADIUS = {
  * astrological-symbol fallback chain the chart wheel already relies on.
  */
 export const FONTS = {
-  // 'Astro Sans' / 'Astro Serif' are the bundled Noto faces (apps/web/src/fonts.css):
-  // one family per role covering Latin with IAST, Devanagari and Gujarati.
+  // Bundled in apps/web/src/fonts.css. 'Astro Sans' is Noto; 'Astro Serif' is
+  // Source Serif 4 for Latin and IAST with Noto Serif for Devanagari and
+  // Gujarati; 'Astro Mono' is IBM Plex Mono, for degrees and small labels.
   sans: "'Astro Sans', 'Noto Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif",
   serif: "'Astro Serif', 'Noto Serif', Georgia, 'Times New Roman', serif",
-  numeric: "ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, monospace",
+  numeric: "'Astro Mono', 'IBM Plex Mono', ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, monospace",
 } as const;
 
 export const TOKENS: Readonly<Record<ThemeMode, ColorTokens>> = {
@@ -259,7 +257,8 @@ export const TOKENS: Readonly<Record<ThemeMode, ColorTokens>> = {
  * So the stylesheet reads it from `--as-rail-opacity` and the test composites
  * with the same number. One value, or the two drift again.
  */
-export const RAIL_OPACITY = 0.88;
+// 1 since 0.104: the rail is paper like the page, with nothing behind it to show through.
+export const RAIL_OPACITY = 1;
 
 /** `base` laid over `behind` at `alpha`, the way CSS composites in sRGB. */
 export function compositeOver(base: string, behind: string, alpha: number): string {
@@ -362,6 +361,22 @@ export function themeCss(): string {
     '.as-pl-pluto { color: var(--as-pl-pluto); }',
     '.as-pl-point { color: var(--as-pl-point); }',
     '.as-pl-earth { color: var(--as-pl-earth); }',
+    /*
+     * The almanac type roles (0.104). A small spaced mono label over each
+     * list, names in the serif, the connecting word ("in", "square") in
+     * muted italic, and degrees in the mono.
+     */
+    '.as-label {',
+    '  font-family: var(--as-font-numeric);',
+    '  font-size: 0.6875rem;',
+    '  font-weight: 500;',
+    '  letter-spacing: 0.14em;',
+    '  text-transform: uppercase;',
+    '  color: var(--as-ink-muted);',
+    '}',
+    '.as-name { font-family: var(--as-font-serif); }',
+    '.as-conn { font-family: var(--as-font-serif); font-style: italic; color: var(--as-ink-muted); }',
+    '.as-deg { font-family: var(--as-font-numeric); font-variant-numeric: tabular-nums; }',
     '.as-border-strong { border-color: var(--as-border-strong); }',
     '.as-border-hair { border-color: var(--as-border); }',
     '.as-surface-solid { background-color: var(--as-raised); }',
@@ -398,7 +413,7 @@ export function themeCss(): string {
      * box on the night sky, and `dark:text-amber-400` followed the device, not
      * the theme the reader picked. These follow the tokens in both modes.
      */
-    // The solid action: gold fill, dark ink (bronze with white in light mode).
+    // The solid action: rust fill, white ink (dark ink on the lighter rust in dark mode).
     '.as-solid {',
     '  background-color: var(--as-accent);',
     '  color: var(--as-on-accent);',
@@ -408,7 +423,7 @@ export function themeCss(): string {
     '  background-color: color-mix(in srgb, var(--as-accent) 88%, var(--as-ink));',
     '}',
     '.as-solid:disabled { opacity: 0.5; cursor: not-allowed; }',
-    // The chosen option of a segmented control: tinted, with a gold edge, so
+    // The chosen option of a segmented control: tinted, with a rust edge, so
     // it is told apart by more than colour.
     '.as-selected {',
     '  background-color: color-mix(in srgb, var(--as-accent) 20%, transparent);',

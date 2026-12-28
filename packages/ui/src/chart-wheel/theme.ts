@@ -45,86 +45,56 @@ export interface ChartTheme {
   readonly signTintOpacity: number;
 }
 
-export const LIGHT_THEME: ChartTheme = {
-  surface: '#ffffff',
-  ink: '#131834',
-  // Darkened from #8b8299, which measured 3.65:1 on this theme's white
-  // surface and 2.61:1 on `faint`, the lagna wash — the sign labels of a
-  // Vedic chart are drawn in it, so they were the least readable thing on
-  // the figure. Chosen by search for the first value clearing 4.5:1 on both.
-  muted: '#545a74',
-  faint: '#e3ddcf',
-  elements: {
-    fire: '#d1442f',
-    earth: '#1f7a4d',
-    air: '#b07d18',
-    water: '#1d6fa5',
-  },
-  aspects: {
-    hard: '#c2410c',
-    soft: '#1d4ed8',
-    neutral: '#6b7280',
-    minor: '#a8adb8',
-  },
-  planets: {
-    sun: '#c2530f',
-    moon: '#2463a8',
-    mercury: '#9a2fb0',
-    venus: '#7d7110',
-    mars: '#c22a20',
-    jupiter: '#c0453e',
-    saturn: '#a35f00',
-    uranus: '#0b7a93',
-    neptune: '#5b3fd6',
-    pluto: '#b02a55',
-    point: '#545a74',
-    earth: '#2e8540',
-  },
-  signTintOpacity: 0.13,
-};
+const PLANETS_LIGHT: ChartTheme['planets'] = {
+    sun: '#1c1a16', moon: '#1c1a16', mercury: '#1c1a16', venus: '#1c1a16', mars: '#1c1a16', jupiter: '#1c1a16',
+    saturn: '#1c1a16', uranus: '#1c1a16', neptune: '#1c1a16', pluto: '#1c1a16', point: '#1c1a16', earth: '#1c1a16',
+  };
+const PLANETS_DARK: ChartTheme['planets'] = {
+    sun: '#ede7db', moon: '#ede7db', mercury: '#ede7db', venus: '#ede7db', mars: '#ede7db', jupiter: '#ede7db',
+    saturn: '#ede7db', uranus: '#ede7db', neptune: '#ede7db', pluto: '#ede7db', point: '#ede7db', earth: '#ede7db',
+  };
 
 /*
- * Violet-grounded, to match the app's own dark palette.
- *
- * The earlier values were a blue-grey that predated the cosmic direction, so
- * the wheel painted a slate panel onto a violet page and read as a pasted
- * screenshot rather than part of the product. The element and aspect hues are
- * unchanged — they carry meaning, and re-tinting them towards the brand would
- * make fire and air harder to tell apart to serve a background.
+ * Almanac (0.104): an engraved plate. Ink rings and glyphs on the card's
+ * ivory, no element tint, and two inks for the aspects: rust for the hard
+ * ones, a warm grey for the soft, so the distinction a reader scans for is
+ * still there without a rainbow. Matches the app tokens (theme/tokens.ts).
  */
-export const DARK_THEME: ChartTheme = {
-  surface: '#0f1327',
-  ink: '#eef0fa',
-  muted: '#a7aecb',
-  faint: '#2c3354',
-  elements: {
-    fire: '#f0785f',
-    earth: '#4cb583',
-    air: '#e0b44a',
-    water: '#5aa9dd',
-  },
+export const LIGHT_THEME: ChartTheme = {
+  surface: '#f4f0e7',
+  ink: '#1c1a16',
+  muted: '#625c52',
+  faint: '#e2dbcd',
+  elements: { fire: '#1c1a16', earth: '#1c1a16', air: '#1c1a16', water: '#1c1a16' },
   aspects: {
-    hard: '#f08a5d',
-    soft: '#7aa5f0',
-    neutral: '#9ca3af',
-    minor: '#6b7280',
+    hard: '#a4553c',
+    soft: '#7d7668',
+    neutral: '#1c1a16',
+    minor: '#b9b1a2',
   },
-  planets: {
-    sun: '#f7853a',
-    moon: '#5ea8f0',
-    mercury: '#d062e6',
-    venus: '#d9c94a',
-    mars: '#ef5a4c',
-    jupiter: '#f2817a',
-    saturn: '#eba13c',
-    uranus: '#36c3df',
-    neptune: '#957cff',
-    pluto: '#e2557f',
-    point: '#a7aecb',
-    earth: '#5cc46a',
-  },
-  signTintOpacity: 0.18,
+  planets: PLANETS_LIGHT,
+  signTintOpacity: 0,
 };
+
+/* The same plate in charcoal, matching the dark tokens. */
+export const DARK_THEME: ChartTheme = {
+  surface: '#1d1b17',
+  ink: '#ede7db',
+  muted: '#aaa294',
+  faint: '#3a362f',
+  elements: { fire: '#ede7db', earth: '#ede7db', air: '#ede7db', water: '#ede7db' },
+  aspects: {
+    hard: '#d98a6c',
+    soft: '#9c9484',
+    neutral: '#ede7db',
+    minor: '#5e584c',
+  },
+  planets: PLANETS_DARK,
+  signTintOpacity: 0,
+};
+
+/* The light plate on white, for reports: an ivory square on a white sheet reads as a stain. */
+export const PAPER_THEME: ChartTheme = { ...LIGHT_THEME, surface: '#ffffff' };
 
 /** Pure black on white, for laser printing and fax-grade reproduction. */
 export const PRINT_THEME: ChartTheme = {

@@ -11,8 +11,9 @@ import type { JSX } from 'react';
 import type { InstantChart, PlacedBody } from '@astro/engine';
 import { useTranslator } from '@astro/i18n';
 import { BodyGlyph } from '../glyphs/Glyph.js';
-import { SignPosition } from './SignPosition.js';
 import {
+  formatLongitude,
+  splitForDisplay,
   formatSignedDegrees,
   formatSpeed,
   type DegreePrecision,
@@ -25,19 +26,35 @@ export interface PlanetTableProps {
   readonly className?: string;
 }
 
-const TH = 'px-3 py-2 text-left font-medium text-xs uppercase tracking-wide as-text-muted';
+const TH = 'px-3 py-2 text-left font-medium as-label';
 const TD = 'px-3 py-2 whitespace-nowrap tabular-nums';
 
-function BodyCell({ placed, label }: { placed: PlacedBody; label: string }): JSX.Element {
+/*
+ * "Sun in Capricorn", the almanac way (0.104): the name in the serif, the
+ * connective in muted italic. The locale places the sign ("in {sign}",
+ * "{sign} में"), so the string is split around it rather than assumed to lead.
+ */
+function BodyCell(
+  { placed, label, sign, inSign }: { placed: PlacedBody; label: string; sign: string; inSign: string },
+): JSX.Element {
+  const [before = '', after = ''] = inSign.split(SIGN_SLOT);
   return (
-    <th scope="row" className={`${TD} text-left font-medium`}>
+    <th scope="row" className={`${TD} text-left font-normal`}>
       <span className="inline-flex items-center gap-2">
         <BodyGlyph body={placed.position.body} size="1.3em" tinted />
-        <span>{label}</span>
+        <span className="as-name">
+          {label}{' '}
+          {before ? <span className="as-conn">{before}</span> : null}
+          {sign}
+          {after ? <span className="as-conn">{after}</span> : null}
+        </span>
       </span>
     </th>
   );
 }
+
+/** Stands in for the sign while the locale's "in {sign}" is split. */
+const SIGN_SLOT = '\u0000';
 
 export function PlanetTable({
   chart,
@@ -48,6 +65,7 @@ export function PlanetTable({
   const { t, n } = useTranslator();
   const detailed = density === 'detailed';
   const hasHouses = chart.houses !== undefined;
+  const inSign = t('table.inSign', { sign: SIGN_SLOT });
 
   return (
     <div className={`overflow-x-auto ${className ?? ''}`}>
@@ -67,11 +85,14 @@ export function PlanetTable({
         <tbody>
           {chart.bodies.map((placed) => {
             const p = placed.position;
+            // One split for both cells, so the sign named can never disagree
+            // with the degrees printed (the truncation SignPosition uses).
+            const { sign } = splitForDisplay(p.longitude, precision);
             return (
               <tr key={p.body} className="border-b as-border-hair last:border-0">
-                <BodyCell placed={placed} label={t(`body.${p.body}`)} />
-                <td className={TD}>
-                  <SignPosition longitude={p.longitude} precision={precision} label={t(`sign.${placed.sign.sign}`)} />
+                <BodyCell placed={placed} label={t(`body.${p.body}`)} sign={t(`sign.${sign}`)} inSign={inSign} />
+                <td className={`${TD} as-deg`}>
+                  {formatLongitude(p.longitude, { precision, signLabel: '' }).trimEnd()}
                 </td>
                 {hasHouses ? (
                   <td className={`${TD} as-text-muted`}>
@@ -82,7 +103,7 @@ export function PlanetTable({
                   {p.stationary ? (
                     <span className="as-text-warning">{t('motion.stationary')}</span>
                   ) : p.retrograde ? (
-                    <span className="as-text-danger">℞ {t('motion.retrograde')}</span>
+                    <span className="as-text-accent">℞ {t('motion.retrograde')}</span>
                   ) : (
                     <span className="as-text-muted">{t('motion.direct')}</span>
                   )}

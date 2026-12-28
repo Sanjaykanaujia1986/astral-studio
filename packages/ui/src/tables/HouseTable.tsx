@@ -19,7 +19,7 @@ export interface HouseTableProps {
   readonly className?: string;
 }
 
-const TH = 'px-3 py-2 text-left font-medium text-xs uppercase tracking-wide as-text-muted';
+const TH = 'px-3 py-2 text-left font-medium as-label';
 const TD = 'px-3 py-2 whitespace-nowrap tabular-nums';
 
 /** Message keys for the four cardinal cusps. */
@@ -77,7 +77,7 @@ export function HouseTable({
                   <SignPosition longitude={cusp} precision={precision} label={t(`sign.${signPosition(cusp).sign}`)} />
                 </td>
                 {showSpan ? (
-                  <td className={`${TD} as-text-muted`}>{formatAngle(span, 'minute')}</td>
+                  <td className={`${TD} as-text-muted as-deg`}>{formatAngle(span, 'minute')}</td>
                 ) : null}
               </tr>
             );

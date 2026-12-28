@@ -15,7 +15,7 @@ export {
   type Glyph,
 } from './chart-wheel/glyphs.js';
 export {
-  ASPECT_CLASSES, resolveTheme, planetColourKey, LIGHT_THEME, DARK_THEME, PRINT_THEME,
+  ASPECT_CLASSES, resolveTheme, planetColourKey, LIGHT_THEME, DARK_THEME, PRINT_THEME, PAPER_THEME,
   type AspectClass, type ChartTheme, type PlanetColourKey,
 } from './chart-wheel/theme.js';
 export { PlanetTable, type PlanetTableProps } from './tables/PlanetTable.js';

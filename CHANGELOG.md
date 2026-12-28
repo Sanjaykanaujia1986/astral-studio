@@ -2,6 +2,15 @@
 
 Newest first.
 
+## 0.104.0 — 2026-12-28
+A new look: an almanac on ivory paper in place of the night sky.
+- NEW: **Ivory paper, warm black ink, one rust red.** The rust marks the main button, the selection, retrograde and the hard aspects, and nothing else. Status colours were moved away from it: warnings are ochre, errors crimson.
+- NEW: **Dark mode is the same page in charcoal** with ivory ink. The starfield, nebulas, frosted glass, glows and gold gradient text are gone.
+- NEW: **Type:** Source Serif 4 for titles and names (Noto Serif stays for Hindi and Gujarati), IBM Plex Mono for degrees and the small spaced labels over each list. Both are bundled, so the app still works offline.
+- NEW: **The wheel is drawn like an engraved plate:** ink rings and glyphs, no coloured sign wedges, hard aspects in rust and soft ones in grey. Table glyphs are ink too.
+- NEW: **Planet, house and aspect lists read like an almanac:** "Sun *in* Capricorn" with the degrees in mono beside it, and "Sun *square* Moon". In Hindi and Gujarati the sign comes before the word for "in".
+- The skin test now fails if blur, glow or gradient washes come back.
+
 ## 0.103.0 — 2026-12-25
 Every page was checked against more than a thousand random births, settings and inputs, and every API route against some 9,000 random requests. Everything that broke is fixed. There is also a test of whether the signals predict share prices.
 - NEW: **Market prediction test.** It checks whether each of the Signal study's eleven signals predicts share prices across the whole market. Each signal learns its direction before a split date and is scored only after it. The null shifts the signal's calendar by the same random amount for every share, so the market moving together is not counted as many results. Holm and Benjamini–Hochberg correct across the eleven signals. It runs on synthetic markets with every test, and on real NSE history (NIFTY 50 to NIFTY 500 plus the indices) when asked. The downloaded prices stay outside the repository. On 24 Dec 2026 no signal survived, on NIFTY 50 or on 363 NIFTY 500 shares from 2000 to 2026.

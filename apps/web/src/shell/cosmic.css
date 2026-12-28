@@ -1,241 +1,54 @@
 /*
- * The cosmic layer.
+ * The skin: almanac (0.104).
  *
- * Kept in its own file rather than appended to shell.css because it is a
- * skin: shell.css is the structure (grid, rail, bottom bar) and would be the
- * same under any palette, while everything here exists to make the product
- * look like a night sky. Separating them means the next direction change
- * touches one file.
+ * shell.css is the structure (grid, rail, bottom bar) and would be the same
+ * under any palette; this file is the look. Kept apart so the next direction
+ * change touches one file. (The name is left over from the night-sky skin of
+ * 0.4x-0.103, which this replaces: no stars, nebulas, glass or glow.)
  *
- * Three constraints shaped how this is built:
- *
- * 1. NO IMAGES, NO EXTERNAL FONTS. The app is verified to make zero
- *    external requests and to work offline, and the production smoke test
- *    checks it. A background JPEG or a Google Fonts link would break both;
- *    the type (fonts.css) is bundled and served from the app itself. Every star
- *    below is a radial-gradient and every nebula a blurred one.
- *
- * 2. NO MOTION WITHOUT CONSENT. Everything that moves sits behind
- *    `prefers-reduced-motion: no-preference`, so a reader who has asked for
- *    stillness gets a static sky rather than a slow one.
- *
- * 3. DECORATION STAYS BEHIND CONTENT. The layers are fixed, z-index 0 and
- *    `pointer-events: none`. A starfield that swallows a click is a bug.
+ * Ivory paper, warm black ink, hairline rules, and one rust red for the
+ * marks that matter. NO IMAGES, NO EXTERNAL FONTS: the app makes zero
+ * external requests and works offline; the type is bundled (fonts.css).
  */
 
-/*
- * The nebula hues are decoration, not tokens: nothing is read against them,
- * so they are kept here with the sky rather than in the measured palette.
- * Indigo above, a faint gold ember below (0.101).
- */
-:root {
-  --as-nebula-a: #4a3fc4;
-  --as-nebula-b: #c8913a;
-}
-
-.as-sky {
-  position: fixed;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-  overflow: hidden;
-}
-
-/*
- * Stars as three repeating gradient layers at different sizes.
- *
- * Generated rather than listed: 200 hand-written coordinates would be
- * unreadable and unmaintainable. Each layer tiles on its own grid, so the
- * repeats do not line up into a visible lattice.
- */
-.as-sky::before {
-  content: '';
-  position: absolute;
-  inset: -10%;
-  background-image:
-    radial-gradient(1.4px 1.4px at 20% 30%, var(--as-ink) 50%, transparent 55%),
-    radial-gradient(1.1px 1.1px at 70% 12%, var(--as-ink) 50%, transparent 55%),
-    radial-gradient(1.6px 1.6px at 45% 72%, var(--as-ink) 50%, transparent 55%),
-    radial-gradient(1px 1px at 88% 55%, var(--as-ink) 50%, transparent 55%),
-    radial-gradient(1.2px 1.2px at 12% 85%, var(--as-ink) 50%, transparent 55%);
-  background-size: 180px 180px, 260px 260px, 320px 320px, 140px 140px, 400px 400px;
-  opacity: 0.55;
-}
-
-/* A sparser, brighter layer, so the field has depth rather than one density. */
-.as-sky::after {
-  content: '';
-  position: absolute;
-  inset: -10%;
-  background-image:
-    radial-gradient(2px 2px at 35% 18%, var(--as-ink) 45%, transparent 52%),
-    radial-gradient(2.4px 2.4px at 78% 68%, var(--as-accent-ink) 40%, transparent 50%);
-  background-size: 520px 520px, 700px 700px;
-  opacity: 0.5;
-}
-
-/* Nebulae: large, heavily blurred violet washes. */
-.as-nebula {
-  position: absolute;
-  border-radius: 50%;
-  filter: blur(80px);
-  opacity: 0.5;
-}
-.as-nebula-a {
-  width: 46vw;
-  height: 46vw;
-  top: -12vw;
-  right: -8vw;
-  background: radial-gradient(circle, var(--as-nebula-a) 0%, transparent 70%);
-}
-.as-nebula-b {
-  width: 38vw;
-  height: 38vw;
-  bottom: -14vw;
-  left: -10vw;
-  background: radial-gradient(circle, var(--as-nebula-b) 0%, transparent 70%);
-  opacity: 0.16;
-}
-
-/*
- * Drift, for readers who have not asked for stillness.
- *
- * `transform` only. Animating `background-position` or `top` would relayout
- * or repaint the whole viewport every frame, on every page, forever.
- */
-@media (prefers-reduced-motion: no-preference) {
-  .as-sky::before {
-    animation: as-drift 240s linear infinite;
-  }
-  .as-sky::after {
-    animation: as-drift 400s linear infinite reverse;
-  }
-  .as-nebula-a {
-    animation: as-breathe 26s ease-in-out infinite;
-  }
-  .as-nebula-b {
-    animation: as-breathe 34s ease-in-out infinite reverse;
-  }
-}
-
-@keyframes as-drift {
-  from { transform: translate3d(0, 0, 0); }
-  to { transform: translate3d(-400px, -260px, 0); }
-}
-
-@keyframes as-breathe {
-  0%, 100% { transform: scale(1) translate3d(0, 0, 0); }
-  50% { transform: scale(1.12) translate3d(2vw, 1vw, 0); }
-}
-
-/*
- * The light mode is a day sky.
- *
- * Stars on lavender read as dust on a screen rather than as a night sky, so
- * the field is dropped and only the faintest wash of nebula remains.
- */
-:root[data-theme='light'] .as-sky {
-  opacity: 0.3;
-}
-:root[data-theme='light'] .as-sky::before,
-:root[data-theme='light'] .as-sky::after {
-  display: none;
-}
-
-/* The shell rides above the sky. */
 .as-shell {
   position: relative;
-  z-index: 1;
   background: transparent;
 }
 
 html,
 body {
-  background:
-    radial-gradient(130% 90% at 50% -10%, var(--as-raised) 0%, transparent 55%),
-    var(--as-canvas);
-  background-attachment: fixed;
+  background: var(--as-canvas);
 }
 
 /* ---------------------------------------------------------------- surfaces */
 
-/*
- * Cards become glass: translucent over the sky rather than opaque panels cut
- * out of it. `color-mix` keeps the tint tied to the token instead of a second
- * hard-coded colour that would drift away from it.
- */
-/*
- * 0.101: more opaque (90%, was 82%) with a clearer edge and a soft drop, so
- * a card separates from the sky. At 82% the Chart Studio form all but
- * dissolved into the nebula behind it.
- */
+/* A printed panel: a shade darker than the page, a hairline edge, no shadow. */
 .as-card {
-  background: color-mix(in srgb, var(--as-surface) 90%, transparent);
-  -webkit-backdrop-filter: blur(14px);
-  backdrop-filter: blur(14px);
-  border-color: color-mix(in srgb, var(--as-border-strong) 42%, transparent);
-  box-shadow:
-    inset 0 1px 0 0 color-mix(in srgb, var(--as-ink) 7%, transparent),
-    0 1px 2px 0 color-mix(in srgb, var(--as-brand) 14%, transparent),
-    0 18px 40px -24px color-mix(in srgb, var(--as-brand) 55%, transparent);
-}
-
-.as-rail {
-  /*
-   * The opacity comes from the tokens (`--as-rail-opacity`), because it
-   * decides whether the text on the rail is readable and the contrast test
-   * composites with the same number. At the 72% this shipped with, the brand
-   * wordmark measured 3.59:1 over the light canvas while the token test
-   * reported 8.35:1 against the pure brand colour.
-   */
-  background: color-mix(
-    in srgb,
-    var(--as-brand) calc(var(--as-rail-opacity) * 100%),
-    transparent
-  );
-  -webkit-backdrop-filter: blur(18px);
-  backdrop-filter: blur(18px);
+  background: var(--as-surface);
+  border-color: var(--as-border);
+  border-radius: 0.5rem;
 }
 
 /* ----------------------------------------------------------------- buttons */
 
-/*
- * The glow is a box-shadow, not a filter. `filter: drop-shadow` on a button
- * repaints its whole subtree on every hover.
- */
-/*
- * Flat gold with a light top edge, not a gradient: a gradient lightens one
- * end of the bronze in light mode and the white label there fell below 4.5:1.
- */
+/* Flat rust, no glow. A press is a tiny scale-down, nothing more. */
 .as-button-primary {
-  position: relative;
-  border-color: color-mix(in srgb, var(--as-accent) 60%, transparent);
-  box-shadow:
-    inset 0 1px 0 0 rgb(255 255 255 / 0.22),
-    0 8px 24px -10px color-mix(in srgb, var(--as-accent) 65%, transparent);
-  transition: background-color 180ms ease-out, box-shadow 200ms ease-out, transform 200ms ease-out;
-}
-.as-button-primary:hover:not(:disabled) {
-  box-shadow:
-    inset 0 1px 0 0 rgb(255 255 255 / 0.28),
-    0 12px 32px -10px color-mix(in srgb, var(--as-accent) 80%, transparent);
+  transition: background-color 150ms ease-out, transform 150ms ease-out;
 }
 @media (prefers-reduced-motion: no-preference) {
-  /* 0.985 reads as responsive; 0.92 reads as a toy. */
   .as-button-primary:active:not(:disabled) {
     transform: scale(0.985);
   }
 }
 
 .as-button-secondary {
-  background: color-mix(in srgb, var(--as-raised) 55%, transparent);
-  -webkit-backdrop-filter: blur(8px);
-  backdrop-filter: blur(8px);
-  transition: background 180ms ease-out, border-color 180ms ease-out;
+  background: transparent;
+  transition: background-color 150ms ease-out, border-color 150ms ease-out;
 }
 .as-button-secondary:hover {
-  background: color-mix(in srgb, var(--as-accent) 12%, transparent);
-  border-color: var(--as-accent);
+  background: color-mix(in srgb, var(--as-ink) 5%, transparent);
+  border-color: var(--as-ink-muted);
 }
 
 /* -------------------------------------------------------------------- hero */
@@ -262,30 +75,9 @@ body {
   font-weight: 400;
 }
 
+/* The phrase a headline leans on: italic, in the ink, as a printed page sets it. */
 .as-hero-accent {
-  /* Gold to gold: both ends clear 3:1 as large text on either ground. */
-  background: linear-gradient(
-    100deg,
-    var(--as-accent-ink) 0%,
-    var(--as-accent) 55%,
-    var(--as-accent-ink) 100%
-  );
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  -webkit-text-fill-color: transparent;
-}
-/*
- * Windows High Contrast Mode discards background images, which would leave a
- * gradient-clipped heading as transparent text on transparent ground — the
- * title would simply vanish. Restore a real colour there.
- */
-@media (forced-colors: active) {
-  .as-hero-accent {
-    background: none;
-    color: CanvasText;
-    -webkit-text-fill-color: CanvasText;
-  }
+  font-style: italic;
 }
 
 .as-hero-lede {
@@ -303,23 +95,9 @@ body {
   margin-block-start: 1.75rem;
 }
 
-/* The wheel sits in its own glow, so it reads as a light source. */
 .as-hero-figure {
-  position: relative;
   display: grid;
   place-items: center;
-}
-.as-hero-figure::before {
-  content: '';
-  position: absolute;
-  inset: 8%;
-  border-radius: 50%;
-  background: radial-gradient(circle, var(--as-accent) 0%, transparent 68%);
-  opacity: 0.22;
-  filter: blur(40px);
-}
-.as-hero-figure > * {
-  position: relative;
 }
 
 /* ------------------------------------------------------------------ rhythm */
@@ -357,14 +135,12 @@ body {
 /* ------------------------------------------------------------------- print */
 
 /*
- * The night sky does not print.
+ * Paper is white, whatever the screen is doing.
  *
- * This block exists because the redesign broke a shipped feature. The
- * unconditional `html, body` gradient above sits LATER in the stylesheet than
+ * The `html, body` canvas above sits LATER in the stylesheet than
  * index.css's `@media print { body { background: white } }`, at equal
- * specificity, so it won and pages printed violet. A4/A3 report printing has
- * been a deliverable since Milestone 2; the regression was invisible on
- * screen and found by reading the built CSS, not by looking at the app.
+ * specificity, so without this block it wins and pages print ivory (they
+ * printed violet once, under the night-sky skin).
  *
  * `!important` rather than a specificity war: these are the last word on
  * paper, and a future rule added above should not be able to reintroduce the
@@ -377,28 +153,9 @@ body {
     color: #000000 !important;
   }
 
-  /* Decoration has no business on paper, and a fixed layer repeats on every
-     sheet. */
-  .as-sky {
-    display: none !important;
-  }
-
-  /*
-   * Cards go opaque and lose their blur. A translucent card over a white
-   * page prints as a grey wash, and `backdrop-filter` in a print context is
-   * both meaningless and slow.
-   */
   .as-card {
     background: #ffffff !important;
-    -webkit-backdrop-filter: none !important;
-    backdrop-filter: none !important;
     border-color: #cccccc !important;
-    box-shadow: none !important;
-  }
-
-  .as-rail {
-    -webkit-backdrop-filter: none !important;
-    backdrop-filter: none !important;
   }
 
   /*
@@ -410,14 +167,6 @@ body {
     animation: none !important;
     opacity: 1 !important;
     transform: none !important;
-  }
-
-  /* A gradient-clipped heading prints as nothing: the background image is
-     dropped and the text is transparent. */
-  .as-hero-accent {
-    background: none !important;
-    color: #000000 !important;
-    -webkit-text-fill-color: #000000 !important;
   }
 }
 
@@ -490,7 +239,7 @@ body {
   color: var(--as-ink);
   font-size: 0.8125rem;
   text-decoration: none;
-  background: color-mix(in srgb, var(--as-surface) 90%, transparent);
+  background: var(--as-surface);
 }
 .as-onpage a:hover { border-color: var(--as-accent); color: var(--as-accent-ink); }
 .as-onpage a:focus-visible { outline: 2px solid var(--as-focus); outline-offset: 2px; }

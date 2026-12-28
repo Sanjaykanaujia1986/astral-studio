@@ -68,27 +68,17 @@ describe('native select popups', () => {
   });
 });
 
-describe('printing the night sky', () => {
-  // The redesign made every page print as a dark rectangle.
-  it('forces a white ground and hides the starfield', () => {
+describe('printing', () => {
+  // The night-sky skin once made every page print as a dark rectangle.
+  it('forces a white ground', () => {
     const print = /@media\s+print\s*\{([\s\S]*?)\n\}/.exec(css)?.[1] ?? '';
-    expect(print).toMatch(/\.as-sky[^{]*\{[^}]*display:\s*none/);
     expect(print).toMatch(/background:\s*#ffffff/i);
   });
 });
 
-describe('glass cards', () => {
-  /*
-   * Chrome reports `-webkit-backdrop-filter` as unsupported while the
-   * unprefixed property works, and the minifier kept only the first
-   * declaration of each pair — so the cards had no blur at all. The standard
-   * property has to come last.
-   */
-  it('declares the unprefixed backdrop-filter after the prefixed one', () => {
-    const pattern = /-webkit-backdrop-filter\s*:[^;]+;\s*backdrop-filter\s*:/g;
-    const correct = css.match(pattern)?.length ?? 0;
-    const prefixed = css.match(/-webkit-backdrop-filter\s*:/g)?.length ?? 0;
-    expect(prefixed).toBeGreaterThan(0);
-    expect(correct).toBe(prefixed);
+describe('almanac skin (0.104)', () => {
+  // Paper, not a night sky: no blur, glow, gradient wash or looping drift.
+  it('carries no decoration from the night-sky skin', () => {
+    expect(css).not.toMatch(/backdrop-filter|radial-gradient|linear-gradient|filter:\s*blur|infinite/);
   });
 });
