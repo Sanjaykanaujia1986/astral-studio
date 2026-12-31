@@ -65,7 +65,8 @@ export {
 } from './counts.js';
 
 export {
-  projectLongitude, projectAll, nearestTurn, nearestTurnOfAny, squareValue, squareDerivation,
+  projectLongitude, projectAll, nearestTurn, nearestTurnOfAny, squareValue, squareDerivation, cycleBand,
+  type CycleBand,
   type BodyLongitude, type LinearProjectionSettings, type ProjectedPrice,
   type ProjectionMethod, type ProjectionSettings, type SquareProjectionSettings,
   type ZodiacContext,

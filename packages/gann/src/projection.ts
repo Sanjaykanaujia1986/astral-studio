@@ -246,3 +246,25 @@ export function nearestTurnOfAny(
   }
   return best?.turn ?? 0;
 }
+
+/** The whole 360s below a price, and each body's longitude either side of it (0.106). */
+export interface CycleBand {
+  /** start ÷ 360, before the decimals are dropped. */
+  readonly ratio: number;
+  /** The ratio with its decimals dropped. */
+  readonly whole: number;
+  /** whole × 360. */
+  readonly base: number;
+}
+
+/**
+ * start ÷ 360, decimals dropped, × 360: the last full circle of 360 at or
+ * below the price. A body's upper limit is base + longitude, its lower limit
+ * base − longitude.
+ */
+export function cycleBand(startPrice: number): CycleBand {
+  if (!Number.isFinite(startPrice) || startPrice < 0) throw new RangeError('start price must be 0 or more');
+  const ratio = startPrice / 360;
+  const whole = Math.trunc(ratio);
+  return { ratio, whole, base: whole * 360 };
+}

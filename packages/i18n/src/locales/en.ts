@@ -2940,6 +2940,14 @@ export const en = {
   'desk.person.use': 'Use on the desk',
   'desk.person.change': 'Change person',
   'desk.print.searched': 'Searched {from} to {to} · {zone} · {zodiac}',
+  'gann.band.heading': '360° band',
+  'gann.band.formula': '{start} ÷ 360 = {ratio} → decimals dropped {whole} × 360 = {base}',
+  'gann.band.rule': 'Upper limit = {base} + longitude. Lower limit = {base} − longitude.',
+  'gann.band.startHint': 'The close of {date} until you type another; shared with the Square of Nine mapping.',
+  'gann.band.startShared': 'Shared with the Square of Nine mapping.',
+  'gann.band.negative': 'The start price must be 0 or more.',
+  'gann.column.lower': 'Lower limit',
+  'gann.column.upper': 'Upper limit',
   'body.earth': 'Earth',
   // Cycles desk (0.100)
 } as const;

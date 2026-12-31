@@ -335,7 +335,8 @@ describe('the fan from a bar’s low or high (0.90)', () => {
     useMoment.setState({ moment: JANUARY });
     const { container } = renderPanel();
     const heading = screen.getByRole('heading', { name: 'Planetary projection' });
-    const rows = await within(heading.closest('section')!).findAllByRole('row');
+    const [first] = await within(heading.closest('section')!).findAllByRole('table');
+    const rows = within(first!).getAllByRole('row');
     const bodies = rows.length - 1;
     expect(bodies).toBeGreaterThan(5);
     expect(container.querySelectorAll('[data-part="price-line"]').length).toBe(bodies);
@@ -358,8 +359,27 @@ describe('the fan from a bar’s low or high (0.90)', () => {
 describe('the planetary projection', () => {
   const projected = async (name: RegExp): Promise<HTMLElement> => {
     const heading = screen.getByRole('heading', { name: 'Planetary projection' });
-    return within(heading.closest('section')!).findByRole('row', { name });
+    // The first table: the 360° band below it lists the same bodies (0.106).
+    const [first] = await within(heading.closest('section')!).findAllByRole('table');
+    return within(first!).findByRole('row', { name });
   };
+
+  it('gives each body its 360° band: start ÷ 360, decimals dropped, × 360, ± longitude (0.106)', async () => {
+    const user = userEvent.setup();
+    useMoment.setState({ moment: JANUARY });
+    renderPanel();
+    const band = (await screen.findByText('360° band')).closest('[data-part="band"]') as HTMLElement;
+    const start = within(band).getByLabelText('Start price');
+    await user.clear(start);
+    await user.type(start, '26180');
+    // 26,180 ÷ 360 = 72.7222 → 72 × 360 = 25,920.
+    expect(within(band).getByText(/26,180 ÷ 360 = 72\.7222 → decimals dropped 72 × 360 = 25,920/)).toBeInTheDocument();
+    const sun = within(band).getByRole('row', { name: /^Sun/ });
+    const [lonText, lower, upper] = [...sun.querySelectorAll('td')].map((c) => c.textContent!);
+    const lon = Number(lonText!.replace(/[°,]/g, ''));
+    expect(Number(lower!.replace(/,/g, ''))).toBeCloseTo(25920 - lon, 2);
+    expect(Number(upper!.replace(/,/g, ''))).toBeCloseTo(25920 + lon, 2);
+  });
 
   it('projects every body at the calculation moment and prints the arithmetic', async () => {
     useMoment.setState({ moment: JANUARY });
@@ -475,7 +495,7 @@ describe('the planetary projection', () => {
     expect(screen.getByText(/2 is the square’s own/)).toBeInTheDocument();
     const before = (await projected(/^Moon/)).textContent;
     await user.clear(step); await user.type(step, '3');
-    const table = screen.getByRole('heading', { name: 'Planetary projection' }).closest('section')!;
+    const table = screen.getByRole('heading', { name: 'Planetary projection' }).closest('section')!.querySelector('table')!;
     const sums = [...table.querySelectorAll('tbody tr')].map((r) => r.textContent ?? '');
     expect(sums.length).toBeGreaterThan(11);
     expect(sums.every((s) => /\+ 3×\(.*°\/360° \+ 1\)\)²$/.test(s))).toBe(true);

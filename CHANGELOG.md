@@ -2,6 +2,10 @@
 
 Newest first.
 
+## 0.106.0 — 2026-12-31
+
+- NEW: **Gann Lab: a 360° band table** under the planetary projection. Start price ÷ 360, decimals dropped, × 360 gives the base; each body's lower limit is base − longitude and its upper limit base + longitude. The working is printed above the table. The start price is the one the Square of Nine mapping uses (the close on the calculation date until you type another), and a box for it appears with the Linear mapping too.
+
 ## 0.105.0 — 2026-12-31
 
 - NEW: **Cycles desk has its own person.** Name, birth date, time and place are entered on the desk itself (or picked from saved charts and clients). Natal searches use this person, and the chart in Chart Studio is left alone. The person is kept on this device and cleared on sign-out.

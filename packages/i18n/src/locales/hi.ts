@@ -2906,6 +2906,14 @@ export const hi: Catalog = {
   'desk.person.use': 'डेस्क पर लें',
   'desk.person.change': 'व्यक्ति बदलें',
   'desk.print.searched': 'खोज {from} से {to} · {zone} · {zodiac}',
+  'gann.band.heading': '360° पट्टी',
+  'gann.band.formula': '{start} ÷ 360 = {ratio} → दशमलव हटाकर {whole} × 360 = {base}',
+  'gann.band.rule': 'ऊपरी सीमा = {base} + भोगांश। निचली सीमा = {base} − भोगांश।',
+  'gann.band.startHint': 'जब तक आप दूसरा न लिखें, {date} का क्लोज़; Square of Nine के साथ साझा।',
+  'gann.band.startShared': 'Square of Nine के साथ साझा।',
+  'gann.band.negative': 'आरंभ मूल्य 0 या अधिक होना चाहिए।',
+  'gann.column.lower': 'निचली सीमा',
+  'gann.column.upper': 'ऊपरी सीमा',
   'body.earth': 'पृथ्वी',
   // Cycles desk (0.100)
 };

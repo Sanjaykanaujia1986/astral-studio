@@ -21,7 +21,7 @@ import { Link } from 'react-router-dom';
 import { useTranslator } from '@astro/i18n';
 import { findIngresses } from '@astro/engine';
 import {
-  buildSquare, buildFan, priceAt, measure, spiralAngle, squareValue, squareDerivation, ROOT_PER_TURN,
+  buildSquare, buildFan, priceAt, measure, spiralAngle, squareValue, squareDerivation, cycleBand, ROOT_PER_TURN,
   projectAll, nearestTurnOfAny, buildCircle, buildPolygon, buildGrid,
   timeCounts, seasonalCounts, COMMON_COUNTS,
   type FanDirection, type GannScale, type ProjectionSettings, type SpiralDirection,
@@ -363,6 +363,8 @@ export function GannPanel(): JSX.Element {
     ));
   }, [chart, skyPoints, method, unitsPerDegree, turns, rootPerTurn, readDirection, resolvedStart, resolvedBasePrice, baseLongitude]);
   const projections = projectionResult ?? [];
+  /** start ÷ 360, decimals dropped, × 360; each body's longitude either side (0.106). */
+  const band = attempt(() => cycleBand(resolvedStart));
   // 0.77: the step scales each planet's part of a turn too, so only the square's own 2 keeps every price at its planet's degree.
   const offDegree = Math.abs(rootPerTurn - ROOT_PER_TURN) > 1e-9;
 
@@ -1138,6 +1140,57 @@ export function GannPanel(): JSX.Element {
                   ))}
                 </tbody>
               </table>
+            </div>
+
+            <div className="mt-6 border-t pt-4" style={{ borderColor: 'var(--as-border)' }} data-part="band">
+              <h3 className="as-label mb-3">{t('gann.band.heading')}</h3>
+              {method === 'linear' ? (
+                <div className="mb-3 max-w-xs">
+                  <NumberField
+                    label={t('gann.projection.startPrice')} value={resolvedStart}
+                    onChange={setStartPrice} step={1} min={0}
+                    hint={startPrice === null && refClose !== undefined
+                      ? t('gann.band.startHint', { date: refDate })
+                      : t('gann.band.startShared')}
+                  />
+                </div>
+              ) : null}
+              {band === null ? (
+                <p className="as-body" role="alert" style={alertStyle}>{t('gann.band.negative')}</p>
+              ) : (
+                <>
+                  <p className="as-body as-deg mb-1" data-part="band-formula">
+                    {t('gann.band.formula', {
+                      start: n(resolvedStart, { maximumFractionDigits: 4 }),
+                      ratio: n(band.ratio, { maximumFractionDigits: 4 }),
+                      whole: n(band.whole), base: n(band.base),
+                    })}
+                  </p>
+                  <p className="as-fineprint mb-3">{t('gann.band.rule', { base: n(band.base) })}</p>
+                  <div className="overflow-x-auto">
+                    <table className="w-full border-collapse text-sm">
+                      <thead>
+                        <tr style={{ borderBottom: '1px solid var(--as-border)' }}>
+                          <th className={TH} style={mutedStyle}>{t('gann.column.body')}</th>
+                          <th className={TH} style={mutedStyle}>{t('gann.column.longitude')}</th>
+                          <th className={`${TH} text-right`} style={mutedStyle}>{t('gann.column.lower')}</th>
+                          <th className={`${TH} text-right`} style={mutedStyle}>{t('gann.column.upper')}</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {projections.map((p) => (
+                          <tr key={p.body} style={{ borderBottom: '1px solid var(--as-border)' }}>
+                            <th scope="row" className={`${TD} text-left font-normal`}>{bodyName(p.body)}</th>
+                            <td className={TD}>{n(p.longitude, { maximumFractionDigits: 4 })}°</td>
+                            <td className={`${TD} text-right`}>{n(band.base - p.longitude, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                            <td className={`${TD} text-right`}>{n(band.base + p.longitude, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </>
+              )}
             </div>
 
             <p className="as-fineprint mt-3">

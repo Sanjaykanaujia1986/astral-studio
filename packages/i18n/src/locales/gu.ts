@@ -2906,6 +2906,14 @@ export const gu: Catalog = {
   'desk.person.use': 'ડેસ્ક પર લો',
   'desk.person.change': 'વ્યક્તિ બદલો',
   'desk.print.searched': 'શોધ {from} થી {to} · {zone} · {zodiac}',
+  'gann.band.heading': '360° પટ્ટી',
+  'gann.band.formula': '{start} ÷ 360 = {ratio} → દશાંશ કાઢીને {whole} × 360 = {base}',
+  'gann.band.rule': 'ઉપલી મર્યાદા = {base} + ભોગાંશ. નીચલી મર્યાદા = {base} − ભોગાંશ.',
+  'gann.band.startHint': 'તમે બીજો ન લખો ત્યાં સુધી {date} નો ક્લોઝ; Square of Nine સાથે સહિયારો.',
+  'gann.band.startShared': 'Square of Nine સાથે સહિયારો.',
+  'gann.band.negative': 'શરૂઆતનો ભાવ 0 કે વધુ હોવો જોઈએ.',
+  'gann.column.lower': 'નીચલી મર્યાદા',
+  'gann.column.upper': 'ઉપલી મર્યાદા',
   'body.earth': 'પૃથ્વી',
   // Cycles desk (0.100)
 };

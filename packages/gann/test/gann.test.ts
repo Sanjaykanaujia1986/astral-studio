@@ -12,6 +12,7 @@
  */
 import { describe, it, expect } from 'vitest';
 import {
+  cycleBand,
   buildSquare, cellForValue, cellAt, ringOf, DEFAULT_SQUARE,
   spiralAngle, totalRotation, valueAtAngle, cellAngle, directionOfAngle, CROSS_ANGLES, NegativeRootError,
   buildFan, priceAt, barAtPrice, measure, unitSlope, STANDARD_FAN, InvalidScaleError,
@@ -873,5 +874,23 @@ describe('time counts', () => {
     ]);
     expect(seasonal[0]!.daysFromAnchor).toBe(-24);   // before the anchor
     expect(seasonal[1]!.daysFromAnchor).toBe(65);
+  });
+});
+
+describe('360° band (0.106)', () => {
+  it('drops the decimals of start ÷ 360 and multiplies back', () => {
+    // 26,180 ÷ 360 = 72.72… → 72 × 360 = 25,920.
+    expect(cycleBand(26180)).toEqual({ ratio: 26180 / 360, whole: 72, base: 25920 });
+    // A price that is a whole number of circles keeps it; under 360 the base is 0.
+    expect(cycleBand(720).base).toBe(720);
+    expect(cycleBand(359.99).base).toBe(0);
+    // The limits are base ± longitude.
+    const { base } = cycleBand(26180);
+    expect([base - 255.2551, base + 255.2551]).toEqual([25664.7449, 26175.2551]);
+  });
+
+  it('refuses a negative or missing price', () => {
+    expect(() => cycleBand(-1)).toThrow(RangeError);
+    expect(() => cycleBand(Number.NaN)).toThrow(RangeError);
   });
 });
