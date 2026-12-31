@@ -104,7 +104,7 @@ describe('cycles desk', () => {
   });
 
   it('offers the sixteen angles with three-digit codes', () => {
-    expect(DESK_ANGLES.map((a) => a.code)).toEqual(['000', '030', '036', '040', '045', '060', '072', '090', '108', '120', '135', '144', '150', '165', '180', '051.43']);
+    expect(DESK_ANGLES.map((a) => a.code)).toEqual(['000', '030', '036', '040', '045', '060', '072', '090', '108', '120', '135', '144', '150', '160', '165', '180', '051.43']);
   });
 });
 

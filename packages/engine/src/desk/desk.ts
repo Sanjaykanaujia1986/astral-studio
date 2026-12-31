@@ -496,7 +496,7 @@ export function degreeDeskPoint(longitude: number): DeskFixed {
  * they have one. 360/7 is shown to two places.
  */
 export const DESK_ANGLES: readonly { readonly code: string; readonly angle: number; readonly name?: AspectName }[] = [
-  ...([0, 30, 36, 40, 45, 60, 72, 90, 108, 120, 135, 144, 150, 165, 180] as const).map((angle) => {
+  ...([0, 30, 36, 40, 45, 60, 72, 90, 108, 120, 135, 144, 150, 160, 165, 180] as const).map((angle) => {
     const name = (Object.keys(ASPECT_DEFINITIONS) as AspectName[]).find((n) => ASPECT_DEFINITIONS[n].angle === angle);
     return { code: String(angle).padStart(3, '0'), angle, ...(name ? { name } : {}) };
   }),

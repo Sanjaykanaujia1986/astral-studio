@@ -2,6 +2,9 @@
 
 Newest first.
 
+## 0.104.2 — 2026-12-31
+- NEW: **Cycles desk: a 160° aspect**, between 150 and 165, with its own orb. It starts unticked.
+
 ## 0.104.1 — 2026-12-28
 The printed reports take the almanac theme too.
 - NEW: **Reports on ivory paper:** the Western report, the Vedic report and the kuṇḍalī booklet. The sheet keeps its colour when printed or saved as PDF, and the wheel sits on the same tone. The black-and-white print theme still gives plain white paper.

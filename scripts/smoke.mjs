@@ -242,6 +242,7 @@ if (bundle) {
     ['Random-data fixes, market prediction test (0.103.0)', 'returns.beforeBirth'],
     ['Almanac theme (0.104.0)', '.as-conn {'],
     ['Almanac reports (0.104.1)', 'print-color-adjust: exact'],
+    ['Cycles desk 160° aspect (0.104.2)', '150,160,165,180'],
     // AGPL §13: the source offer must reach the served bundle, not just the repo.
     ['licence notice', 'Affero'],
   ]) {
