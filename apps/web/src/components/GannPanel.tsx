@@ -30,6 +30,7 @@ import {
   GannFanFigure, SquareOfNineFigure, RadialLayoutFigure, wheelGeometry, WHEEL_SMALL_FONT, type GannFanPoint,
 } from '@astro/ui';
 import { useSeriesStore, extremeBars, anchorPrice } from '../state/series.js';
+import { instrumentById } from '@astro/research';
 import { flatScale } from './gann/scaleHint.js';
 import { centreFor, figureDecimals, onSquare } from './gann/squareRules.js';
 import {
@@ -37,6 +38,9 @@ import {
 } from '../state/gann-workspace.js';
 import { localDateOf, momentJd, useMoment } from '../state/moment.js';
 import { MomentCard, useMomentChart } from './finastro/MomentCard.js';
+import { InstrumentPicker, pickerCode } from './finastro/InstrumentPicker.js';
+import { useInstrumentData } from '../state/instrumentData.js';
+import { useSticky } from '../state/sticky.js';
 import { PriceSourceBar } from './finastro/PriceSourceBar.js';
 import { FigureViewport } from './gann/FigureViewport.js';
 /** The planets' degrees against time (0.67), loaded only when this page is opened. */
@@ -126,6 +130,7 @@ export function GannPanel(): JSX.Element {
   const seriesWas = useSeriesStore((s) => s.descriptor);
   const at = useMomentChart();
   const { chart, moment } = at;
+  const uid = useId();
 
   // Square of Nine
   const [originValue, setOriginValue] = useState(1);
@@ -363,8 +368,29 @@ export function GannPanel(): JSX.Element {
     ));
   }, [chart, skyPoints, method, unitsPerDegree, turns, rootPerTurn, readDirection, resolvedStart, resolvedBasePrice, baseLongitude]);
   const projections = projectionResult ?? [];
+  /*
+   * The 360° band's own instrument (0.107): its close on the calculation date (or the bar before) is the
+   * start price, until one is typed. Daily bars come from the same store Financial astrology fills.
+   */
+  const [bandPick, setBandPick] = useSticky('gann.band.pick', 'nifty50', (v) => typeof v === 'string' && instrumentById(v) !== undefined);
+  const bandCode = pickerCode(bandPick);
+  const bandData = useInstrumentData((st) => st.datasets[bandPick]);
+  const bandBusy = useInstrumentData((st) => st.busy[bandPick] ?? false);
+  const fetchDaily = useInstrumentData((st) => st.fetchFromProvider);
+  useEffect(() => {
+    const st = useInstrumentData.getState();
+    if (!st.datasets[bandPick] && !st.busy[bandPick]) void fetchDaily(bandPick, instrumentById(bandPick)?.symbol ?? '^NSEI');
+  }, [bandPick, fetchDaily]);
+  const bandBar = useMemo(() => {
+    const list = bandData?.series.bars ?? [];
+    let found = list[0];
+    for (const b of list) { if (b.date > moment.date) break; found = b; }
+    return found;
+  }, [bandData, moment.date]);
+  const [bandOwn, setBandOwn] = useState<number | null>(null);
+  const bandStart = bandOwn ?? (bandBar ? Number(bandBar.close.toFixed(2)) : resolvedStart);
   /** start ÷ 360, decimals dropped, × 360; each body's longitude either side (0.106). */
-  const band = attempt(() => cycleBand(resolvedStart));
+  const band = attempt(() => cycleBand(bandStart));
   // 0.77: the step scales each planet's part of a turn too, so only the square's own 2 keeps every price at its planet's degree.
   const offDegree = Math.abs(rootPerTurn - ROOT_PER_TURN) > 1e-9;
 
@@ -1144,29 +1170,56 @@ export function GannPanel(): JSX.Element {
 
             <div className="mt-6 border-t pt-4" style={{ borderColor: 'var(--as-border)' }} data-part="band">
               <h3 className="as-label mb-3">{t('gann.band.heading')}</h3>
-              {method === 'linear' ? (
-                <div className="mb-3 max-w-xs">
-                  <NumberField
-                    label={t('gann.projection.startPrice')} value={resolvedStart}
-                    onChange={setStartPrice} step={1} min={0}
-                    hint={startPrice === null && refClose !== undefined
-                      ? t('gann.band.startHint', { date: refDate })
-                      : t('gann.band.startShared')}
-                  />
+              {/* The picker's button is 16rem wide from sm up, so its column is too. */}
+              <div className="mb-3 grid gap-3 sm:grid-cols-[16rem_minmax(0,1fr)] lg:grid-cols-[16rem_repeat(3,minmax(0,1fr))]">
+                <div className={LABEL}>
+                  <span id={`${uid}band-pick`} className="block font-medium">{t('gann.band.instrument')}</span>
+                  <div className="mt-1">
+                    <InstrumentPicker value={bandPick} onChange={(id) => { setBandPick(id); setBandOwn(null); }} labelId={`${uid}band-pick`} />
+                  </div>
                 </div>
-              ) : null}
+                <label className={LABEL}>
+                  <span className="block font-medium">{t('gann.band.date')}</span>
+                  <input type="date" className={`mt-1 ${FIELD}`} style={fieldStyle} value={moment.date}
+                    onChange={(e) => { if (/^\d{4}-\d{2}-\d{2}$/.test(e.target.value)) useMoment.getState().update({ date: e.target.value }); }} />
+                </label>
+                <label className={LABEL}>
+                  <span className="block font-medium">{t('gann.band.time')}</span>
+                  <input type="time" className={`mt-1 ${FIELD}`} style={fieldStyle} value={moment.time}
+                    onChange={(e) => { if (/^\d{2}:\d{2}$/.test(e.target.value)) useMoment.getState().update({ time: e.target.value }); }} />
+                </label>
+                <div>
+                  <NumberField
+                    label={t('gann.band.startPrice')} value={bandStart}
+                    onChange={setBandOwn} step={1} min={0}
+                    hint={bandOwn !== null
+                      ? t('gann.band.startOwn')
+                      : bandBar
+                        ? t('gann.band.startClose', { code: bandCode, date: d(`${bandBar.date}T00:00:00Z`, { dateStyle: 'medium', timeZone: 'UTC' }) })
+                        : bandBusy ? t('gann.band.loading', { code: bandCode }) : t('gann.band.noData', { code: bandCode })}
+                  />
+                  {bandOwn !== null && bandBar ? (
+                    <button type="button" className="as-button-secondary mt-2" onClick={() => setBandOwn(null)}>
+                      {t('gann.band.useClose', { code: bandCode })}
+                    </button>
+                  ) : null}
+                </div>
+              </div>
+              <p className="as-fineprint mb-3">{t('gann.band.shared')}</p>
               {band === null ? (
                 <p className="as-body" role="alert" style={alertStyle}>{t('gann.band.negative')}</p>
               ) : (
                 <>
                   <p className="as-body as-deg mb-1" data-part="band-formula">
                     {t('gann.band.formula', {
-                      start: n(resolvedStart, { maximumFractionDigits: 4 }),
+                      start: n(bandStart, { maximumFractionDigits: 4 }),
                       ratio: n(band.ratio, { maximumFractionDigits: 4 }),
                       whole: n(band.whole), base: n(band.base),
                     })}
                   </p>
-                  <p className="as-fineprint mb-3">{t('gann.band.rule', { base: n(band.base) })}</p>
+                  <p className="as-fineprint">{t('gann.band.rule', { base: n(band.base) })}</p>
+                  <p className="as-fineprint">{t('gann.band.rule1', { base: n(band.base), base1: n(band.base + 360) })}</p>
+                  <p className="as-fineprint mb-3">{t('gann.band.rule2', { base: n(band.base), base2: n(band.base - 360) })}</p>
                   <div className="overflow-x-auto">
                     <table className="w-full border-collapse text-sm">
                       <thead>
@@ -1175,6 +1228,10 @@ export function GannPanel(): JSX.Element {
                           <th className={TH} style={mutedStyle}>{t('gann.column.longitude')}</th>
                           <th className={`${TH} text-right`} style={mutedStyle}>{t('gann.column.lower')}</th>
                           <th className={`${TH} text-right`} style={mutedStyle}>{t('gann.column.upper')}</th>
+                          <th className={`${TH} text-right`} style={mutedStyle}>{t('gann.column.lower1')}</th>
+                          <th className={`${TH} text-right`} style={mutedStyle}>{t('gann.column.upper1')}</th>
+                          <th className={`${TH} text-right`} style={mutedStyle}>{t('gann.column.lower2')}</th>
+                          <th className={`${TH} text-right`} style={mutedStyle}>{t('gann.column.upper2')}</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -1184,6 +1241,12 @@ export function GannPanel(): JSX.Element {
                             <td className={TD}>{n(p.longitude, { maximumFractionDigits: 4 })}°</td>
                             <td className={`${TD} text-right`}>{n(band.base - p.longitude, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
                             <td className={`${TD} text-right`}>{n(band.base + p.longitude, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                            {/* The next circle up: 2nd final value = final value + 360. */}
+                            <td className={`${TD} text-right`}>{n(band.base + 360 - p.longitude, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                            <td className={`${TD} text-right`}>{n(band.base + 360 + p.longitude, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                            {/* The circle below: 3rd final value = final value − 360. */}
+                            <td className={`${TD} text-right`}>{n(band.base - 360 - p.longitude, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                            <td className={`${TD} text-right`}>{n(band.base - 360 + p.longitude, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
                           </tr>
                         ))}
                       </tbody>

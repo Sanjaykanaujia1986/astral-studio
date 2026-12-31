@@ -2,6 +2,11 @@
 
 Newest first.
 
+## 0.107.0 — 2026-12-31
+
+- NEW: **Gann Lab 360° band: four more columns.** Lower limit 1 and Upper limit 1 use the 2nd final value (final value + 360), and Lower limit 2 and Upper limit 2 use the 3rd final value (final value − 360); each is that value ∓ longitude. The working for each is printed above the table.
+- NEW: **Stock or index, date and time above the band table.** Pick any index or NSE stock: its close on the date (or the trading day before) is the band's start price, until you type another. Date and time are the page's calculation moment, so both tables and Financial astrology follow them.
+
 ## 0.106.0 — 2026-12-31
 
 - NEW: **Gann Lab: a 360° band table** under the planetary projection. Start price ÷ 360, decimals dropped, × 360 gives the base; each body's lower limit is base − longitude and its upper limit base + longitude. The working is printed above the table. The start price is the one the Square of Nine mapping uses (the close on the calculation date until you type another), and a box for it appears with the Linear mapping too.

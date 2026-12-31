@@ -13,7 +13,7 @@
  * what lets a reader check rather than believe.
  */
 import { describe, it, expect, beforeAll, afterAll, afterEach, beforeEach, vi } from 'vitest';
-import { act, render, screen, cleanup, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, cleanup, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { I18nProvider } from '@astro/i18n';
@@ -23,6 +23,7 @@ import { GannPanel } from '../src/components/GannPanel.js';
 import { useSeriesStore } from '../src/state/series.js';
 import { defaultMoment, useMoment, type CalcMoment } from '../src/state/moment.js';
 import { useGannWorkspace } from '../src/state/gann-workspace.js';
+import { useInstrumentData } from '../src/state/instrumentData.js';
 
 let provider: SwissEphWasmProvider;
 
@@ -368,17 +369,40 @@ describe('the planetary projection', () => {
     const user = userEvent.setup();
     useMoment.setState({ moment: JANUARY });
     renderPanel();
-    const band = (await screen.findByText('360° band')).closest('[data-part="band"]') as HTMLElement;
-    const start = within(band).getByLabelText('Start price');
-    await user.clear(start);
-    await user.type(start, '26180');
+    // The picked index's close on the calculation date (or the bar before) is the start price (0.107).
+    act(() => useInstrumentData.setState({ busy: {}, datasets: { nifty50: { series: makeSeries('NIFTY', [
+      { date: '1990-01-12', close: 1000 }, { date: '1990-01-15', close: 1100 }, { date: '1990-01-16', close: 1200 },
+    ]) } as never } }));
+    const findBand = async () => (await screen.findByText('360° band')).closest('[data-part="band"]') as HTMLElement;
+    let band = await findBand();
+    expect(within(band).getByText(/1,100 ÷ 360 = 3\.0556 → decimals dropped 3 × 360 = 1,080/)).toBeInTheDocument();
+    expect(within(band).getByText(/The close of .* on Jan 15, 1990/)).toBeInTheDocument();
+    // The date box moves the page's moment, and with it the close used.
+    const date = within(band).getByLabelText('Date');
+    act(() => { fireEvent.change(date, { target: { value: '1990-01-16' } }); });
+    expect(useMoment.getState().moment.date).toBe('1990-01-16');
+    // The card redraws while the sky is recalculated for the new date.
+    expect(await screen.findByText(/1,200 ÷ 360/)).toBeInTheDocument();
+    band = await findBand();
+    expect((within(band).getByLabelText('Time') as HTMLInputElement).value).toBe('14:30');
+    const start = within(band).getByLabelText('Start price for the band');
+    await user.tripleClick(start);
+    await user.keyboard('26180');
     // 26,180 ÷ 360 = 72.7222 → 72 × 360 = 25,920.
     expect(within(band).getByText(/26,180 ÷ 360 = 72\.7222 → decimals dropped 72 × 360 = 25,920/)).toBeInTheDocument();
     const sun = within(band).getByRole('row', { name: /^Sun/ });
-    const [lonText, lower, upper] = [...sun.querySelectorAll('td')].map((c) => c.textContent!);
+    const [lonText, lower, upper, lower1, upper1, lower2, upper2] = [...sun.querySelectorAll('td')].map((c) => c.textContent!);
     const lon = Number(lonText!.replace(/[°,]/g, ''));
     expect(Number(lower!.replace(/,/g, ''))).toBeCloseTo(25920 - lon, 2);
     expect(Number(upper!.replace(/,/g, ''))).toBeCloseTo(25920 + lon, 2);
+    // The next circle: 25,920 + 360 = 26,280, ± longitude.
+    expect(within(band).getByText(/2nd final value = 25,920 \+ 360 = 26,280/)).toBeInTheDocument();
+    expect(Number(lower1!.replace(/,/g, ''))).toBeCloseTo(26280 - lon, 2);
+    expect(Number(upper1!.replace(/,/g, ''))).toBeCloseTo(26280 + lon, 2);
+    // And the circle below: 25,920 − 360 = 25,560, ± longitude.
+    expect(within(band).getByText(/3rd final value = 25,920 − 360 = 25,560/)).toBeInTheDocument();
+    expect(Number(lower2!.replace(/,/g, ''))).toBeCloseTo(25560 - lon, 2);
+    expect(Number(upper2!.replace(/,/g, ''))).toBeCloseTo(25560 + lon, 2);
   });
 
   it('projects every body at the calculation moment and prints the arithmetic', async () => {

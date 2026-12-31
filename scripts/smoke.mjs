@@ -245,6 +245,7 @@ if (bundle) {
     ['Cycles desk 160° aspect (0.104.2)', '150,160,165,180'],
   ['Cycles desk person and print (0.105.0)', 'desk-print-head'],
   ['Gann 360° band (0.106.0)', 'band-formula'],
+  ['Gann band limits 1 and 2 with instrument (0.107.0)', 'gann.band.pick'],
     // AGPL §13: the source offer must reach the served bundle, not just the repo.
     ['licence notice', 'Affero'],
   ]) {
