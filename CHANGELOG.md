@@ -2,6 +2,12 @@
 
 Newest first.
 
+## 0.105.0 — 2026-12-31
+
+- NEW: **Cycles desk has its own person.** Name, birth date, time and place are entered on the desk itself (or picked from saved charts and clients). Natal searches use this person, and the chart in Chart Studio is left alone. The person is kept on this device and cleared on sign-out.
+- NEW: **Print / Save as PDF on the Cycles desk.** The printout has the person, the search period, the zone and the zodiac above the results table, and always prints on light paper.
+- FIX: **Cycles desk layout.** The options card no longer stretches and leaves a gap under its heading. The eight searches sit in an even two-column grid, the custom angle box fits 19.99, the P1/P2 headings stay on one line, and the results table spans the full width, so events stay on one line. Table headers use the almanac label style.
+
 ## 0.104.2 — 2026-12-31
 - NEW: **Cycles desk: a 160° aspect**, between 150 and 165, with its own orb. It starts unticked.
 

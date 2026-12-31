@@ -33,6 +33,9 @@ afterEach(() => {
   useChartStore.setState({ chart: null });
 });
 
+/** The desk's own person, as Use on the desk keeps it. */
+const withPerson = (settings: object = {}) => localStorage.setItem('astro.desk.settings',
+  JSON.stringify({ person: { birth: SAMPLE, settings }, mode: 'natal' }));
 const wrap = () => render(<I18nProvider initialLocale="en"><CyclesDeskPanel /></I18nProvider>);
 const setDates = (from: string, to: string, zone = 'UTC') => {
   fireEvent.change(screen.getByLabelText('Start date'), { target: { value: from } });
@@ -101,14 +104,18 @@ describe('cycles desk page', () => {
     expect(screen.getByRole('columnheader', { name: 'In orb from – to' })).toBeTruthy();
   }, 60_000);
 
-  it('searches to natal planets from the open chart, and asks for a chart when none is open', async () => {
-    wrap();
-    fireEvent.click(screen.getByLabelText('Transit to natal planets'));
-    expect(screen.getByText('Open a chart in Chart Studio to search to natal planets.')).toBeTruthy();
-    expect((screen.getByRole('button', { name: '1 · Longitude aspects' }) as HTMLButtonElement).disabled).toBe(true);
-    cleanup();
+  it('searches to the desk\'s own person, not the open chart, and asks for one when none is entered (0.105)', async () => {
+    // A chart open in Chart Studio no longer feeds the desk.
     useChartStore.setState({ chart: calculateNatalChart(provider, SAMPLE) });
     wrap();
+    fireEvent.click(screen.getByLabelText('Transit to natal planets'));
+    expect(screen.getByText('Enter a person above to search to natal planets.')).toBeTruthy();
+    expect((screen.getByRole('button', { name: '1 · Longitude aspects' }) as HTMLButtonElement).disabled).toBe(true);
+    cleanup();
+    withPerson();
+    wrap();
+    expect(await screen.findByText(/Natal planets of the person above: Test Subject/)).toBeTruthy();
+    expect(document.querySelector('[data-part="desk-person-line"]')!.textContent).toMatch(/^Test Subject · .*1990 14:30 · Mumbai, India$/);
     setDates('2027-01-01', '2028-01-01');
     only('P1', ['Sun']);
     only('P2', ['Sun']);
@@ -116,6 +123,25 @@ describe('cycles desk page', () => {
     const found = await rows();
     // The solar return, around 15 January.
     expect(found.some((r) => /Sun 000 natal Sun/.test(r) && /Jan 15, 2027|Jan 14, 2027/.test(r))).toBe(true);
+  }, 60_000);
+
+  it('prints the results on light paper, then puts the screen theme back (0.105)', async () => {
+    const print = vi.fn();
+    vi.stubGlobal('print', print);
+    document.documentElement.dataset.theme = 'dark';
+    wrap();
+    setDates('2027-01-01', '2027-12-31');
+    only('P1', ['Sun']);
+    fireEvent.click(screen.getByRole('button', { name: '5 · Zero crossings in declination' }));
+    await rows();
+    fireEvent.click(screen.getByRole('button', { name: 'Print / Save as PDF' }));
+    await waitFor(() => expect(print).toHaveBeenCalled());
+    expect(document.documentElement.dataset.theme).toBe('light');
+    globalThis.dispatchEvent(new Event('afterprint'));
+    expect(document.documentElement.dataset.theme).toBe('dark');
+    expect(screen.getByText(/Searched 2027-01-01 to 2027-12-31/)).toBeTruthy();
+    delete document.documentElement.dataset.theme;
+    vi.unstubAllGlobals();
   }, 60_000);
 
   it('keeps the choices on this device', () => {
@@ -158,15 +184,14 @@ describe('cycles desk review fixes (0.100.1)', () => {
     expect((screen.getByLabelText('Time zone') as HTMLInputElement).value).toBe('UTC+5:30');
   });
 
-  it('searches to natal planets in the chart\'s zodiac', async () => {
-    useChartStore.setState({ chart: calculateNatalChart(provider, SAMPLE, {
-      settings: { zodiac: { kind: 'sidereal', ayanamsha: 'lahiri' }, nodeType: 'mean' },
-    }) });
+  it('searches to natal planets in the person\'s zodiac', async () => {
+    withPerson({ zodiac: { kind: 'sidereal', ayanamsha: 'lahiri' }, nodeType: 'mean' });
     wrap();
+    await screen.findByText(/Natal planets of the person above/);
     fireEvent.click(screen.getByLabelText('Transit to natal planets'));
     setDates('2027-01-01', '2028-01-01');
     fireEvent.change(screen.getByLabelText('Date format'), { target: { value: 'ymd' } });
-    expect(screen.getByDisplayValue('From the open chart: Sidereal · Lahiri')).toBeTruthy();
+    expect(screen.getByDisplayValue('From the person: Sidereal · Lahiri')).toBeTruthy();
     only('P1', ['Sun']);
     only('P2', ['Sun']);
     fireEvent.click(screen.getByRole('button', { name: '1 · Longitude aspects' }));

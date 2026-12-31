@@ -6,10 +6,12 @@
  * independently; nothing of SE_Cycles is copied.
  *
  * The choices are kept on this device, so the page opens the way it was left.
- * Natal planets come from the open chart, never typed in here.
+ * Natal planets come from the desk's own person (0.105), typed or picked here;
+ * the chart open in Chart Studio is left alone.
  */
 import { useEffect, useMemo, useRef, useState, type JSX } from 'react';
 import {
+  calculateNatalChart,
   natalDeskPoints,
   degreeDeskPoint,
   cycleDays,
@@ -22,14 +24,19 @@ import {
   type DeskMover,
   type DeskPoint,
   type ZodiacMode,
+  type BirthData,
+  type ChartSettings,
+  type NatalChart,
 } from '@astro/engine';
 import { BodyGlyph, formatLongitude, splitForDisplay } from '@astro/ui';
 import { useTranslator, type MessageKey } from '@astro/i18n';
 import { getProvider } from '../lib/engine.js';
-import { engineErrorCode } from '../lib/engineError.js';
+import { engineErrorCode, engineErrorKey } from '../lib/engineError.js';
 import { searchDesk, cancelSearches } from '../lib/search.js';
 import { useChartStore } from '../state/chart.js';
 import { CsvButton, type CsvRow } from './CsvButton.js';
+import { BirthForm } from './BirthForm.js';
+import { PartnerPicker } from './PartnerPicker.js';
 
 const BODIES: readonly DeskBody[] = [
   'sun', 'moon', 'mercury', 'venus', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune', 'pluto',
@@ -69,6 +76,8 @@ interface Settings {
   readonly useLatitudes: boolean;
   readonly checkEclipses: boolean;
   readonly degree: number;
+  /** The desk's own person (0.105): natal searches and the printout use it. */
+  readonly person?: { readonly birth: BirthData; readonly settings: Partial<ChartSettings> } | null;
 }
 
 const isoDay = (ms: number) => new Date(ms).toISOString().slice(0, 10);
@@ -126,7 +135,7 @@ const zodiacOf = (choice: ZodiacChoice): ZodiacMode => (choice === 'tropical'
 const FIELD = 'rounded-md border px-2 py-1 text-sm';
 const fieldStyle = { borderColor: 'var(--as-border-strong)', background: 'var(--as-surface)', color: 'var(--as-ink)' };
 const mutedStyle = { color: 'var(--as-ink-muted)' };
-const TH = 'px-2 py-1.5 text-left text-xs font-medium uppercase tracking-wide';
+const TH = 'px-2 py-1.5 text-left align-bottom font-medium as-label';
 const TD = 'px-2 py-1.5 whitespace-nowrap tabular-nums';
 
 /** "UTC+5:30". */
@@ -185,8 +194,10 @@ const ZONE_NAMES: readonly string[] = (() => {
 
 export function CyclesDeskPanel(): JSX.Element {
   const { t, n, d } = useTranslator();
-  const chart = useChartStore((state) => state.chart);
   const [s, setS] = useState<Settings>(load);
+  const [chart, setChart] = useState<NatalChart | null>(null);
+  const [editingPerson, setEditingPerson] = useState(false);
+  const [personError, setPersonError] = useState<string | null>(null);
   const [events, setEvents] = useState<readonly DeskEvent[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -195,6 +206,44 @@ export function CyclesDeskPanel(): JSX.Element {
   useEffect(() => {
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(s)); } catch { /* private mode: not kept */ }
   }, [s]);
+
+  // The person is kept as typed and cast here, so a reload brings the same chart back.
+  const person = s.person;
+  useEffect(() => {
+    if (!person) { setChart(null); return; }
+    let live = true;
+    setPersonError(null);
+    getProvider()
+      .then((provider) => { if (live) setChart(calculateNatalChart(provider, person.birth, { settings: person.settings })); })
+      .catch((cause: unknown) => { if (live) { setChart(null); setPersonError(t(engineErrorKey(cause, 'desk person failed'))); } });
+    return () => { live = false; };
+  }, [person, t]);
+
+  const usePerson = (birth: BirthData, settings: Partial<ChartSettings>) => {
+    setS((prev) => ({ ...prev, person: { birth, settings }, mode: 'natal' }));
+    setEditingPerson(false);
+    setEvents(null);
+  };
+
+  const pad2 = (v: number) => String(v).padStart(2, '0');
+  const personLine = (b: BirthData): string => [
+    b.name,
+    `${d(`${String(b.date.year).padStart(4, '0')}-${pad2(b.date.month)}-${pad2(b.date.day)}T00:00:00Z`, { dateStyle: 'medium', timeZone: 'UTC' })}${b.time ? ` ${pad2(b.time.hour)}:${pad2(b.time.minute)}` : ''}`,
+    b.place.label ?? `${n(b.place.latitude, { maximumFractionDigits: 4 })}°, ${n(b.place.longitude, { maximumFractionDigits: 4 })}°`,
+  ].filter(Boolean).join(' · ');
+
+  // Paper is light whatever the screen is: the page prints in the light theme, then goes back.
+  const printDesk = () => {
+    const root = document.documentElement;
+    const before = root.dataset.theme;
+    root.dataset.theme = 'light';
+    const restore = () => {
+      if (before === undefined) delete root.dataset.theme; else root.dataset.theme = before;
+      globalThis.removeEventListener('afterprint', restore);
+    };
+    globalThis.addEventListener('afterprint', restore);
+    void (document.fonts?.ready ?? Promise.resolve()).then(() => globalThis.print());
+  };
 
   const set = <K extends keyof Settings>(key: K, value: Settings[K]) => setS((prev) => ({ ...prev, [key]: value }));
   const toggleBody = (list: 'p1' | 'p2', body: DeskBody) => setS((prev) => ({
@@ -382,15 +431,13 @@ export function CyclesDeskPanel(): JSX.Element {
 
   const planetList = (list: 'p1' | 'p2', helioKey: 'p1Helio' | 'p2Helio') => (
     <fieldset className="min-w-0" data-part={`desk-${list}`}>
-      <legend className="flex w-full items-center justify-between gap-2 text-sm font-medium">
-        <span>{t(list === 'p1' ? 'desk.p1' : 'desk.p2')}</span>
-        <label className="flex items-center gap-1 text-xs font-normal">
+      <legend className="text-sm font-medium">{t(list === 'p1' ? 'desk.p1' : 'desk.p2')}</legend>
+      <label className="mt-1 flex items-center gap-2 text-xs as-text-muted">
           <input type="checkbox" className="h-4 w-4" checked={s[helioKey]} onChange={(ev) => set(helioKey, ev.target.checked)}
             aria-label={`${t(list === 'p1' ? 'desk.p1' : 'desk.p2')}: ${t('desk.helio')}`} />
           {t('desk.helio')}
-        </label>
-      </legend>
-      <div className="mt-1 grid grid-cols-1 gap-y-0.5">
+      </label>
+      <div className="mt-2 grid grid-cols-1 gap-y-0.5 border-t pt-2" style={{ borderColor: 'var(--as-border)' }}>
         {BODIES.map((body) => {
           const ok = usable(body, s[helioKey]);
           return (
@@ -407,10 +454,26 @@ export function CyclesDeskPanel(): JSX.Element {
   );
 
   return (
-    <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_auto]">
-      <div className="min-w-0 space-y-4">
+    <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_auto]">
+        <section className="as-card space-y-3 no-print xl:col-span-2" aria-labelledby="desk-h-person" data-part="desk-person">
+          <h2 className="as-h2" id="desk-h-person">{t('desk.h.person')}</h2>
+          <p className="as-fineprint">{t('desk.person.hint')}</p>
+          {person && !editingPerson ? (
+            <div className="flex flex-wrap items-center gap-3">
+              <p className="as-body as-name" data-part="desk-person-line">{personLine(person.birth)}</p>
+              <button type="button" className="as-button-secondary !mt-0" onClick={() => setEditingPerson(true)}>{t('desk.person.change')}</button>
+            </div>
+          ) : (
+            <div className="max-w-md">
+              <PartnerPicker onPick={(birth) => usePerson(birth, {})} />
+              <BirthForm onSubmit={usePerson} submitLabel={t('desk.person.use')} initial={person ?? null} />
+            </div>
+          )}
+          {personError ? <p role="alert" className="as-body as-text-danger">{personError}</p> : null}
+        </section>
+
         {/* Each block is named (0.102): three unlabelled cards read as one long form. */}
-        <section className="as-card space-y-3" aria-labelledby="desk-h-search">
+        <section className="as-card min-w-0 space-y-3 no-print" aria-labelledby="desk-h-search">
           <h2 className="as-h2" id="desk-h-search">{t('desk.h.search')}</h2>
           <div className="flex flex-wrap items-end gap-3">
             <label className="text-sm"><span className="block font-medium">{t('desk.from')}</span>
@@ -473,12 +536,12 @@ export function CyclesDeskPanel(): JSX.Element {
             </p>
           ) : null}
 
-          <div className="flex flex-wrap gap-2" role="group" aria-label={t('desk.actions')}>
+          <div className="grid gap-2 sm:grid-cols-2" role="group" aria-label={t('desk.actions')}>
             {busy ? (
-              <button type="button" className="as-button-primary" onClick={stop} data-action="stop">{t('desk.stop')}</button>
+              <button type="button" className="as-button-primary sm:col-span-2" onClick={stop} data-action="stop">{t('desk.stop')}</button>
             ) : null}
             {actions.map((a) => (
-              <button key={a.action} type="button" className="as-button-secondary" disabled={busy || (s.mode === 'natal' && !chart)}
+              <button key={a.action} type="button" className="as-button-secondary justify-start text-left" disabled={busy || (s.mode === 'natal' && !chart)}
                 data-action={a.action} onClick={() => void run(a.action)}>
                 {a.label}
               </button>
@@ -497,15 +560,19 @@ export function CyclesDeskPanel(): JSX.Element {
           <p className="as-fineprint">{t('desk.kept')}</p>
         </section>
 
-        <section className="as-card space-y-3" aria-labelledby="desk-h-results" data-part="desk-results">
+        <section className="as-card space-y-3 xl:col-span-2 xl:order-last" aria-labelledby="desk-h-results" data-part="desk-results">
           <h2 className="as-h2" id="desk-h-results">{t('desk.h.results')}</h2>
+          <div className="hidden print:block" data-part="desk-print-head">
+            {s.mode === 'natal' && chart ? <p className="as-name text-lg">{personLine(chart.input)}</p> : null}
+            <p className="as-fineprint">{t('desk.print.searched', { from: s.fromDate, to: s.toDate, zone, zodiac: zodiacName(zodiacInUse) })}</p>
+          </div>
           <div aria-live="polite" className="space-y-3">
           {events === null && !busy && !error ? <p className="as-body as-text-muted">{t('desk.h.resultsEmpty')}</p> : null}
           {busy ? <p className="as-body">{t('skyEvents.searching')}</p> : null}
           {error ? <p role="alert" className="as-body" style={{ color: 'var(--as-danger)' }}>{error}</p> : null}
           {events === null ? null : events.length === 0 ? <p className="as-body">{t('skyEvents.none')}</p> : (
             <>
-              <div className="overflow-x-auto">
+              <div className="overflow-x-auto print:overflow-visible">
                 <table className="w-full border-collapse text-sm">
                   <thead>
                     <tr style={{ borderBottom: '1px solid var(--as-border)' }}>
@@ -548,15 +615,15 @@ export function CyclesDeskPanel(): JSX.Element {
                   ]}
                   rows={csvRows}
                 />
+                <button type="button" className="as-button-secondary !mt-0 no-print" onClick={printDesk} data-action="print">{t('report.print')}</button>
               </div>
             </>
           )}
           </div>
           <p className="as-fineprint">{t('desk.method')}</p>
         </section>
-      </div>
 
-      <aside className="as-card grid min-w-0 gap-4 sm:grid-cols-3 xl:w-[34rem]" aria-labelledby="desk-h-setup">
+      <aside className="as-card grid min-w-0 content-start gap-x-4 gap-y-3 sm:grid-cols-3 xl:w-[36rem] no-print" aria-labelledby="desk-h-setup">
         <h2 className="as-h2 sm:col-span-3" id="desk-h-setup">{t('desk.h.setup')}</h2>
         <fieldset className="min-w-0" data-part="desk-aspects">
           <legend className="text-sm font-medium">{t('desk.aspects')} · {t('desk.orb')}</legend>
@@ -568,7 +635,7 @@ export function CyclesDeskPanel(): JSX.Element {
                   <label className="flex items-center gap-2">
                     <input type="checkbox" className="h-4 w-4" checked={v.on} aria-label={a.code}
                       onChange={(ev) => set('angles', { ...s.angles, [a.code]: { ...v, on: ev.target.checked } })} />
-                    <span className="w-14">{a.code}</span>
+                    <span className="w-16">{a.code}</span>
                   </label>
                   <input type="number" min={0} max={15} step={0.5} className={`w-14 ${FIELD}`} style={fieldStyle} value={v.orb}
                     aria-label={t('desk.orbFor', { angle: a.code })}
@@ -579,7 +646,7 @@ export function CyclesDeskPanel(): JSX.Element {
             <div className="flex items-center gap-2 text-sm">
               <input type="checkbox" className="h-4 w-4" checked={s.custom.on} aria-label={t('desk.custom')}
                 onChange={(ev) => set('custom', { ...s.custom, on: ev.target.checked })} />
-              <input type="number" min={0} max={180} step={0.01} className={`w-14 ${FIELD}`} style={fieldStyle} value={s.custom.angle}
+              <input type="number" min={0} max={180} step={0.01} className={`w-16 ${FIELD}`} style={fieldStyle} value={s.custom.angle}
                 aria-label={t('desk.custom')} onChange={(ev) => { const v = Number(ev.target.value); if (v >= 0 && v <= 180) set('custom', { ...s.custom, angle: v }); }} />
               <input type="number" min={0} max={15} step={0.5} className={`w-14 ${FIELD}`} style={fieldStyle} value={s.custom.orb}
                 aria-label={t('desk.orbFor', { angle: t('desk.custom') })} onChange={(ev) => { const o = Number(ev.target.value); if (o >= 0 && o <= 15) set('custom', { ...s.custom, orb: o }); }} />
@@ -588,7 +655,7 @@ export function CyclesDeskPanel(): JSX.Element {
               <div key={key} className="flex items-center gap-2 text-sm">
                 <label className="flex items-center gap-2">
                   <input type="checkbox" className="h-4 w-4" checked={s[key].on} onChange={(ev) => set(key, { ...s[key], on: ev.target.checked })} />
-                  <span className="w-14">{key === 'parallel' ? 'par' : 'c.p'}</span>
+                  <span className="w-16">{key === 'parallel' ? 'par' : 'c.p'}</span>
                 </label>
                 <input type="number" min={0} max={5} step={0.25} className={`w-14 ${FIELD}`} style={fieldStyle} value={s[key].orb}
                   aria-label={t('desk.orbFor', { angle: t(key === 'parallel' ? 'desk.parallel' : 'desk.contraParallel') })}
